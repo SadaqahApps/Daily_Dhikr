@@ -1,0 +1,563 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.audio.OpenDuaAudioPlayer
+import com.example.data.TimeSchedule
+import com.example.data.local.AppDatabase
+import com.example.data.local.AppPreferences
+import com.example.data.local.ProgressEntity
+import com.example.data.model.AppSettings
+import com.example.data.model.AppearanceMode
+import com.example.data.model.BuiltInDhikrs
+import com.example.data.model.CustomFolder
+import com.example.data.model.DhikrCategory
+import com.example.data.model.DhikrItem
+import com.example.data.model.DhikrPeriod
+import com.example.data.model.StreakDay
+import com.example.data.model.StreakStats
+import com.example.data.opendua.AudioPlaybackState
+import com.example.data.opendua.CollectionDownloadState
+import com.example.data.opendua.OpenDuaAudioRepository
+import com.example.data.opendua.OpenDuaMapping
+import com.example.data.repository.DhikrRepository
+import com.example.data.translations.DhikrTranslations
+import com.example.notifications.NotificationHelper
+import com.example.notifications.ReminderScheduler
+import com.example.ui.navigation.AppRoute
+import com.example.widgets.CustomDuaWidgetProvider
+import com.example.widgets.DhikrReminderWidgetProvider
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Calendar
+
+data class MainUiState(
+    val currentPeriod: DhikrPeriod = TimeSchedule.currentPeriod(),
+    val todayDateKey: String = TimeSchedule.todayDateKey(),
+    val settings: AppSettings = AppSettings(),
+    val progressByDhikrId: Map<String, ProgressEntity> = emptyMap(),
+    val bookmarkIds: Set<String> = emptySet(),
+    val folders: List<CustomFolder> = emptyList(),
+    val customDhikrs: List<DhikrItem> = emptyList(),
+    val streakRecords: Map<String, StreakDay> = emptyMap(),
+    val streakStats: StreakStats = StreakStats(),
+    val totalCompletedDhikrs: Int = 0,
+    val sessionCompletedBanner: DhikrCategory? = null,
+    val statusMessage: String? = null,
+) {
+    val isDayBackground: Boolean
+        get() = TimeSchedule.isDayBackground(settings.appearanceMode, currentPeriod)
+
+    fun allManageableItemsFor(category: DhikrCategory): List<DhikrItem> {
+        val builtIns = BuiltInDhikrs.byCategory(category)
+        val assignedCustoms = if (category == DhikrCategory.MORNING || category == DhikrCategory.EVENING || category == DhikrCategory.BEDTIME) {
+            customDhikrs
+                .filter { settings.customDhikrPeriodMap[it.id] == category.id }
+                .map { it.copy(category = category) }
+        } else {
+            emptyList()
+        }
+        return (builtIns + assignedCustoms).map { it.copy(isBookmarked = bookmarkIds.contains(it.id)) }
+    }
+
+    fun activeItemsFor(category: DhikrCategory): List<DhikrItem> {
+        return allManageableItemsFor(category).filter { !settings.disabledDhikrIds.contains(it.id) }
+    }
+
+    fun completedCountFor(category: DhikrCategory): Int {
+        val items = activeItemsFor(category)
+        return items.count { progressByDhikrId[it.id]?.completed == true }
+    }
+
+    fun totalCountFor(category: DhikrCategory): Int = activeItemsFor(category).size
+
+    fun currentCountFor(item: DhikrItem): Int = progressByDhikrId[item.id]?.currentCount ?: 0
+
+    fun isCompleted(item: DhikrItem): Boolean = progressByDhikrId[item.id]?.completed == true
+
+    fun bookmarkedDhikrs(): List<DhikrItem> {
+        val builtIn = BuiltInDhikrs.all
+            .filter { bookmarkIds.contains(it.id) }
+            .map { it.copy(isBookmarked = true) }
+        val custom = customDhikrs
+            .filter { bookmarkIds.contains(it.id) }
+            .map { it.copy(isBookmarked = true) }
+        return builtIn + custom
+    }
+
+    fun pinnedDhikrs(): List<DhikrItem> {
+        if (settings.pinnedWidgetDhikrIds.isEmpty()) return emptyList()
+        val customMap = customDhikrs.associateBy { it.id }
+        return settings.pinnedWidgetDhikrIds.mapNotNull { id ->
+            val found = BuiltInDhikrs.byId(id) ?: customMap[id]
+            found?.copy(isBookmarked = bookmarkIds.contains(id))
+        }
+    }
+
+    fun itemsForReader(route: AppRoute.Reader): List<DhikrItem> {
+        val raw = when {
+            route.bookmarksOnly -> bookmarkedDhikrs()
+            route.folderId != null -> customDhikrs.filter { it.folderId == route.folderId }
+            route.category == DhikrCategory.CUSTOM -> customDhikrs
+            else -> activeItemsFor(route.category)
+        }
+        return raw.map { it.copy(isBookmarked = bookmarkIds.contains(it.id)) }
+    }
+}
+
+class DhikrViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val preferences = AppPreferences(appContext)
+    private val repository = DhikrRepository(
+        dao = AppDatabase.getInstance(appContext).dhikrDao(),
+        preferences = preferences,
+    )
+
+    val audioRepository = OpenDuaAudioRepository(appContext)
+    private val audioPlayer = OpenDuaAudioPlayer(appContext, audioRepository)
+
+    val audioPlaybackState: StateFlow<AudioPlaybackState> = audioPlayer.state
+    val cachedAudioKeys: StateFlow<Set<String>> = audioRepository.cachedStorageKeys
+    val activeAudioDownloads: StateFlow<Set<String>> = audioRepository.activeDownloads
+    val audioCacheSizeBytes: StateFlow<Long> = audioRepository.cacheSizeBytes
+    val collectionDownloadState: StateFlow<CollectionDownloadState?> = audioRepository.collectionDownloadState
+
+    private val _currentPeriod = MutableStateFlow(TimeSchedule.currentPeriod())
+    private val _todayKey = MutableStateFlow(TimeSchedule.todayDateKey())
+    private val _banner = MutableStateFlow<DhikrCategory?>(null)
+    private val _statusMessage = MutableStateFlow<String?>(null)
+
+    private val _backStack = MutableStateFlow<List<AppRoute>>(listOf(AppRoute.Home))
+    val currentRoute: StateFlow<AppRoute> = MutableStateFlow<AppRoute>(AppRoute.Home).also { flow ->
+        viewModelScope.launch {
+            _backStack.collect { stack ->
+                flow.value = stack.lastOrNull() ?: AppRoute.Home
+            }
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val todayProgressFlow = _todayKey.flatMapLatest { dateKey ->
+        repository.observeProgressForDate(dateKey)
+    }
+
+    val uiState: StateFlow<MainUiState> = combine(
+        _currentPeriod,
+        _todayKey,
+        repository.settings,
+        todayProgressFlow,
+        repository.bookmarkIds,
+        repository.folders,
+        repository.customDhikrs,
+        repository.streakRecords,
+        repository.totalCompletedDhikrs,
+        _banner,
+        _statusMessage,
+    ) { arr ->
+        @Suppress("UNCHECKED_CAST")
+        val period = arr[0] as DhikrPeriod
+        val today = arr[1] as String
+        val settings = arr[2] as AppSettings
+        @Suppress("UNCHECKED_CAST")
+        val progress = arr[3] as Map<String, ProgressEntity>
+        @Suppress("UNCHECKED_CAST")
+        val bookmarks = arr[4] as Set<String>
+        @Suppress("UNCHECKED_CAST")
+        val rawFolders = arr[5] as List<CustomFolder>
+        @Suppress("UNCHECKED_CAST")
+        val rawCustoms = arr[6] as List<DhikrItem>
+        @Suppress("UNCHECKED_CAST")
+        val streaks = arr[7] as Map<String, StreakDay>
+        val totalCompleted = arr[8] as Int
+        val banner = arr[9] as DhikrCategory?
+        val statusMsg = arr[10] as String?
+
+        val enrichedCustoms = rawCustoms.map { it.copy(isBookmarked = bookmarks.contains(it.id)) }
+        val countsByFolder = enrichedCustoms.groupingBy { it.folderId }.eachCount()
+        val enrichedFolders = rawFolders.map { it.copy(itemCount = countsByFolder[it.id] ?: 0) }
+        val stats = repository.calculateStreakStats(streaks)
+
+        MainUiState(
+            currentPeriod = period,
+            todayDateKey = today,
+            settings = settings,
+            progressByDhikrId = progress,
+            bookmarkIds = bookmarks,
+            folders = enrichedFolders,
+            customDhikrs = enrichedCustoms,
+            streakRecords = streaks,
+            streakStats = stats,
+            totalCompletedDhikrs = totalCompleted,
+            sessionCompletedBanner = banner,
+            statusMessage = statusMsg,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = MainUiState(),
+    )
+
+    init {
+        DhikrTranslations.init(appContext)
+        startClockObserver()
+    }
+
+    private fun startClockObserver() {
+        viewModelScope.launch {
+            while (true) {
+                refreshClock()
+                delay(30_000L)
+            }
+        }
+    }
+
+    fun refreshClock() {
+        val now = Calendar.getInstance()
+        val period = TimeSchedule.currentPeriod(now)
+        val today = TimeSchedule.todayDateKey(now)
+        if (period != _currentPeriod.value) {
+            _currentPeriod.value = period
+            DhikrReminderWidgetProvider.updateAll(appContext)
+        }
+        if (today != _todayKey.value) {
+            _todayKey.value = today
+        }
+    }
+
+    fun navigateTo(route: AppRoute) {
+        val stack = _backStack.value
+        if (stack.lastOrNull() != route) {
+            _backStack.value = stack + route
+        }
+    }
+
+    fun navigateBack(): Boolean {
+        val stack = _backStack.value
+        return if (stack.size > 1) {
+            _backStack.value = stack.dropLast(1)
+            true
+        } else {
+            false
+        }
+    }
+
+    fun navigateHome() {
+        _backStack.value = listOf(AppRoute.Home)
+    }
+
+    fun dismissBanner() {
+        _banner.value = null
+    }
+
+    fun clearStatusMessage() {
+        _statusMessage.value = null
+    }
+
+    fun showMessage(msg: String) {
+        _statusMessage.value = msg
+    }
+
+    fun incrementDhikrCount(item: DhikrItem) {
+        viewModelScope.launch {
+            val current = uiState.value.currentCountFor(item)
+            if (current >= item.targetCount) return@launch
+            val justCompletedCategory = repository.updateDhikrProgress(
+                dateKey = _todayKey.value,
+                item = item,
+                newCount = current + 1,
+            )
+            if (justCompletedCategory) {
+                _banner.value = item.category
+            }
+            DhikrReminderWidgetProvider.updateAll(appContext)
+        }
+    }
+
+    fun resetDhikrCount(item: DhikrItem) {
+        viewModelScope.launch {
+            repository.updateDhikrProgress(
+                dateKey = _todayKey.value,
+                item = item,
+                newCount = 0,
+            )
+            DhikrReminderWidgetProvider.updateAll(appContext)
+        }
+    }
+
+    fun resetCategoryProgress(category: DhikrCategory) {
+        viewModelScope.launch {
+            repository.resetCategoryProgress(_todayKey.value, category)
+            DhikrReminderWidgetProvider.updateAll(appContext)
+            _statusMessage.value = "Progress reset for ${category.shortTitle}"
+        }
+    }
+
+    fun toggleBookmark(dhikrId: String) {
+        viewModelScope.launch {
+            repository.toggleBookmark(dhikrId)
+        }
+    }
+
+    fun createFolder(name: String, description: String, iconKey: String, colorIndex: Int) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            repository.createFolder(name, description, iconKey, colorIndex)
+            _statusMessage.value = "Collection \"$name\" created"
+        }
+    }
+
+    fun updateFolder(folder: CustomFolder) {
+        if (folder.name.isBlank()) return
+        viewModelScope.launch {
+            repository.updateFolder(folder)
+            _statusMessage.value = "Collection updated"
+        }
+    }
+
+    fun deleteFolder(folderId: Long) {
+        viewModelScope.launch {
+            repository.deleteFolder(folderId)
+            _statusMessage.value = "Collection removed"
+        }
+    }
+
+    fun saveCustomDhikr(
+        existingId: Long? = null,
+        folderId: Long?,
+        title: String,
+        arabic: String,
+        transliteration: String,
+        translation: String,
+        benefits: String,
+        reference: String,
+        targetCount: Int,
+        assignedCategory: DhikrCategory? = null,
+    ) {
+        if (title.isBlank() && arabic.isBlank()) return
+        viewModelScope.launch {
+            val savedId = repository.saveCustomDhikr(
+                existingId = existingId,
+                folderId = folderId,
+                title = if (title.isBlank()) "Custom Dhikr" else title,
+                arabic = arabic,
+                transliteration = transliteration,
+                translation = translation,
+                benefits = benefits,
+                reference = reference,
+                targetCount = targetCount,
+            )
+            if (assignedCategory != null && assignedCategory.includedInStreak) {
+                val fullId = DhikrRepository.customDhikrId(savedId)
+                preferences.update {
+                    it.copy(
+                        customDhikrPeriodMap = it.customDhikrPeriodMap + (fullId to assignedCategory.id),
+                        disabledDhikrIds = it.disabledDhikrIds - fullId,
+                    )
+                }
+            }
+            DhikrReminderWidgetProvider.updateAll(appContext)
+            CustomDuaWidgetProvider.updateAll(appContext)
+            _statusMessage.value = when {
+                existingId != null -> "Custom dhikr updated"
+                assignedCategory != null -> "Added to ${assignedCategory.shortTitle} list"
+                else -> "Custom dhikr added"
+            }
+        }
+    }
+
+    fun deleteCustomDhikr(customId: Long) {
+        viewModelScope.launch {
+            repository.deleteCustomDhikr(customId)
+            DhikrReminderWidgetProvider.updateAll(appContext)
+            CustomDuaWidgetProvider.updateAll(appContext)
+            _statusMessage.value = "Custom dhikr deleted"
+        }
+    }
+
+    fun toggleDhikrEnabled(dhikrId: String) {
+        preferences.update { settings ->
+            val updated = if (settings.disabledDhikrIds.contains(dhikrId)) {
+                settings.disabledDhikrIds - dhikrId
+            } else {
+                settings.disabledDhikrIds + dhikrId
+            }
+            settings.copy(disabledDhikrIds = updated)
+        }
+        DhikrReminderWidgetProvider.updateAll(appContext)
+    }
+
+    fun pinDhikrToWidget(dhikr: DhikrItem) {
+        val currentIds = preferences.current().pinnedWidgetDhikrIds
+        val wasPinned = currentIds.contains(dhikr.id)
+        val nextIds = if (wasPinned) currentIds - dhikr.id else currentIds + dhikr.id
+        preferences.update { it.copy(pinnedWidgetDhikrIds = nextIds) }
+        CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+        _statusMessage.value = if (wasPinned) {
+            "Unpinned \"${dhikr.title}\""
+        } else {
+            "Pinned \"${dhikr.title}\" (${nextIds.size} total)"
+        }
+    }
+
+    fun setPinnedWidgetDhikrs(dhikrIds: List<String>) {
+        preferences.update { it.copy(pinnedWidgetDhikrIds = dhikrIds.distinct()) }
+        CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+        _statusMessage.value = if (dhikrIds.isEmpty()) {
+            "Cleared pinned widget duas"
+        } else {
+            "Saved ${dhikrIds.size} pinned duas to widget"
+        }
+    }
+
+    fun setWidgetRotationHours(hours: Int) {
+        preferences.update { it.copy(widgetRotationHours = hours.coerceAtLeast(0)) }
+        CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+        _statusMessage.value = if (hours <= 0) {
+            "Widget rotation set to manual"
+        } else {
+            "Widget rotates every ${hours}h"
+        }
+    }
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        preferences.update(transform)
+        ReminderScheduler.syncAll(appContext, preferences.current())
+        DhikrReminderWidgetProvider.updateAll(appContext)
+        CustomDuaWidgetProvider.updateAll(appContext)
+    }
+
+    fun sendTestNotification() {
+        NotificationHelper.showReminder(
+            appContext,
+            TimeSchedule.periodToCategory(_currentPeriod.value),
+        )
+        _statusMessage.value = "Test reminder sent"
+    }
+
+    fun openFromIntentCategory(categoryId: String?) {
+        if (categoryId.isNullOrBlank()) return
+        val category = DhikrCategory.entries.firstOrNull { it.id == categoryId } ?: return
+        navigateTo(AppRoute.Reader(category = category))
+    }
+
+    fun openFromIntentDhikrId(dhikrId: String?) {
+        if (dhikrId.isNullOrBlank()) return
+        val builtIn = BuiltInDhikrs.byId(dhikrId)
+        if (builtIn != null) {
+            navigateTo(AppRoute.Reader(category = builtIn.category, initialDhikrId = builtIn.id))
+        } else {
+            navigateTo(AppRoute.Reader(category = DhikrCategory.CUSTOM, initialDhikrId = dhikrId))
+        }
+    }
+
+    fun setAppearanceMode(mode: AppearanceMode) {
+        updateSettings { it.copy(appearanceMode = mode) }
+    }
+
+    // ── OpenDua Audio Controls ────────────────────────────────────────────────
+
+    fun toggleAudioPlayPause(item: DhikrItem) {
+        audioPlayer.togglePlayPause(item)
+    }
+
+    fun startPlayAll(category: DhikrCategory, items: List<DhikrItem>) {
+        audioPlayer.startPlayAll(category, items)
+    }
+
+    fun togglePauseResumeAudio() {
+        val state = audioPlaybackState.value
+        if (state.status == com.example.data.opendua.AudioPlaybackStatus.PLAYING) {
+            audioPlayer.pause()
+        } else if (state.status == com.example.data.opendua.AudioPlaybackStatus.PAUSED) {
+            audioPlayer.resume()
+        }
+    }
+
+    fun replayAudio() {
+        audioPlayer.replay()
+    }
+
+    fun stopAudio() {
+        audioPlayer.stop()
+    }
+
+    fun seekAudioTo(positionMs: Int) {
+        audioPlayer.seekTo(positionMs)
+    }
+
+    fun skipNextAudio() {
+        audioPlayer.skipNextInQueue()
+    }
+
+    fun skipPrevAudio() {
+        audioPlayer.skipPrevInQueue()
+    }
+
+    fun toggleDownloadSingleAudio(item: DhikrItem) {
+        val ref = OpenDuaMapping.refFor(item.id) ?: return
+        viewModelScope.launch {
+            if (audioRepository.isDhikrCached(item.id)) {
+                audioRepository.deleteSingle(item.id)
+                _statusMessage.value = "Removed offline audio for \"${item.title}\""
+            } else {
+                _statusMessage.value = "Downloading audio for \"${item.title}\"…"
+                val result = audioRepository.downloadSingle(item.id)
+                if (result.isSuccess) {
+                    _statusMessage.value = "Saved offline: \"${item.title}\""
+                } else {
+                    _statusMessage.value = result.exceptionOrNull()?.message
+                        ?: "Could not download audio."
+                }
+            }
+        }
+    }
+
+    fun downloadAudioCollection(category: DhikrCategory) {
+        val items = uiState.value.allManageableItemsFor(category)
+        viewModelScope.launch {
+            val result = audioRepository.downloadCollection(category, items)
+            if (result.isSuccess) {
+                val count = result.getOrDefault(0)
+                _statusMessage.value = "${category.shortTitle}: $count recordings available offline"
+            } else {
+                _statusMessage.value = result.exceptionOrNull()?.message
+                    ?: "Could not download ${category.shortTitle} audio."
+            }
+        }
+    }
+
+    fun cancelAudioCollectionDownload() {
+        audioRepository.cancelCollectionDownload()
+        _statusMessage.value = "Download cancelled"
+    }
+
+    fun removeAudioCollection(category: DhikrCategory) {
+        val items = uiState.value.allManageableItemsFor(category)
+        viewModelScope.launch {
+            audioRepository.deleteCollection(items)
+            _statusMessage.value = "Removed offline ${category.shortTitle} audio"
+        }
+    }
+
+    fun clearAllAudioCache() {
+        audioPlayer.stop()
+        viewModelScope.launch {
+            audioRepository.clearAllCache()
+            _statusMessage.value = "OpenDua audio & API cache cleared"
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        audioPlayer.release()
+    }
+}

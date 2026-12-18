@@ -1,0 +1,274 @@
+package com.example.widgets
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.view.View
+import android.widget.RemoteViews
+import com.example.MainActivity
+import com.example.R
+import com.example.data.TimeSchedule
+import com.example.data.local.AppDatabase
+import com.example.data.local.AppPreferences
+import com.example.data.model.BuiltInMorning
+import com.example.data.repository.DhikrRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class CustomDuaWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        updateWidgets(context, appWidgetManager, appWidgetIds, forceAdvanceId = null)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        val prefs = AppPreferences(context)
+        appWidgetIds.forEach { widgetId ->
+            cancelRotation(context, widgetId)
+            prefs.clearWidgetInstance(widgetId)
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        when (intent.action) {
+            ACTION_REFRESH -> updateAll(context)
+            ACTION_NEXT_DUA, ACTION_ROTATE_DUA -> {
+                val widgetId = intent.getIntExtra(
+                    AppWidgetManager.EXTRA_APPWIDGET_ID,
+                    AppWidgetManager.INVALID_APPWIDGET_ID,
+                )
+                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    val manager = AppWidgetManager.getInstance(context)
+                    updateWidgets(context, manager, intArrayOf(widgetId), forceAdvanceId = widgetId)
+                } else {
+                    updateAll(context)
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_REFRESH = "com.example.ACTION_REFRESH_CUSTOM_WIDGET"
+        const val ACTION_NEXT_DUA = "com.example.ACTION_NEXT_CUSTOM_WIDGET_DUA"
+        const val ACTION_ROTATE_DUA = "com.example.ACTION_ROTATE_CUSTOM_WIDGET_DUA"
+        const val EXTRA_OPEN_DHIKR_ID = "extra_open_dhikr_id"
+
+        fun updateAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, CustomDuaWidgetProvider::class.java)
+            )
+            if (ids.isNotEmpty()) {
+                updateWidgets(context, manager, ids, forceAdvanceId = null)
+            }
+        }
+
+        fun updateSingle(context: Context, appWidgetId: Int) {
+            val manager = AppWidgetManager.getInstance(context)
+            val prefs = AppPreferences(context)
+            val selectedIds = prefs.getWidgetDhikrIdsForInstance(appWidgetId)
+            val rotHours = prefs.getWidgetRotationHoursForInstance(appWidgetId)
+            scheduleOrCancelRotation(context, appWidgetId, selectedIds.size, rotHours)
+            updateWidgets(context, manager, intArrayOf(appWidgetId), forceAdvanceId = null)
+        }
+
+        /** Syncs all placed Custom Dua widgets with the global pinned list & rotation interval. */
+        fun syncAllInstancesFromGlobal(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, CustomDuaWidgetProvider::class.java)
+            )
+            val prefs = AppPreferences(context)
+            val settings = prefs.current()
+            ids.forEach { widgetId ->
+                prefs.syncGlobalWidgetConfigToInstance(widgetId)
+                scheduleOrCancelRotation(
+                    context,
+                    widgetId,
+                    settings.pinnedWidgetDhikrIds.size,
+                    settings.widgetRotationHours,
+                )
+            }
+            if (ids.isNotEmpty()) {
+                updateWidgets(context, manager, ids, forceAdvanceId = null)
+            }
+        }
+
+        fun rescheduleAllRotations(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, CustomDuaWidgetProvider::class.java)
+            )
+            val prefs = AppPreferences(context)
+            ids.forEach { widgetId ->
+                val list = prefs.getWidgetDhikrIdsForInstance(widgetId)
+                val hours = prefs.getWidgetRotationHoursForInstance(widgetId)
+                scheduleOrCancelRotation(context, widgetId, list.size, hours)
+            }
+        }
+
+        fun scheduleOrCancelRotation(
+            context: Context,
+            appWidgetId: Int,
+            itemCount: Int,
+            rotationHours: Int,
+        ) {
+            if (itemCount > 1 && rotationHours > 0) {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val intervalMs = rotationHours * 60L * 60L * 1000L
+                val pending = buildRotatePendingIntent(context, appWidgetId)
+                alarmManager.cancel(pending)
+                alarmManager.setInexactRepeating(
+                    AlarmManager.RTC,
+                    System.currentTimeMillis() + intervalMs,
+                    intervalMs,
+                    pending,
+                )
+            } else {
+                cancelRotation(context, appWidgetId)
+            }
+        }
+
+        private fun cancelRotation(context: Context, appWidgetId: Int) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarmManager.cancel(buildRotatePendingIntent(context, appWidgetId))
+        }
+
+        private fun buildRotatePendingIntent(context: Context, appWidgetId: Int): PendingIntent {
+            val intent = Intent(context, CustomDuaWidgetProvider::class.java).apply {
+                action = ACTION_ROTATE_DUA
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                5000 + appWidgetId,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        private fun buildNextPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
+            val intent = Intent(context, CustomDuaWidgetProvider::class.java).apply {
+                action = ACTION_NEXT_DUA
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                6000 + appWidgetId,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        private fun updateWidgets(
+            context: Context,
+            manager: AppWidgetManager,
+            appWidgetIds: IntArray,
+            forceAdvanceId: Int?,
+        ) {
+            CoroutineScope(Dispatchers.IO).launch {
+                val prefs = AppPreferences(context)
+                val settings = prefs.current()
+                val period = TimeSchedule.currentPeriod()
+                val isDay = TimeSchedule.isDayBackground(settings.appearanceMode, period)
+                val repo = DhikrRepository(
+                    dao = AppDatabase.getInstance(context).dhikrDao(),
+                    preferences = prefs,
+                )
+
+                val fallbackList = repo.getAllWidgetCandidateDhikrsSync().ifEmpty {
+                    listOf(BuiltInMorning.items.first())
+                }
+                val nowMs = System.currentTimeMillis()
+
+                appWidgetIds.forEach { widgetId ->
+                    val chosenIds = prefs.getWidgetDhikrIdsForInstance(widgetId)
+                    val resolvedItems = chosenIds.mapNotNull { repo.getDhikrByIdSync(it) }
+                        .ifEmpty { listOf(fallbackList.first()) }
+                    val rotationHours = prefs.getWidgetRotationHoursForInstance(widgetId)
+
+                    var index = prefs.getWidgetCurrentIndexForInstance(widgetId)
+                    if (index >= resolvedItems.size) index = 0
+
+                    val lastRotateMs = prefs.getWidgetLastRotateMsForInstance(widgetId)
+                    val intervalMs = rotationHours * 60L * 60L * 1000L
+                    val elapsedReady = resolvedItems.size > 1 &&
+                        rotationHours > 0 &&
+                        lastRotateMs > 0L &&
+                        (nowMs - lastRotateMs) >= intervalMs
+
+                    if (resolvedItems.size > 1 && (forceAdvanceId == widgetId || elapsedReady)) {
+                        index = (index + 1) % resolvedItems.size
+                        prefs.setWidgetCurrentIndexForInstance(widgetId, index)
+                    } else if (lastRotateMs == 0L) {
+                        prefs.setWidgetCurrentIndexForInstance(widgetId, index)
+                    }
+
+                    val dhikr = resolvedItems[index]
+                    val openIntent = Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        putExtra(EXTRA_OPEN_DHIKR_ID, dhikr.id)
+                    }
+                    val openPending = PendingIntent.getActivity(
+                        context,
+                        4000 + widgetId,
+                        openIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+
+                    val bodyText = when {
+                        settings.showTranslation && dhikr.translation.isNotBlank() -> dhikr.translation
+                        settings.showTransliteration && dhikr.transliteration.isNotBlank() -> dhikr.transliteration
+                        dhikr.translation.isNotBlank() -> dhikr.translation
+                        else -> dhikr.transliteration
+                    }
+
+                    val baseTag = if (dhikr.isCustom) {
+                        "Custom · Dua"
+                    } else {
+                        "Pinned · ${dhikr.category.shortTitle}"
+                    }
+                    val tagText = buildString {
+                        if (resolvedItems.size > 1) {
+                            append("${index + 1}/${resolvedItems.size} · ")
+                        }
+                        append(baseTag)
+                        if (resolvedItems.size > 1 && rotationHours > 0) {
+                            append(" · ${rotationHours}h")
+                        }
+                    }
+
+                    val views = RemoteViews(context.packageName, R.layout.widget_custom_dua)
+                    views.setInt(
+                        R.id.widget_custom_root,
+                        "setBackgroundResource",
+                        if (isDay) R.drawable.widget_bg_day else R.drawable.widget_bg_night,
+                    )
+                    views.setTextViewText(R.id.widget_custom_tag, tagText)
+                    views.setTextViewText(R.id.widget_custom_count, "${dhikr.targetCount}×")
+                    views.setTextViewText(R.id.widget_custom_title, dhikr.title)
+                    views.setTextViewText(R.id.widget_custom_arabic, dhikr.arabic)
+                    views.setTextViewText(R.id.widget_custom_body, bodyText)
+                    views.setViewVisibility(
+                        R.id.widget_custom_next,
+                        if (resolvedItems.size > 1) View.VISIBLE else View.GONE,
+                    )
+                    views.setOnClickPendingIntent(R.id.widget_custom_next, buildNextPendingIntent(context, widgetId))
+                    views.setOnClickPendingIntent(R.id.widget_custom_root, openPending)
+                    manager.updateAppWidget(widgetId, views)
+                }
+            }
+        }
+    }
+}

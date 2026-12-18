@@ -1,0 +1,229 @@
+package com.example.data.translations
+
+import android.content.Context
+import com.example.data.model.AppLanguage
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Loads bundled JSON translation packs from assets/translations/<code>.json.
+ * Zero network calls, instant offline lookup, supports all 14 requested languages
+ * plus English. When AppLanguage.ARABIC is selected, translation and transliteration
+ * are hidden automatically.
+ */
+object DhikrTranslations {
+
+    private data class LanguagePack(
+        val ui: Map<String, String>,
+        val titles: Map<String, String>,
+        val translations: Map<String, String>,
+    )
+
+    private val cache = ConcurrentHashMap<String, LanguagePack>()
+    private val wbwCache = ConcurrentHashMap<String, Map<String, String>>()
+    @Volatile
+    private var appContext: Context? = null
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    /** Maps every built-in dhikr ID to a canonical translation key to share identical texts cleanly. */
+    private val canonicalKeyById: Map<String, String> = mapOf(
+        // Shared Quran & Core
+        "m_ayat_kursi" to "ayat_kursi",
+        "e_ayat_kursi" to "ayat_kursi",
+        "b_ayat_kursi" to "ayat_kursi",
+        "s_ayat_kursi" to "ayat_kursi",
+
+        "m_three_quls" to "three_quls",
+        "e_three_quls" to "three_quls",
+        "b_three_quls_blow" to "three_quls",
+
+        // Morning specific
+        "m_asbahna_mulku" to "morning_mulku",
+        "m_bika_asbahna" to "morning_bika",
+        "m_ushhiduka" to "morning_ushhiduka",
+        "m_ma_asbaha_nimah" to "morning_nimah",
+        "m_rabbil_alamin" to "morning_rabbil",
+        "m_fitratil_islam" to "morning_fitrah",
+        "m_adada_khalqihi" to "adada_khalqihi",
+        "m_ilman_nafian" to "ilman_nafian",
+
+        // Evening specific
+        "e_amsayna_mulku" to "evening_mulku",
+        "e_bika_amsayna" to "evening_bika",
+        "e_ushhiduka" to "evening_ushhiduka",
+        "e_ma_amsa_nimah" to "evening_nimah",
+        "e_rabbil_alamin" to "evening_rabbil",
+        "e_fitratil_islam" to "evening_fitrah",
+        "e_kalimat_tammat" to "kalimat_tammat",
+
+        // Shared Morning / Evening
+        "m_sayyid_istighfar" to "sayyid_istighfar",
+        "e_sayyid_istighfar" to "sayyid_istighfar",
+        "m_afini" to "afini",
+        "e_afini" to "afini",
+        "m_hasbiyallah" to "hasbiyallah",
+        "e_hasbiyallah" to "hasbiyallah",
+        "m_raditu" to "raditu",
+        "e_raditu" to "raditu",
+        "m_ya_hayyu" to "ya_hayyu",
+        "e_ya_hayyu" to "ya_hayyu",
+        "m_afwa_wal_afiyah" to "afwa_wal_afiyah",
+        "e_afwa_wal_afiyah" to "afwa_wal_afiyah",
+        "e_alimal_ghayb" to "alimal_ghayb",
+        "m_bismillah_la_yadurru" to "bismillah_la_yadurru",
+        "e_bismillah_la_yadurru" to "bismillah_la_yadurru",
+        "m_subhanallah_wabihamdihi" to "subhanallah_wabihamdihi",
+        "e_subhanallah_wabihamdihi" to "subhanallah_wabihamdihi",
+        "m_la_ilaha_10" to "tahlil_full",
+        "m_la_ilaha_100" to "tahlil_full",
+        "e_la_ilaha_10" to "tahlil_full",
+        "m_istighfar_100" to "istighfar_short",
+        "e_istighfar_100" to "istighfar_short",
+        "m_salawat_10" to "salawat",
+        "e_salawat_10" to "salawat",
+
+        // Bedtime
+        "b_last_two_baqarah" to "last_two_baqarah",
+        "b_bismika_amutu" to "bismika_amutu",
+        "b_tasbih_fatimah" to "subhanallah_only",
+        "b_tahmid_fatimah" to "alhamdulillah_only",
+        "b_takbir_fatimah" to "allahu_akbar_only",
+        "b_qini_adhabaka" to "qini_adhabaka",
+        "b_alhamdulillah_atamana" to "alhamdulillah_atamana",
+
+        // After Salah
+        "s_istighfar_salam" to "istighfar_salam",
+        "s_tahlil_la_mania" to "tahlil_la_mania",
+        "s_subhanallah_33" to "subhanallah_only",
+        "s_alhamdulillah_33" to "alhamdulillah_only",
+        "s_allahu_akbar_33" to "allahu_akbar_only",
+        "s_complete_100" to "tahlil_full",
+        "s_ainni_ala_dhikrika" to "ainni_ala_dhikrika",
+    )
+
+    private fun packFor(language: AppLanguage): LanguagePack? {
+        if (language == AppLanguage.ENGLISH) return null
+        cache[language.code]?.let { return it }
+        val ctx = appContext ?: return null
+        return try {
+            val raw = ctx.assets.open("translations/${language.code}.json")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            val root = JSONObject(raw)
+            val ui = root.optJSONObject("ui").toStringMap()
+            val titles = root.optJSONObject("titles").toStringMap()
+            val translations = root.optJSONObject("translations").toStringMap()
+            LanguagePack(ui = ui, titles = titles, translations = translations).also {
+                cache[language.code] = it
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun wbwFor(language: AppLanguage): Map<String, String> {
+        if (language == AppLanguage.ENGLISH || language.hidesTranslationAndTransliteration) {
+            return emptyMap()
+        }
+        wbwCache[language.code]?.let { return it }
+        val ctx = appContext ?: return emptyMap()
+        return try {
+            val raw = ctx.assets.open("translations/wbw/${language.code}.json")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            val map = JSONObject(raw).toStringMap()
+            wbwCache[language.code] = map
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun JSONObject?.toStringMap(): Map<String, String> {
+        if (this == null) return emptyMap()
+        val out = HashMap<String, String>(length())
+        val keys = keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            out[k] = optString(k, "")
+        }
+        return out
+    }
+
+    fun canonicalKey(dhikrId: String): String? = canonicalKeyById[dhikrId]
+
+    fun translationFor(
+        dhikrId: String,
+        language: AppLanguage,
+        englishFallback: String,
+    ): String {
+        if (language.hidesTranslationAndTransliteration) return ""
+        if (language == AppLanguage.ENGLISH) return englishFallback
+        val key = canonicalKeyById[dhikrId] ?: return englishFallback
+        val pack = packFor(language) ?: return englishFallback
+        return pack.translations[key]?.takeIf { it.isNotBlank() } ?: englishFallback
+    }
+
+    fun wordMeaningFor(
+        englishMeaning: String,
+        language: AppLanguage,
+    ): String {
+        if (language.hidesTranslationAndTransliteration) return ""
+        if (language == AppLanguage.ENGLISH) return englishMeaning
+        val map = wbwFor(language)
+        return map[englishMeaning]?.takeIf { it.isNotBlank() } ?: englishMeaning
+    }
+
+    fun titleFor(
+        dhikrId: String,
+        language: AppLanguage,
+        englishFallback: String,
+    ): String {
+        if (language == AppLanguage.ENGLISH) return englishFallback
+        val key = canonicalKeyById[dhikrId] ?: return englishFallback
+        val pack = packFor(language) ?: return englishFallback
+        return pack.titles[key]?.takeIf { it.isNotBlank() } ?: englishFallback
+    }
+
+    fun ui(
+        key: String,
+        language: AppLanguage,
+        englishFallback: String,
+    ): String {
+        if (language == AppLanguage.ENGLISH) return englishFallback
+        val pack = packFor(language) ?: return englishFallback
+        return pack.ui[key]?.takeIf { it.isNotBlank() } ?: englishFallback
+    }
+
+    /** Formats a localized template string using `{0}`, `{1}`, etc. placeholders. */
+    fun uiFormat(
+        key: String,
+        language: AppLanguage,
+        englishFallback: String,
+        vararg args: Any,
+    ): String {
+        var result = ui(key, language, englishFallback)
+        args.forEachIndexed { idx, value ->
+            result = result.replace("{$idx}", value.toString())
+        }
+        return result
+    }
+
+    fun hijriMonth(
+        monthIndex: Int,
+        language: AppLanguage,
+        englishFallback: String,
+    ): String = ui("hijri_month_$monthIndex", language, englishFallback)
+
+    fun moonPhase(
+        phaseKey: String,
+        language: AppLanguage,
+        englishFallback: String,
+    ): String = ui("moon_$phaseKey", language, englishFallback)
+
+    fun localeFor(language: AppLanguage): java.util.Locale =
+        java.util.Locale.forLanguageTag(language.code)
+}

@@ -1,0 +1,900 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.IslamicLunarCalendar
+import com.example.data.TimeSchedule
+import com.example.data.model.AppLanguage
+import com.example.data.model.DhikrCategory
+import com.example.data.model.DhikrPeriod
+import com.example.data.model.StreakDay
+import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.CircularProgressRing
+import com.example.ui.components.GlassCard
+import com.example.ui.components.GlassGradientCard
+import com.example.ui.components.RealisticMoonGraphic
+import com.example.ui.components.RealisticSunGraphic
+import com.example.ui.navigation.AppRoute
+import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.viewmodel.MainUiState
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun HomeScreen(
+    state: MainUiState,
+    onNavigate: (AppRoute) -> Unit,
+) {
+    val palette = LocalDhikrPalette.current
+    val nowCategory = TimeSchedule.periodToCategory(state.currentPeriod)
+    val companionCategories = remember(nowCategory) {
+        listOf(DhikrCategory.MORNING, DhikrCategory.EVENING, DhikrCategory.BEDTIME)
+            .filter { it != nowCategory }
+    }
+
+    val lang = state.settings.selectedLanguage
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp)
+                .align(Alignment.TopCenter)
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Top App Bar matching Picture 1 structure
+            item {
+                HomeTopBar(
+                    lang = lang,
+                    onOpenSettings = { onNavigate(AppRoute.Settings) },
+                )
+            }
+
+            // Hero "Now" Card
+            item {
+                HeroNowCard(
+                    period = state.currentPeriod,
+                    lang = lang,
+                    completed = state.completedCountFor(nowCategory),
+                    total = state.totalCountFor(nowCategory),
+                    onStart = { onNavigate(AppRoute.Reader(nowCategory)) },
+                )
+            }
+
+            // Companion daily streak dhikr cards
+            items(companionCategories.size) { idx ->
+                val cat = companionCategories[idx]
+                CompanionDhikrCard(
+                    category = cat,
+                    lang = lang,
+                    completed = state.completedCountFor(cat),
+                    total = state.totalCountFor(cat),
+                    onClick = { onNavigate(AppRoute.Reader(cat)) },
+                )
+            }
+
+            // "Your week" 3-dot streak card (Morning, Evening, Bedtime — After Salah excluded)
+            item {
+                YourWeekStreakSection(
+                    state = state,
+                    lang = lang,
+                    onOpenHistory = { onNavigate(AppRoute.StreakHistory) },
+                    onOpenAchievements = { onNavigate(AppRoute.Achievements) },
+                )
+            }
+
+            // "More dhikr" section
+            item {
+                MoreDhikrSection(
+                    lang = lang,
+                    bookmarkCount = state.bookmarkIds.size,
+                    folderCount = state.folders.size,
+                    customCount = state.customDhikrs.size,
+                    pinnedCount = state.settings.pinnedWidgetDhikrIds.size,
+                    hiddenCount = state.settings.disabledDhikrIds.size,
+                    onAfterSalah = { onNavigate(AppRoute.Reader(DhikrCategory.AFTER_SALAH)) },
+                    onManageDhikr = { onNavigate(AppRoute.ManageDhikr(nowCategory)) },
+                    onBookmarks = { onNavigate(AppRoute.Bookmarks) },
+                    onCollections = { onNavigate(AppRoute.Collections) },
+                )
+            }
+
+            item { Spacer(Modifier.navigationBarsPadding()) }
+        }
+    }
+}
+
+@Composable
+private fun HomeTopBar(
+    lang: AppLanguage,
+    onOpenSettings: () -> Unit,
+) {
+    val palette = LocalDhikrPalette.current
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(15_000L)
+        }
+    }
+
+    val locale = remember(lang) { DhikrTranslations.localeFor(lang) }
+    val dateFormatter = remember(locale) { SimpleDateFormat("EEE, MMM d", locale) }
+    val timeFormatter = remember(locale) { SimpleDateFormat("h:mm a", locale) }
+    val formattedDate = remember(nowMillis / 60_000L, dateFormatter) { dateFormatter.format(Date(nowMillis)) }
+    val formattedTime = remember(nowMillis / 60_000L, timeFormatter) { timeFormatter.format(Date(nowMillis)) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(palette.cardBg)
+                .testTag("home_settings_button"),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Menu,
+                contentDescription = "Open settings",
+                tint = palette.primaryText,
+            )
+        }
+
+        // Live date and time pill replacing the day/night theme toggle
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = palette.cardBg,
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
+            modifier = Modifier.testTag("home_datetime_pill"),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Schedule,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "$formattedDate  ·  $formattedTime",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.primaryText,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Spacer balances the centered date/time pill
+        Spacer(modifier = Modifier.size(48.dp))
+    }
+}
+
+@Composable
+private fun HeroNowCard(
+    period: DhikrPeriod,
+    lang: AppLanguage,
+    completed: Int,
+    total: Int,
+    onStart: () -> Unit,
+) {
+    val palette = LocalDhikrPalette.current
+    val progress = if (total > 0) completed.toFloat() / total.toFloat() else 0f
+    val allDone = total > 0 && completed >= total
+    val moonInfo = remember(period, lang) { IslamicLunarCalendar.currentMoonInfo(lang) }
+    val ringAccent = when (period) {
+        DhikrPeriod.MORNING -> palette.streakMorning
+        DhikrPeriod.EVENING -> palette.primaryText
+        DhikrPeriod.BEDTIME -> palette.streakBedtime
+    }
+
+    val heroBrush = Brush.linearGradient(
+        colors = listOf(palette.heroStart, palette.heroMid, palette.heroEnd),
+        start = Offset(0f, 0f),
+        end = Offset(900f, 800f),
+    )
+
+    GlassGradientCard(
+        brush = heroBrush,
+        shape = RoundedCornerShape(28.dp),
+        borderColor = palette.cardBorder,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("hero_now_card"),
+        onClick = onStart,
+    ) {
+        // Realistic atmospheric sun (morning) or Islamic-calendar lunar phase moon (evening/bedtime)
+        if (period == DhikrPeriod.MORNING) {
+            RealisticSunGraphic(modifier = Modifier.matchParentSize())
+        } else {
+            RealisticMoonGraphic(
+                phaseFraction = moonInfo.phaseFraction,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+        ) {
+            // Pill badge: Now · morning / evening / bedtime + Islamic moon phase info at night
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0x45FFFFFF),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color(0x55FFFFFF)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = when (period) {
+                                DhikrPeriod.MORNING -> Icons.Rounded.WbSunny
+                                DhikrPeriod.EVENING -> Icons.Rounded.Bedtime
+                                DhikrPeriod.BEDTIME -> Icons.Rounded.AutoAwesome
+                            },
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = when (period) {
+                                DhikrPeriod.MORNING -> DhikrTranslations.ui("now_morning", lang, period.badgeLabel)
+                                DhikrPeriod.EVENING -> DhikrTranslations.ui("now_evening", lang, period.badgeLabel)
+                                DhikrPeriod.BEDTIME -> DhikrTranslations.ui("now_bedtime", lang, period.badgeLabel)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            if (period != DhikrPeriod.MORNING) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "${moonInfo.phaseName} · ${moonInfo.hijriDay} ${moonInfo.hijriMonthName}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xE0FFFFFF),
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                CircularProgressRing(
+                    progress = progress,
+                    size = 94.dp,
+                    strokeWidth = 7.dp,
+                    trackColor = Color(0x42FFFFFF),
+                    progressColor = ringAccent,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (allDone) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Completed",
+                                tint = ringAccent,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        } else {
+                            Text(
+                                text = "$completed",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(
+                            text = DhikrTranslations.uiFormat("of_total", lang, "of {0}", total),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xE6FFFFFF),
+                        )
+                    }
+                }
+
+                val heroTitle = when (period) {
+                    DhikrPeriod.MORNING -> DhikrTranslations.ui("morning_title", lang, period.title)
+                    DhikrPeriod.EVENING -> DhikrTranslations.ui("evening_title", lang, period.title)
+                    DhikrPeriod.BEDTIME -> DhikrTranslations.ui("bedtime_title", lang, period.title)
+                }
+                val heroSubtitle = when (period) {
+                    DhikrPeriod.MORNING -> DhikrTranslations.ui("morning_subtitle", lang, period.shortSubtitle)
+                    DhikrPeriod.EVENING -> DhikrTranslations.ui("evening_subtitle", lang, period.shortSubtitle)
+                    DhikrPeriod.BEDTIME -> DhikrTranslations.ui("bedtime_subtitle", lang, period.shortSubtitle)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = heroTitle,
+                        style = MaterialTheme.typography.displaySmall.copy(fontSize = 28.sp, lineHeight = 33.sp),
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = heroSubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xEBFFFFFF),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            Button(
+                onClick = onStart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("hero_start_button"),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.startButtonBg,
+                    contentColor = palette.startButtonText,
+                ),
+            ) {
+                Text(
+                    text = when {
+                        allDone -> DhikrTranslations.ui("review_again", lang, "Review again")
+                        completed > 0 -> DhikrTranslations.ui("continue", lang, "Continue")
+                        else -> DhikrTranslations.ui("start", lang, "Start")
+                    },
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompanionDhikrCard(
+    category: DhikrCategory,
+    lang: AppLanguage,
+    completed: Int,
+    total: Int,
+    onClick: () -> Unit,
+) {
+    val palette = LocalDhikrPalette.current
+    val progress = if (total > 0) completed.toFloat() / total.toFloat() else 0f
+    val (icon, iconTint) = when (category) {
+        DhikrCategory.MORNING -> Icons.Rounded.WbSunny to palette.streakMorning
+        DhikrCategory.EVENING -> Icons.Rounded.Bedtime to palette.streakEvening
+        DhikrCategory.BEDTIME -> Icons.Rounded.AutoAwesome to palette.streakBedtime
+        else -> Icons.Rounded.VolunteerActivism to palette.accent
+    }
+    val titleText = when (category) {
+        DhikrCategory.MORNING -> DhikrTranslations.ui("morning_title", lang, category.displayTitle)
+        DhikrCategory.EVENING -> DhikrTranslations.ui("evening_title", lang, category.displayTitle)
+        DhikrCategory.BEDTIME -> DhikrTranslations.ui("bedtime_title", lang, category.displayTitle)
+        else -> category.displayTitle
+    }
+    val subtitleText = when (category) {
+        DhikrCategory.MORNING -> DhikrTranslations.ui("morning_subtitle", lang, category.subtitle)
+        DhikrCategory.EVENING -> DhikrTranslations.ui("evening_subtitle", lang, category.subtitle)
+        DhikrCategory.BEDTIME -> DhikrTranslations.ui("bedtime_subtitle", lang, category.subtitle)
+        else -> category.subtitle
+    }
+
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("companion_card_${category.id}"),
+        shape = RoundedCornerShape(22.dp),
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(iconTint.copy(alpha = 0.22f))
+                    .border(1.dp, iconTint.copy(alpha = 0.45f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+
+            Spacer(Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            Text(
+                text = "$completed/$total",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.secondaryText,
+            )
+            Spacer(Modifier.width(10.dp))
+            CircularProgressRing(
+                progress = progress,
+                size = 30.dp,
+                strokeWidth = 3.dp,
+                trackColor = Color(0x38FFFFFF),
+                progressColor = iconTint,
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = palette.mutedText,
+            )
+        }
+    }
+}
+
+@Composable
+private fun YourWeekStreakSection(
+    state: MainUiState,
+    lang: AppLanguage,
+    onOpenHistory: () -> Unit,
+    onOpenAchievements: () -> Unit,
+) {
+    val palette = LocalDhikrPalette.current
+
+    // Last 7 days ending today
+    val locale = remember(lang) { DhikrTranslations.localeFor(lang) }
+    val weekDays = remember(state.todayDateKey, locale) {
+        val dayFmt = SimpleDateFormat("EEE", locale)
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, -6)
+        List(7) { offset ->
+            val key = TimeSchedule.todayDateKey(cal)
+            val label = dayFmt.format(cal.time)
+            val isToday = offset == 6
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+            Triple(key, label, isToday)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = DhikrTranslations.ui("your_week", lang, "Your week"),
+                style = MaterialTheme.typography.headlineMedium,
+                color = palette.primaryText,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clickable(onClick = onOpenHistory)
+                    .padding(vertical = 6.dp, horizontal = 2.dp),
+            )
+
+            Surface(
+                onClick = onOpenAchievements,
+                shape = RoundedCornerShape(50),
+                color = palette.cardBg,
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
+                modifier = Modifier.testTag("streak_summary_pill"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LocalFireDepartment,
+                            contentDescription = "Current streak",
+                            tint = palette.streakMorning,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "${state.streakStats.currentStreakDays}d",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.primaryText,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = "Perfect 3-of-3 days",
+                            tint = palette.streakEvening,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "${state.streakStats.totalPerfectDays}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.primaryText,
+                        )
+                    }
+                }
+            }
+        }
+
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("your_week_card"),
+            shape = RoundedCornerShape(22.dp),
+            onClick = onOpenHistory,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp),
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    weekDays.forEach { (dateKey, label, isToday) ->
+                        val record = state.streakRecords[dateKey] ?: StreakDay(dateKey)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isToday) palette.todayHighlight else Color.Transparent)
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = if (isToday) palette.primaryText else palette.secondaryText,
+                                maxLines = 1,
+                            )
+                            StreakDot(filled = record.morningDone, color = palette.streakMorning)
+                            StreakDot(filled = record.eveningDone, color = palette.streakEvening)
+                            StreakDot(filled = record.bedtimeDone, color = palette.streakBedtime)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = palette.divider)
+                Spacer(Modifier.height(12.dp))
+
+                // 3-dot legend + "History" cue
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        LegendDot(color = palette.streakMorning, label = DhikrTranslations.ui("cat_morning", lang, "Morning"))
+                        LegendDot(color = palette.streakEvening, label = DhikrTranslations.ui("cat_evening", lang, "Evening"))
+                        LegendDot(color = palette.streakBedtime, label = DhikrTranslations.ui("cat_bedtime", lang, "Bedtime"))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = DhikrTranslations.ui("history", lang, "History"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.accent,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open streak history",
+                            tint = palette.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    StreakDot(filled = false, color = palette.mutedText, sizeDp = 9f)
+                    Text(
+                        text = DhikrTranslations.ui("streak_note", lang, "Not done · After salah is not counted in streaks"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.mutedText,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreakDot(
+    filled: Boolean,
+    color: Color,
+    sizeDp: Float = 10.5f,
+) {
+    Canvas(modifier = Modifier.size(sizeDp.dp)) {
+        if (filled) {
+            drawCircle(color = color)
+        } else {
+            drawCircle(
+                color = Color(0x99CBD5E1),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    val palette = LocalDhikrPalette.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        StreakDot(filled = true, color = color, sizeDp = 8.5f)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.secondaryText,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun MoreDhikrSection(
+    lang: AppLanguage,
+    bookmarkCount: Int,
+    folderCount: Int,
+    customCount: Int,
+    pinnedCount: Int,
+    hiddenCount: Int,
+    onAfterSalah: () -> Unit,
+    onManageDhikr: () -> Unit,
+    onBookmarks: () -> Unit,
+    onCollections: () -> Unit,
+) {
+    val palette = LocalDhikrPalette.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = DhikrTranslations.ui("more_dhikr", lang, "More dhikr"),
+            style = MaterialTheme.typography.headlineMedium,
+            color = palette.primaryText,
+        )
+
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                MoreRow(
+                    icon = Icons.Rounded.VolunteerActivism,
+                    title = DhikrTranslations.ui("after_salah_title", lang, "After salah"),
+                    subtitle = DhikrTranslations.ui("after_salah_subtitle", lang, "Obligatory prayer adhkar · not in streak"),
+                    testTag = "more_after_salah",
+                    onClick = onAfterSalah,
+                )
+                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
+                MoreRow(
+                    icon = Icons.Rounded.Tune,
+                    title = DhikrTranslations.ui("manage_dhikr_title", lang, "Manage dhikr lists"),
+                    subtitle = if (hiddenCount > 0) {
+                        DhikrTranslations.uiFormat(
+                            "manage_dhikr_hidden_subtitle",
+                            lang,
+                            "Morning, Evening & Before bed · {0} hidden",
+                            hiddenCount,
+                        )
+                    } else {
+                        DhikrTranslations.ui(
+                            "manage_dhikr_subtitle",
+                            lang,
+                            "Toggle items & add custom dhikrs to daily lists",
+                        )
+                    },
+                    iconTint = palette.streakEvening,
+                    testTag = "more_manage_dhikr",
+                    onClick = onManageDhikr,
+                )
+                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
+                MoreRow(
+                    icon = Icons.Rounded.Bookmark,
+                    title = DhikrTranslations.ui("bookmarks_title", lang, "Bookmarked dhikrs"),
+                    subtitle = if (bookmarkCount == 1) {
+                        DhikrTranslations.ui("bookmarks_subtitle_one", lang, "1 saved remembrance")
+                    } else {
+                        DhikrTranslations.uiFormat("bookmarks_subtitle_many", lang, "{0} saved remembrances", bookmarkCount)
+                    },
+                    iconTint = palette.accent,
+                    testTag = "more_bookmarks",
+                    onClick = onBookmarks,
+                )
+                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
+                MoreRow(
+                    icon = Icons.Rounded.CreateNewFolder,
+                    title = DhikrTranslations.ui("collections_title", lang, "Custom & collections"),
+                    subtitle = DhikrTranslations.uiFormat(
+                        "collections_subtitle_fmt",
+                        lang,
+                        "{0} pinned · {1} folders · {2} custom",
+                        pinnedCount,
+                        folderCount,
+                        customCount,
+                    ),
+                    iconTint = palette.streakBedtime,
+                    testTag = "more_collections",
+                    onClick = onCollections,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    testTag: String,
+    onClick: () -> Unit,
+    iconTint: Color? = null,
+) {
+    val palette = LocalDhikrPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0x24FFFFFF)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint ?: palette.primaryText,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = palette.primaryText,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.mutedText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = palette.mutedText,
+        )
+    }
+}

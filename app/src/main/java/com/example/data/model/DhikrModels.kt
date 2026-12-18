@@ -1,0 +1,198 @@
+package com.example.data.model
+
+enum class DhikrPeriod(val title: String, val badgeLabel: String, val shortSubtitle: String) {
+    MORNING(
+        title = "Morning Dhikr",
+        badgeLabel = "Now · morning",
+        shortSubtitle = "Recite from Fajr prayer until Sunrise"
+    ),
+    EVENING(
+        title = "Evening Dhikr",
+        badgeLabel = "Now · evening",
+        shortSubtitle = "Recite from Asr until Maghrib"
+    ),
+    BEDTIME(
+        title = "Bedtime Dhikr",
+        badgeLabel = "Now · bedtime",
+        shortSubtitle = "Recite before Sleep"
+    ),
+}
+
+enum class DhikrCategory(
+    val id: String,
+    val displayTitle: String,
+    val shortTitle: String,
+    val subtitle: String,
+    val includedInStreak: Boolean,
+) {
+    MORNING(
+        id = "morning",
+        displayTitle = "Morning Dhikr",
+        shortTitle = "Morning",
+        subtitle = "Recite from Fajr prayer until Sunrise",
+        includedInStreak = true,
+    ),
+    EVENING(
+        id = "evening",
+        displayTitle = "Evening Dhikr",
+        shortTitle = "Evening",
+        subtitle = "Recite from Asr until Maghrib",
+        includedInStreak = true,
+    ),
+    BEDTIME(
+        id = "bedtime",
+        displayTitle = "Before sleep",
+        shortTitle = "Bedtime",
+        subtitle = "Recite before Sleep",
+        includedInStreak = true,
+    ),
+    AFTER_SALAH(
+        id = "after_salah",
+        displayTitle = "After salah",
+        shortTitle = "After salah",
+        subtitle = "After every obligatory prayer",
+        includedInStreak = false,
+    ),
+    CUSTOM(
+        id = "custom",
+        displayTitle = "Custom Dhikr",
+        shortTitle = "Custom",
+        subtitle = "Personal duas & collections",
+        includedInStreak = false,
+    ),
+}
+
+enum class AppearanceMode(val label: String) {
+    AUTO("Auto (Time)"),
+    DAY("Day"),
+    NIGHT("Night"),
+}
+
+enum class ColorTheme(val label: String, val swatchHex: Long) {
+    DEFAULT("Default", 0xFF86B889),
+    INDIGO("Indigo", 0xFF7B74F5),
+    EMERALD("Emerald", 0xFF28B884),
+    SAPPHIRE("Sapphire", 0xFF3E95F7),
+    AMBER("Amber", 0xFFF2A93B),
+    ROSE("Rose", 0xFFEC6B8F),
+    TEAL("Teal", 0xFF29BAC2),
+    PLUM("Plum", 0xFFB06BE8),
+    SLATE("Slate", 0xFF8CA4C0),
+    GARNET("Garnet", 0xFFD9536F),
+    COPPER("Copper", 0xFFD4845C),
+    LAVENDER("Lavender", 0xFFA799FF),
+}
+
+enum class AppLanguage(
+    val code: String,
+    val displayName: String,
+    val nativeName: String,
+    val isRtl: Boolean = false,
+    val hidesTranslationAndTransliteration: Boolean = false,
+) {
+    ENGLISH("en", "English", "English"),
+    FRENCH("fr", "French", "Français"),
+    SPANISH("es", "Spanish", "Español"),
+    POLISH("pl", "Polish", "Polski"),
+    GERMAN("de", "German", "Deutsch"),
+    RUSSIAN("ru", "Russian", "Русский"),
+    HAUSA("ha", "Hausa", "Hausa"),
+    BOSNIAN("bs", "Bosnian", "Bosanski"),
+    SOMALI("so", "Somali", "Soomaali"),
+    BENGALI("bn", "Bengali", "বাংলা"),
+    FARSI("fa", "Farsi", "فارسی", isRtl = true),
+    URDU("ur", "Urdu", "اردو", isRtl = true),
+    PASHTO("ps", "Afghani (Pashto)", "پښتو", isRtl = true),
+    TURKISH("tr", "Turkish", "Türkçe"),
+    ARABIC("ar", "Arabic", "العربية", isRtl = true, hidesTranslationAndTransliteration = true),
+}
+
+data class WordMeaning(
+    val arabic: String,
+    val transliteration: String,
+    val meaning: String,
+    val isSectionBreak: Boolean = false,
+)
+
+data class DhikrItem(
+    val id: String,
+    val category: DhikrCategory,
+    val title: String,
+    val arabic: String,
+    val transliteration: String,
+    val translation: String,
+    val wordByWord: List<WordMeaning> = emptyList(),
+    val benefits: String,
+    val reference: String,
+    val targetCount: Int = 1,
+    val isCustom: Boolean = false,
+    val folderId: Long? = null,
+    val isBookmarked: Boolean = false,
+    val orderIndex: Int = 0,
+)
+
+data class CustomFolder(
+    val id: Long,
+    val name: String,
+    val description: String,
+    val iconKey: String,
+    val colorIndex: Int,
+    val createdAt: Long,
+    val itemCount: Int = 0,
+)
+
+data class StreakDay(
+    val dateKey: String, // yyyy-MM-dd
+    val morningDone: Boolean = false,
+    val eveningDone: Boolean = false,
+    val bedtimeDone: Boolean = false,
+) {
+    val completedCount: Int
+        get() = (if (morningDone) 1 else 0) + (if (eveningDone) 1 else 0) + (if (bedtimeDone) 1 else 0)
+
+    val allThreeDone: Boolean
+        get() = morningDone && eveningDone && bedtimeDone
+
+    val anyDone: Boolean
+        get() = morningDone || eveningDone || bedtimeDone
+}
+
+data class StreakStats(
+    val currentStreakDays: Int = 0,
+    val longestStreakDays: Int = 0,
+    val totalPerfectDays: Int = 0,
+    val totalSessionsCompleted: Int = 0,
+    val totalMorning: Int = 0,
+    val totalEvening: Int = 0,
+    val totalBedtime: Int = 0,
+)
+
+data class AppSettings(
+    val arabicFontSizeSp: Float = 27f,
+    val transliterationFontSizeSp: Float = 15f,
+    val translationFontSizeSp: Float = 15f,
+    val showTranslation: Boolean = true,
+    val showTransliteration: Boolean = true,
+    val showWordByWord: Boolean = false,
+    val hapticFeedback: Boolean = true,
+    val appearanceMode: AppearanceMode = AppearanceMode.AUTO,
+    val colorTheme: ColorTheme = ColorTheme.DEFAULT,
+    val selectedLanguage: AppLanguage = AppLanguage.ENGLISH,
+    val notificationsEnabled: Boolean = false,
+    val morningReminderEnabled: Boolean = true,
+    val morningReminderHour: Int = 6,
+    val morningReminderMinute: Int = 0,
+    val eveningReminderEnabled: Boolean = true,
+    val eveningReminderHour: Int = 16,
+    val eveningReminderMinute: Int = 30,
+    val bedtimeReminderEnabled: Boolean = true,
+    val bedtimeReminderHour: Int = 21,
+    val bedtimeReminderMinute: Int = 30,
+    val pinnedWidgetDhikrIds: List<String> = emptyList(),
+    val widgetRotationHours: Int = 0, // 0 = off / manual tap only
+    val disabledDhikrIds: Set<String> = emptySet(),
+    val customDhikrPeriodMap: Map<String, String> = emptyMap(), // custom_X -> morning/evening/bedtime
+) {
+    val pinnedWidgetDhikrId: String?
+        get() = pinnedWidgetDhikrIds.firstOrNull()
+}

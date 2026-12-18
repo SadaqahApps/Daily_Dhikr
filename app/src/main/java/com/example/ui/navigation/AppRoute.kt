@@ -1,0 +1,22 @@
+package com.example.ui.navigation
+
+import com.example.data.model.DhikrCategory
+
+sealed interface AppRoute {
+    data object Home : AppRoute
+    data class Reader(
+        val category: DhikrCategory,
+        val initialDhikrId: String? = null,
+        val folderId: Long? = null,
+        val bookmarksOnly: Boolean = false,
+    ) : AppRoute
+    data object StreakHistory : AppRoute
+    data object Achievements : AppRoute
+    data object Bookmarks : AppRoute
+    data object Collections : AppRoute
+    data class FolderDetail(val folderId: Long) : AppRoute
+    data class ManageDhikr(val initialCategory: DhikrCategory = DhikrCategory.MORNING) : AppRoute
+    data object Settings : AppRoute
+    data object Legal : AppRoute
+    data object About : AppRoute
+}

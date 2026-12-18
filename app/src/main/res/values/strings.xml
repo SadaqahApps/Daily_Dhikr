@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">Daily Dhikr</string>
+    <string name="widget_reminder_name">Dhikr Reminder</string>
+    <string name="widget_reminder_description">Shows your current Morning, Evening, or Bedtime dhikr progress and opens it in one tap.</string>
+    <string name="widget_custom_dua_name">Custom Dua &amp; Dhikr</string>
+    <string name="widget_custom_dua_description">Pin any bookmarked or custom folder dua directly to your home screen.</string>
+    <string name="notification_channel_name">Dhikr Reminders</string>
+    <string name="notification_channel_desc">Gentle daily reminders for Morning, Evening, and Bedtime adhkar.</string>
+    <string name="nav_menu">Open menu</string>
+    <string name="nav_back">Navigate back</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_start">Start</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_done">Completed</string>
+    <string name="action_bookmark">Bookmark dhikr</string>
+    <string name="action_remove_bookmark">Remove bookmark</string>
+    <string name="action_pin_widget">Pin to widget</string>
+    <string name="action_share">Share dhikr</string>
+    <string name="section_your_week">Your week</string>
+    <string name="section_more_zikr">More zikr</string>
+    <string name="label_morning">Morning</string>
+    <string name="label_evening">Evening</string>
+    <string name="label_bedtime">Bedtime</string>
+    <string name="label_not_done">Not done</string>
+    <string name="label_after_salah">After salah</string>
+    <string name="label_before_sleep">Before sleep</string>
+    <string name="label_bookmarks">Bookmarked dhikrs</string>
+    <string name="label_collections">Custom &amp; collections</string>
+    <string name="label_streak_history">Streak history</string>
+    <string name="widget_tap_to_open">Tap to recite</string>
+    <string name="widget_refresh">Refresh</string>
+</resources>

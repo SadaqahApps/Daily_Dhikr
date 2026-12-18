@@ -1,0 +1,6 @@
+{
+  "name": "Daily Dhikr",
+  "description": "Atmospheric Morning, Evening, Bedtime, and After Salah adhkar companion with time-aware backgrounds, 3-dot streak tracking, streak history, bookmarks, custom folders, reminders, and home screen widgets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
