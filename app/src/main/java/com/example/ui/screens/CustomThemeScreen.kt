@@ -93,6 +93,7 @@ import com.example.data.model.AppFontOption
 import com.example.data.model.AppSettings
 import com.example.data.model.FontTargetPage
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.components.decodeSampledBitmap
 import com.example.ui.theme.ArabicFont
@@ -619,11 +620,10 @@ fun CustomThemeScreen(
                                     ) {
                                         Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
-                                        Text(
+                                        AutoSizeText(
                                             text = DhikrTranslations.ui("reset_custom_theme_btn", lang, "Reset to Default"),
                                             color = palette.primaryText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                                         )
                                     }
                                 }
@@ -735,7 +735,11 @@ private fun BgPickerTile(
                 contentColor = palette.onAccent,
             ),
         ) {
-            Text(uploadLabel, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AutoSizeText(
+                text = uploadLabel,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.onAccent,
+            )
         }
     }
 }

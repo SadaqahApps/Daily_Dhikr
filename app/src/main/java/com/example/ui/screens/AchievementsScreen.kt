@@ -78,6 +78,7 @@ import com.example.data.TimeSchedule
 import com.example.data.model.AppLanguage
 import com.example.data.model.StreakDay
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 import com.example.ui.viewmodel.MainUiState
@@ -621,7 +622,7 @@ private fun AchievementBadgeCard(
                     .height(34.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                AutoSizeText(
                     text = badge.title,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = 12.sp,
@@ -631,7 +632,7 @@ private fun AchievementBadgeCard(
                     color = if (badge.unlocked) palette.primaryText else palette.secondaryText,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    minFontSize = 8.5.sp,
                 )
             }
 
@@ -888,7 +889,11 @@ private fun BadgeDetailDialog(
                     contentColor = palette.onAccent,
                 ),
             ) {
-                Text(DhikrTranslations.ui("close_btn", lang, "Close"))
+                AutoSizeText(
+                    text = DhikrTranslations.ui("close_btn", lang, "Close"),
+                    color = palette.onAccent,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                )
             }
         },
     )

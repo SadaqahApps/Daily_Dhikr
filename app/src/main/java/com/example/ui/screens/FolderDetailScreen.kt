@@ -42,12 +42,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.FolderIconHelper
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.LocalDhikrPalette
@@ -166,7 +168,11 @@ fun FolderDetailScreen(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(DhikrTranslations.ui("add_dhikr", lang, "Add Dhikr"))
+                    AutoSizeText(
+                        text = DhikrTranslations.ui("add_dhikr", lang, "Add Dhikr"),
+                        color = palette.onAccent,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
                 }
                 if (folderItems.isNotEmpty()) {
                     OutlinedButton(
@@ -187,7 +193,11 @@ fun FolderDetailScreen(
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.primaryText)
                         Spacer(Modifier.width(4.dp))
-                        Text(DhikrTranslations.ui("recite_all", lang, "Recite All"), color = palette.primaryText)
+                        AutoSizeText(
+                            text = DhikrTranslations.ui("recite_all", lang, "Recite All"),
+                            color = palette.primaryText,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        )
                     }
                 }
             }

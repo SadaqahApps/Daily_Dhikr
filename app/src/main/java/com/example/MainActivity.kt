@@ -29,6 +29,7 @@ import com.example.data.translations.DhikrTranslations
 import com.example.notifications.NotificationHelper
 import com.example.ui.components.AtmosphericBackground
 import com.example.ui.components.FloatingAudioOverlay
+import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AchievementsScreen
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
             val activeAudioDownloads by viewModel.activeAudioDownloads.collectAsStateWithLifecycle()
             val audioCacheSizeBytes by viewModel.audioCacheSizeBytes.collectAsStateWithLifecycle()
             val collectionDownloadState by viewModel.collectionDownloadState.collectAsStateWithLifecycle()
+            val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
 
             LaunchedEffect(state.statusMessage) {
@@ -207,6 +209,11 @@ class MainActivity : ComponentActivity() {
                                 onCancelAudioCollectionDownload = { viewModel.cancelAudioCollectionDownload() },
                                 onRemoveAudioCollection = { viewModel.removeAudioCollection(it) },
                                 onClearAllAudioCache = { viewModel.clearAllAudioCache() },
+                                updateState = updateState,
+                                onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
+                                onShowUpdateDialog = { viewModel.showUpdateDialog() },
+                                onDownloadUpdate = { viewModel.downloadUpdate(it) },
+                                onInstallUpdate = { viewModel.installDownloadedUpdate() },
                                 onShowMessage = { viewModel.showMessage(it) },
                             )
 
@@ -281,6 +288,16 @@ class MainActivity : ComponentActivity() {
                                 .navigationBarsPadding()
                                 .padding(bottom = if (audioState.uiMode == AudioPlayerUiMode.MINI_BAR) 76.dp else 16.dp),
                         )
+
+                        UpdateAvailableDialog(
+                            updateState = updateState,
+                            lang = lang,
+                            onDownload = { viewModel.downloadUpdate(it) },
+                            onInstall = { viewModel.installDownloadedUpdate() },
+                            onOpenInstallPermission = { viewModel.openUnknownSourcesSettings() },
+                            onCancelDownload = { viewModel.cancelUpdateDownload() },
+                            onDismissLater = { viewModel.dismissUpdateDialogLater() },
+                        )
                     }
                 }
             }
@@ -290,6 +307,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshClock()
+        viewModel.onResumeCheckPendingInstall()
     }
 
     override fun onNewIntent(intent: Intent) {

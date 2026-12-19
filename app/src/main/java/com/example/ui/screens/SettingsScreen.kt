@@ -118,11 +118,15 @@ import com.example.data.model.DhikrItem
 import com.example.data.opendua.CollectionDownloadState
 import com.example.data.translations.DhikrTranslations
 import com.example.notifications.NotificationHelper
+import com.example.ui.components.AppUpdatesSettingsSection
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.components.OpenDuaSettingsSection
 import com.example.ui.theme.ArabicFont
 import com.example.ui.theme.LocalDhikrPalette
 import com.example.ui.viewmodel.MainUiState
+import com.example.update.GitHubReleaseInfo
+import com.example.update.UpdateUiState
 import com.example.widgets.CustomDuaWidgetProvider
 import com.example.widgets.DhikrReminderWidgetProvider
 
@@ -146,6 +150,11 @@ fun SettingsScreen(
     onCancelAudioCollectionDownload: () -> Unit = {},
     onRemoveAudioCollection: (DhikrCategory) -> Unit = {},
     onClearAllAudioCache: () -> Unit = {},
+    updateState: UpdateUiState = UpdateUiState(),
+    onCheckForUpdates: () -> Unit = {},
+    onShowUpdateDialog: () -> Unit = {},
+    onDownloadUpdate: (GitHubReleaseInfo) -> Unit = {},
+    onInstallUpdate: () -> Unit = {},
     onShowMessage: (String) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -359,7 +368,11 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(14.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
                     ) {
-                        Text(DhikrTranslations.ui("send_test_notif", lang, "Send test notification"), color = palette.primaryText)
+                        AutoSizeText(
+                            text = DhikrTranslations.ui("send_test_notif", lang, "Send test notification"),
+                            color = palette.primaryText,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        )
                     }
                 }
             }
@@ -838,7 +851,13 @@ fun SettingsScreen(
                                     contentColor = if (selected) palette.onAccent else palette.primaryText,
                                 ),
                             ) {
-                                Text(modeLabel, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                AutoSizeText(
+                                    text = modeLabel,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (selected) palette.onAccent else palette.primaryText,
+                                )
                             }
                         }
                     }
@@ -948,11 +967,10 @@ fun SettingsScreen(
                     ) {
                         Icon(Icons.Rounded.Email, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.ui("suggest_theme_btn", lang, "Suggest a background theme"),
                             color = palette.primaryText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                         )
                     }
                 }
@@ -1008,7 +1026,11 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(12.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
                     ) {
-                        Text(DhikrTranslations.ui("widget1_btn", lang, "Pin Dhikr Reminder Widget"), color = palette.primaryText)
+                        AutoSizeText(
+                            text = DhikrTranslations.ui("widget1_btn", lang, "Pin Dhikr Reminder Widget"),
+                            color = palette.primaryText,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        )
                     }
 
                     HorizontalDivider(color = palette.divider)
@@ -1085,7 +1107,11 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.PushPin, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(DhikrTranslations.ui("choose_duas", lang, "Choose Duas"), color = palette.primaryText, maxLines = 1)
+                            AutoSizeText(
+                                text = DhikrTranslations.ui("choose_duas", lang, "Choose Duas"),
+                                color = palette.primaryText,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                            )
                         }
                         Button(
                             onClick = {
@@ -1120,7 +1146,11 @@ fun SettingsScreen(
                                 contentColor = palette.onAccent,
                             ),
                         ) {
-                            Text(DhikrTranslations.ui("add_widget", lang, "Add Widget"), maxLines = 1)
+                            AutoSizeText(
+                                text = DhikrTranslations.ui("add_widget", lang, "Add Widget"),
+                                color = palette.onAccent,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            )
                         }
                     }
                 }
@@ -1138,6 +1168,18 @@ fun SettingsScreen(
                 onCancelDownload = onCancelAudioCollectionDownload,
                 onRemoveCollection = onRemoveAudioCollection,
                 onClearAllCache = onClearAllAudioCache,
+            )
+        }
+
+        // APP UPDATES SECTION (GitHub Releases)
+        item {
+            AppUpdatesSettingsSection(
+                updateState = updateState,
+                lang = lang,
+                onCheckForUpdates = onCheckForUpdates,
+                onShowUpdateDialog = onShowUpdateDialog,
+                onDownloadUpdate = onDownloadUpdate,
+                onInstallUpdate = onInstallUpdate,
             )
         }
 

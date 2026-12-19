@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.data.model.AppLanguage
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 
@@ -325,7 +326,11 @@ fun AboutScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(DhikrTranslations.ui("email_us", language, "Email Us"), maxLines = 1)
+                                AutoSizeText(
+                                    text = DhikrTranslations.ui("email_us", language, "Email Us"),
+                                    color = palette.onAccent,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                )
                             }
 
                             OutlinedButton(
@@ -344,7 +349,11 @@ fun AboutScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(DhikrTranslations.ui("copy_btn", language, "Copy"), color = palette.primaryText, maxLines = 1)
+                                AutoSizeText(
+                                    text = DhikrTranslations.ui("copy_btn", language, "Copy"),
+                                    color = palette.primaryText,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                )
                             }
                         }
                     }
@@ -425,7 +434,11 @@ fun AboutScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(DhikrTranslations.ui("github_open_btn", language, "Open GitHub"), maxLines = 1)
+                                AutoSizeText(
+                                    text = DhikrTranslations.ui("github_open_btn", language, "Open GitHub"),
+                                    color = palette.onAccent,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                )
                             }
 
                             OutlinedButton(
@@ -444,7 +457,11 @@ fun AboutScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(DhikrTranslations.ui("copy_btn", language, "Copy"), color = palette.primaryText, maxLines = 1)
+                                AutoSizeText(
+                                    text = DhikrTranslations.ui("copy_btn", language, "Copy"),
+                                    color = palette.primaryText,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                )
                             }
                         }
                     }

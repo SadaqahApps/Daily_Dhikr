@@ -924,11 +924,10 @@ fun FloatingAudioOverlay(
                                         ),
                                         border = BorderStroke(0.8.dp, palette.cardBorder),
                                     ) {
-                                        Text(
+                                        AutoSizeText(
                                             text = playAllLabel ?: DhikrTranslations.ui("play_all_session_btn", lang, "Play all Morning Adhkar"),
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            color = palette.primaryText,
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))

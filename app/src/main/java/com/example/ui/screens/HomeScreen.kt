@@ -71,6 +71,7 @@ import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrPeriod
 import com.example.data.model.StreakDay
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.CircularProgressRing
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassGradientCard
@@ -452,13 +453,14 @@ private fun HeroNowCard(
                     contentColor = palette.startButtonText,
                 ),
             ) {
-                Text(
+                AutoSizeText(
                     text = when {
                         allDone -> DhikrTranslations.ui("review_again", lang, "Review again")
                         completed > 0 -> DhikrTranslations.ui("continue", lang, "Continue")
                         else -> DhikrTranslations.ui("start", lang, "Start")
                     },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = palette.startButtonText,
                 )
                 Spacer(Modifier.width(6.dp))
                 Icon(

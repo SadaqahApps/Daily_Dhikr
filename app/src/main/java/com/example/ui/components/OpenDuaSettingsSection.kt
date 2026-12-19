@@ -254,13 +254,13 @@ fun OpenDuaSettingsSection(
                                     },
                                     modifier = Modifier.testTag("audio_download_${category.id}"),
                                 ) {
-                                    Text(
+                                    AutoSizeText(
                                         text = if (isThisDownloading) {
                                             DhikrTranslations.ui("saving", lang, "Saving…")
                                         } else {
                                             DhikrTranslations.ui("download", lang, "Download")
                                         },
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                                         color = if (collectionDownloadState == null) palette.onAccent else palette.mutedText,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     )
@@ -291,7 +291,7 @@ fun OpenDuaSettingsSection(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.uiFormat(
                                     "clear_cache_fmt",
                                     lang,
@@ -299,6 +299,7 @@ fun OpenDuaSettingsSection(
                                     OpenDuaAudioRepository.formatBytes(cacheSizeBytes),
                                 ),
                                 color = palette.primaryText,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                             )
                         }
                     }

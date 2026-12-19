@@ -63,6 +63,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.DhikrCategory
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.ArabicFont
 import com.example.ui.theme.LocalDhikrPalette
@@ -331,9 +332,10 @@ fun ManageDhikrScreen(
                             modifier = Modifier.size(19.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.uiFormat("add_dhikr_btn_fmt", lang, "Dhikr ({0})", catLabel),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.onAccent,
                         )
                     }
                 }

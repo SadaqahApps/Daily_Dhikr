@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppLanguage
@@ -58,6 +59,7 @@ import com.example.data.model.DhikrItem
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.FolderIconHelper
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.LocalDhikrPalette
@@ -164,7 +166,11 @@ fun CollectionsScreen(
                 ) {
                     Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(DhikrTranslations.ui("new_folder", lang, "New Folder"), maxLines = 1)
+                    AutoSizeText(
+                        text = DhikrTranslations.ui("new_folder", lang, "New Folder"),
+                        color = palette.onAccent,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
                 }
                 OutlinedButton(
                     onClick = { editingDhikr = null; showDhikrDialog = true },
@@ -177,7 +183,11 @@ fun CollectionsScreen(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(DhikrTranslations.ui("add_dhikr", lang, "Add Dhikr"), color = palette.primaryText, maxLines = 1)
+                    AutoSizeText(
+                        text = DhikrTranslations.ui("add_dhikr", lang, "Add Dhikr"),
+                        color = palette.primaryText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    )
                 }
             }
         }

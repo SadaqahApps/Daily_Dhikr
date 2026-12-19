@@ -216,6 +216,59 @@ class AppPreferences(context: Context) {
             .apply()
     }
 
+    // ── In-App Update Check Cache ─────────────────────────────────────────────
+
+    fun getLastUpdateCheckMs(): Long = prefs.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
+
+    fun getLastUpdateSummary(): String? = prefs.getString(KEY_LAST_UPDATE_SUMMARY, null)
+
+    fun getLastKnownLatestVersion(): String? = prefs.getString(KEY_LAST_KNOWN_LATEST_VERSION, null)
+
+    fun setUpdateCheckResult(
+        epochMs: Long,
+        latestVersion: String?,
+        summary: String,
+    ) {
+        prefs.edit()
+            .putLong(KEY_LAST_UPDATE_CHECK_MS, epochMs)
+            .putString(KEY_LAST_KNOWN_LATEST_VERSION, latestVersion)
+            .putString(KEY_LAST_UPDATE_SUMMARY, summary)
+            .apply()
+    }
+
+    fun getDismissedUpdateVersion(): String? = prefs.getString(KEY_DISMISSED_UPDATE_VERSION, null)
+
+    fun setDismissedUpdateVersion(version: String?) {
+        prefs.edit().apply {
+            if (version.isNullOrBlank()) remove(KEY_DISMISSED_UPDATE_VERSION)
+            else putString(KEY_DISMISSED_UPDATE_VERSION, version)
+        }.apply()
+    }
+
+    fun getDownloadedApkPath(): String? = prefs.getString(KEY_DOWNLOADED_APK_PATH, null)
+
+    fun getDownloadedApkVersion(): String? = prefs.getString(KEY_DOWNLOADED_APK_VERSION, null)
+
+    fun setDownloadedApk(version: String, path: String) {
+        prefs.edit()
+            .putString(KEY_DOWNLOADED_APK_VERSION, version)
+            .putString(KEY_DOWNLOADED_APK_PATH, path)
+            .apply()
+    }
+
+    fun clearDownloadedApk() {
+        prefs.edit()
+            .remove(KEY_DOWNLOADED_APK_VERSION)
+            .remove(KEY_DOWNLOADED_APK_PATH)
+            .apply()
+    }
+
+    fun getActiveUpdateDownloadId(): Long = prefs.getLong(KEY_ACTIVE_UPDATE_DOWNLOAD_ID, -1L)
+
+    fun setActiveUpdateDownloadId(downloadId: Long) {
+        prefs.edit().putLong(KEY_ACTIVE_UPDATE_DOWNLOAD_ID, downloadId).apply()
+    }
+
     private fun serializeMap(map: Map<String, String>): String {
         return map.entries
             .filter { it.key.isNotBlank() && it.value.isNotBlank() }
@@ -286,5 +339,12 @@ class AppPreferences(context: Context) {
         private const val KEY_WIDGET_ROT_PREFIX = "widget_rot_hours_"
         private const val KEY_WIDGET_IDX_PREFIX = "widget_idx_"
         private const val KEY_WIDGET_LAST_ROT_PREFIX = "widget_last_rot_"
+        private const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
+        private const val KEY_LAST_KNOWN_LATEST_VERSION = "last_known_latest_version"
+        private const val KEY_LAST_UPDATE_SUMMARY = "last_update_summary"
+        private const val KEY_DISMISSED_UPDATE_VERSION = "dismissed_update_version"
+        private const val KEY_DOWNLOADED_APK_PATH = "downloaded_apk_path"
+        private const val KEY_DOWNLOADED_APK_VERSION = "downloaded_apk_version"
+        private const val KEY_ACTIVE_UPDATE_DOWNLOAD_ID = "active_update_download_id"
     }
 }
