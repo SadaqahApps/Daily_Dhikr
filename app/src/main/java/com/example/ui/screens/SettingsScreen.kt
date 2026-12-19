@@ -3,7 +3,12 @@ package com.example.ui.screens
 import android.Manifest
 import android.app.TimePickerDialog
 import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,12 +47,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Translate
@@ -96,6 +106,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.IslamicLunarCalendar
 import com.example.data.TimeSchedule
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppSettings
@@ -128,6 +139,7 @@ fun SettingsScreen(
     onSetPinnedWidgetDhikrs: (List<String>) -> Unit,
     onSetWidgetRotationHours: (Int) -> Unit,
     onOpenManageDhikr: () -> Unit,
+    onOpenCustomTheme: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenLegal: () -> Unit = {},
     onDownloadAudioCollection: (DhikrCategory) -> Unit = {},
@@ -149,10 +161,18 @@ fun SettingsScreen(
     ) { granted ->
         if (granted) {
             onUpdateSettings { it.copy(notificationsEnabled = true) }
-            onShowMessage("Daily dhikr reminders enabled")
+            onShowMessage(
+                DhikrTranslations.ui("notif_enabled_msg", lang, "Daily dhikr reminders enabled"),
+            )
         } else {
             onUpdateSettings { it.copy(notificationsEnabled = false) }
-            onShowMessage("Notification permission is needed for reminders")
+            onShowMessage(
+                DhikrTranslations.ui(
+                    "notif_perm_needed_msg",
+                    lang,
+                    "Notification permission is needed for reminders",
+                ),
+            )
         }
     }
 
@@ -399,10 +419,19 @@ fun SettingsScreen(
                                     onUpdateSettings { it.copy(selectedLanguage = language) }
                                     onShowMessage(
                                         if (language.hidesTranslationAndTransliteration) {
-                                            "Language set to Arabic (pure Arabic)"
+                                            DhikrTranslations.ui(
+                                                "lang_set_arabic_msg",
+                                                language,
+                                                "Language set to Arabic (pure Arabic)",
+                                            )
                                         } else {
-                                            "Language set to ${language.displayName}"
-                                        }
+                                            DhikrTranslations.uiFormat(
+                                                "lang_set_fmt",
+                                                language,
+                                                "Language set to {0}",
+                                                language.nativeName,
+                                            )
+                                        },
                                     )
                                 },
                                 shape = RoundedCornerShape(14.dp),
@@ -435,6 +464,137 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // HIJRI DATE CORRECTION (+/-)
+        item {
+            val correction = settings.hijriDateCorrectionDays.coerceIn(-3, 3)
+            val previewInfo = remember(lang, correction) {
+                IslamicLunarCalendar.currentMoonInfo(language = lang, correctionDays = correction)
+            }
+            val previewDate = remember(previewInfo, lang) { previewInfo.formattedDate(lang) }
+            val offsetLabel = if (correction > 0) "+$correction" else "$correction"
+
+            SectionHeader(
+                DhikrTranslations.ui("hijri_corr_title", lang, "Hijri Date Adjustment"),
+                Icons.Rounded.CalendarMonth,
+            )
+            Spacer(Modifier.height(8.dp))
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_hijri_correction_card"),
+                contentPadding = PaddingValues(16.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = DhikrTranslations.ui(
+                            "hijri_corr_sub",
+                            lang,
+                            "Adjust the Islamic calendar date by up to 3 days to match local moon sighting.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.secondaryText,
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = DhikrTranslations.ui("hijri_preview_label", lang, "Current Islamic Date"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.mutedText,
+                            )
+                            Text(
+                                text = previewDate,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.accent,
+                                modifier = Modifier.testTag("hijri_corr_preview"),
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Surface(
+                                onClick = {
+                                    if (correction > -3) {
+                                        onUpdateSettings { it.copy(hijriDateCorrectionDays = correction - 1) }
+                                    }
+                                },
+                                enabled = correction > -3,
+                                shape = CircleShape,
+                                color = Color(0x1EFFFFFF),
+                                border = BorderStroke(1.dp, palette.cardBorder),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("hijri_corr_minus"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Remove,
+                                        contentDescription = DhikrTranslations.ui("hijri_corr_title", lang, "Hijri Date Adjustment"),
+                                        tint = if (correction > -3) palette.primaryText else palette.mutedText.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = offsetLabel,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.primaryText,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .widthIn(min = 36.dp)
+                                    .testTag("hijri_corr_value"),
+                            )
+
+                            Surface(
+                                onClick = {
+                                    if (correction < 3) {
+                                        onUpdateSettings { it.copy(hijriDateCorrectionDays = correction + 1) }
+                                    }
+                                },
+                                enabled = correction < 3,
+                                shape = CircleShape,
+                                color = Color(0x1EFFFFFF),
+                                border = BorderStroke(1.dp, palette.cardBorder),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("hijri_corr_plus"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = DhikrTranslations.ui("hijri_corr_title", lang, "Hijri Date Adjustment"),
+                                        tint = if (correction < 3) palette.primaryText else palette.mutedText.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (correction != 0) {
+                        TextButton(
+                            onClick = { onUpdateSettings { it.copy(hijriDateCorrectionDays = 0) } },
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .testTag("hijri_corr_reset"),
+                        ) {
+                            Text(
+                                text = DhikrTranslations.ui("hijri_corr_reset", lang, "Reset to 0"),
+                                color = palette.accent,
+                            )
                         }
                     }
                 }
@@ -566,6 +726,7 @@ fun SettingsScreen(
                             DhikrTranslations.uiFormat("show_translation_sub", lang, "Complete {0} meaning", lang.displayName)
                         },
                         checked = settings.showTranslation && !isArabicOnly,
+                        dimmed = isArabicOnly,
                         testTag = "toggle_translation",
                         onCheckedChange = { on ->
                             if (isArabicOnly) {
@@ -583,6 +744,7 @@ fun SettingsScreen(
                             DhikrTranslations.ui("show_transliteration_sub", lang, "Complete phonetic reading guide")
                         },
                         checked = settings.showTransliteration && !isArabicOnly,
+                        dimmed = isArabicOnly,
                         testTag = "toggle_transliteration",
                         onCheckedChange = { on ->
                             if (isArabicOnly) {
@@ -594,10 +756,21 @@ fun SettingsScreen(
                     )
                     SettingSwitchRow(
                         title = DhikrTranslations.ui("show_wbw", lang, "Show word by word"),
-                        subtitle = DhikrTranslations.ui("show_wbw_sub", lang, "Arabic phrases paired with meanings"),
-                        checked = settings.showWordByWord,
+                        subtitle = if (isArabicOnly) {
+                            DhikrTranslations.ui("hidden_in_arabic", lang, "Hidden automatically in Arabic mode")
+                        } else {
+                            DhikrTranslations.ui("show_wbw_sub", lang, "Arabic phrases paired with meanings")
+                        },
+                        checked = settings.showWordByWord && !isArabicOnly,
+                        dimmed = isArabicOnly,
                         testTag = "toggle_word_by_word",
-                        onCheckedChange = { on -> onUpdateSettings { it.copy(showWordByWord = on) } },
+                        onCheckedChange = { on ->
+                            if (isArabicOnly) {
+                                onShowMessage(DhikrTranslations.ui("arabic_pure_notice", lang, "Arabic mode hides translation and transliteration"))
+                            } else {
+                                onUpdateSettings { it.copy(showWordByWord = on) }
+                            }
+                        },
                     )
                     SettingSwitchRow(
                         title = DhikrTranslations.ui("haptic_feedback", lang, "Haptic feedback"),
@@ -644,15 +817,6 @@ fun SettingsScreen(
                         text = DhikrTranslations.ui("bg_theme_title", lang, "Background theme"),
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.primaryText,
-                    )
-                    Text(
-                        text = DhikrTranslations.ui(
-                            "bg_theme_desc",
-                            lang,
-                            "Auto shows the Day mountain sunrise from 1:00 AM–1:59 PM and the Night moonlit mountains from 2:00 PM–12:59 AM. Containers are 75% opaque so the scenery shines through.",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.mutedText,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -717,6 +881,80 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    HorizontalDivider(color = palette.divider)
+
+                    // Open Custom Colors, Background & Fonts Studio
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenCustomTheme)
+                            .padding(vertical = 10.dp, horizontal = 4.dp)
+                            .testTag("settings_custom_theme_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhotoLibrary,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = DhikrTranslations.ui("custom_theme_row_title", lang, "Custom Colors & Backgrounds"),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.primaryText,
+                            )
+                            Text(
+                                text = DhikrTranslations.ui("custom_theme_row_sub", lang, "Upload photos, container colors, opacity & fonts"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.mutedText,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = palette.mutedText,
+                        )
+                    }
+
+                    HorizontalDivider(color = palette.divider)
+
+                    // Suggest a background theme via email
+                    OutlinedButton(
+                        onClick = {
+                            val email = "oursadaqah.app@gmail.com"
+                            val subject = DhikrTranslations.ui("suggest_theme_subject", lang, "Daily Dhikr — Background Theme Suggestion")
+                            val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:$email")
+                                putExtra(Intent.EXTRA_SUBJECT, subject)
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(mailIntent, subject))
+                            }.onFailure {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText("Daily Dhikr email", email))
+                                onShowMessage(DhikrTranslations.ui("email_copied_msg", lang, "Email copied: oursadaqah.app@gmail.com"))
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("suggest_theme_email_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                    ) {
+                        Icon(Icons.Rounded.Email, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = DhikrTranslations.ui("suggest_theme_btn", lang, "Suggest a background theme"),
+                            color = palette.primaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -748,10 +986,22 @@ fun SettingsScreen(
                                 if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
                                     mgr.requestPinAppWidget(provider, null, null)
                                 } else {
-                                    onShowMessage("Add from your launcher's Widgets menu")
+                                    onShowMessage(
+                                        DhikrTranslations.ui(
+                                            "widget_add_menu_msg",
+                                            lang,
+                                            "Add from your launcher's Widgets menu",
+                                        ),
+                                    )
                                 }
                             } else {
-                                onShowMessage("Long-press your home screen to add widgets")
+                                onShowMessage(
+                                    DhikrTranslations.ui(
+                                        "widget_long_press_msg",
+                                        lang,
+                                        "Long-press your home screen to add widgets",
+                                    ),
+                                )
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -845,10 +1095,22 @@ fun SettingsScreen(
                                     if (mgr != null && mgr.isRequestPinAppWidgetSupported) {
                                         mgr.requestPinAppWidget(provider, null, null)
                                     } else {
-                                        onShowMessage("Add from your launcher's Widgets menu")
+                                        onShowMessage(
+                                            DhikrTranslations.ui(
+                                                "widget_add_menu_msg",
+                                                lang,
+                                                "Add from your launcher's Widgets menu",
+                                            ),
+                                        )
                                     }
                                 } else {
-                                    onShowMessage("Long-press your home screen to add widgets")
+                                    onShowMessage(
+                                        DhikrTranslations.ui(
+                                            "widget_long_press_msg",
+                                            lang,
+                                            "Long-press your home screen to add widgets",
+                                        ),
+                                    )
                                 }
                             },
                             modifier = Modifier.weight(1f).height(48.dp),
@@ -1126,9 +1388,11 @@ private fun SettingSwitchRow(
     subtitle: String,
     checked: Boolean,
     testTag: String,
+    dimmed: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val palette = LocalDhikrPalette.current
+    val contentAlpha = if (dimmed) 0.45f else 1f
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1137,17 +1401,20 @@ private fun SettingSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = palette.primaryText)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.mutedText)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = palette.primaryText.copy(alpha = contentAlpha))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.mutedText.copy(alpha = contentAlpha))
         }
         Spacer(Modifier.width(8.dp))
         Switch(
             checked = checked,
+            enabled = !dimmed,
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(testTag),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = palette.onAccent,
                 checkedTrackColor = palette.accent,
+                disabledUncheckedThumbColor = palette.mutedText.copy(alpha = 0.5f),
+                disabledUncheckedTrackColor = Color(0x20FFFFFF),
             ),
         )
     }

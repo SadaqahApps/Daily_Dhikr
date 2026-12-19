@@ -38,6 +38,13 @@ enum class AudioPlaybackStatus {
     ERROR,
 }
 
+enum class AudioPlayerUiMode {
+    HIDDEN,
+    MINI_BAR,
+    EXPANDED,
+    MINIMIZED_AVATAR,
+}
+
 data class AudioPlaybackState(
     val status: AudioPlaybackStatus = AudioPlaybackStatus.IDLE,
     val currentDhikrId: String? = null,
@@ -55,6 +62,11 @@ data class AudioPlaybackState(
     val queueIndex: Int = 0,
     val queueTotal: Int = 0,
     val errorMessage: String? = null,
+    val uiMode: AudioPlayerUiMode = AudioPlayerUiMode.HIDDEN,
+    val playbackSpeed: Float = 1.0f,
+    val repeatToFullCount: Boolean = true,
+    val countTowardStreak: Boolean = false,
+    val sleepTimerRemainingSec: Int? = null,
 ) {
     val isActive: Boolean
         get() = status == AudioPlaybackStatus.LOADING ||

@@ -2,10 +2,12 @@ package com.example.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.data.model.AppFontOption
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppSettings
 import com.example.data.model.AppearanceMode
 import com.example.data.model.ColorTheme
+import com.example.data.model.FontTargetPage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +50,8 @@ class AppPreferences(context: Context) {
         val disabledSet = prefs.getStringSet(KEY_DISABLED_DHIKR_IDS, emptySet())?.toSet() ?: emptySet()
         val periodMapRaw = prefs.getString(KEY_CUSTOM_DHIKR_PERIODS, null)
         val periodMap = deserializeMap(periodMapRaw)
+        val fontPages = prefs.getStringSet(KEY_FONT_TARGET_PAGES, null)?.toSet()
+            ?.takeIf { it.isNotEmpty() } ?: setOf(FontTargetPage.ALL.key)
         return AppSettings(
             arabicFontSizeSp = prefs.getFloat(KEY_ARABIC_SIZE, 27f),
             transliterationFontSizeSp = prefs.getFloat(KEY_TRANSLIT_SIZE, 15f),
@@ -73,12 +77,26 @@ class AppPreferences(context: Context) {
             widgetRotationHours = prefs.getInt(KEY_WIDGET_ROTATION_HOURS, 0),
             disabledDhikrIds = disabledSet,
             customDhikrPeriodMap = periodMap,
+            hijriDateCorrectionDays = prefs.getInt(KEY_HIJRI_CORRECTION, 0).coerceIn(-3, 3),
+            customBgMorningPath = prefs.getString(KEY_CUSTOM_BG_MORNING, null)?.takeIf { it.isNotBlank() },
+            customBgEveningPath = prefs.getString(KEY_CUSTOM_BG_EVENING, null)?.takeIf { it.isNotBlank() },
+            customContainerColorHex = readOptionalLong(KEY_CUSTOM_CONTAINER_HEX),
+            customContainerAlpha = prefs.getFloat(KEY_CUSTOM_CONTAINER_ALPHA, 0.75f).coerceIn(0.20f, 1.0f),
+            customPrimaryTextHex = readOptionalLong(KEY_CUSTOM_PRIMARY_TEXT_HEX),
+            customSecondaryTextHex = readOptionalLong(KEY_CUSTOM_SECONDARY_TEXT_HEX),
+            customHeaderColorHex = readOptionalLong(KEY_CUSTOM_HEADER_HEX),
+            customTranslitColorHex = readOptionalLong(KEY_CUSTOM_TRANSLIT_HEX),
+            customWbwColorHex = readOptionalLong(KEY_CUSTOM_WBW_HEX),
+            selectedFontKey = prefs.getString(KEY_SELECTED_FONT, AppFontOption.DEFAULT.key) ?: AppFontOption.DEFAULT.key,
+            fontTargetPages = fontPages,
         )
     }
 
     fun update(transform: (AppSettings) -> AppSettings) {
         val updated = transform(readSettings())
         val distinctPinned = updated.pinnedWidgetDhikrIds.filter { it.isNotBlank() }.distinct()
+        val clampedAlpha = updated.customContainerAlpha.coerceIn(0.20f, 1.0f)
+        val cleanPages = updated.fontTargetPages.ifEmpty { setOf(FontTargetPage.ALL.key) }
         prefs.edit()
             .putFloat(KEY_ARABIC_SIZE, updated.arabicFontSizeSp)
             .putFloat(KEY_TRANSLIT_SIZE, updated.transliterationFontSizeSp)
@@ -105,8 +123,25 @@ class AppPreferences(context: Context) {
             .putInt(KEY_WIDGET_ROTATION_HOURS, updated.widgetRotationHours.coerceAtLeast(0))
             .putStringSet(KEY_DISABLED_DHIKR_IDS, updated.disabledDhikrIds.toSet())
             .putString(KEY_CUSTOM_DHIKR_PERIODS, serializeMap(updated.customDhikrPeriodMap))
+            .putInt(KEY_HIJRI_CORRECTION, updated.hijriDateCorrectionDays.coerceIn(-3, 3))
+            .putString(KEY_CUSTOM_BG_MORNING, updated.customBgMorningPath)
+            .putString(KEY_CUSTOM_BG_EVENING, updated.customBgEveningPath)
+            .putOptionalLong(KEY_CUSTOM_CONTAINER_HEX, updated.customContainerColorHex)
+            .putFloat(KEY_CUSTOM_CONTAINER_ALPHA, clampedAlpha)
+            .putOptionalLong(KEY_CUSTOM_PRIMARY_TEXT_HEX, updated.customPrimaryTextHex)
+            .putOptionalLong(KEY_CUSTOM_SECONDARY_TEXT_HEX, updated.customSecondaryTextHex)
+            .putOptionalLong(KEY_CUSTOM_HEADER_HEX, updated.customHeaderColorHex)
+            .putOptionalLong(KEY_CUSTOM_TRANSLIT_HEX, updated.customTranslitColorHex)
+            .putOptionalLong(KEY_CUSTOM_WBW_HEX, updated.customWbwColorHex)
+            .putString(KEY_SELECTED_FONT, updated.selectedFontKey)
+            .putStringSet(KEY_FONT_TARGET_PAGES, cleanPages)
             .apply()
-        _settings.value = updated.copy(pinnedWidgetDhikrIds = distinctPinned)
+        _settings.value = updated.copy(
+            pinnedWidgetDhikrIds = distinctPinned,
+            hijriDateCorrectionDays = updated.hijriDateCorrectionDays.coerceIn(-3, 3),
+            customContainerAlpha = clampedAlpha,
+            fontTargetPages = cleanPages,
+        )
     }
 
     fun setWidgetConfigForInstance(
@@ -199,6 +234,14 @@ class AppPreferences(context: Context) {
         return out
     }
 
+    private fun readOptionalLong(key: String): Long? =
+        if (prefs.contains(key)) prefs.getLong(key, 0L) else null
+
+    private fun SharedPreferences.Editor.putOptionalLong(key: String, value: Long?): SharedPreferences.Editor {
+        if (value == null) remove(key) else putLong(key, value)
+        return this
+    }
+
     companion object {
         private const val PREFS_NAME = "daily_dhikr_prefs"
         private const val KEY_ARABIC_SIZE = "arabic_font_size"
@@ -226,6 +269,18 @@ class AppPreferences(context: Context) {
         private const val KEY_WIDGET_ROTATION_HOURS = "widget_rotation_hours"
         private const val KEY_DISABLED_DHIKR_IDS = "disabled_dhikr_ids"
         private const val KEY_CUSTOM_DHIKR_PERIODS = "custom_dhikr_periods"
+        private const val KEY_HIJRI_CORRECTION = "hijri_date_correction_days"
+        private const val KEY_CUSTOM_BG_MORNING = "custom_bg_morning_path"
+        private const val KEY_CUSTOM_BG_EVENING = "custom_bg_evening_path"
+        private const val KEY_CUSTOM_CONTAINER_HEX = "custom_container_color_hex"
+        private const val KEY_CUSTOM_CONTAINER_ALPHA = "custom_container_alpha"
+        private const val KEY_CUSTOM_PRIMARY_TEXT_HEX = "custom_primary_text_hex"
+        private const val KEY_CUSTOM_SECONDARY_TEXT_HEX = "custom_secondary_text_hex"
+        private const val KEY_CUSTOM_HEADER_HEX = "custom_header_color_hex"
+        private const val KEY_CUSTOM_TRANSLIT_HEX = "custom_translit_color_hex"
+        private const val KEY_CUSTOM_WBW_HEX = "custom_wbw_color_hex"
+        private const val KEY_SELECTED_FONT = "selected_font_key"
+        private const val KEY_FONT_TARGET_PAGES = "font_target_pages"
         private const val KEY_WIDGET_PREFIX = "widget_dhikr_"
         private const val KEY_WIDGET_IDS_PREFIX = "widget_dhikr_ids_"
         private const val KEY_WIDGET_ROT_PREFIX = "widget_rot_hours_"

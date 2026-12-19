@@ -17,6 +17,7 @@ object DhikrTranslations {
         val ui: Map<String, String>,
         val titles: Map<String, String>,
         val translations: Map<String, String>,
+        val benefits: Map<String, String>,
     )
 
     private val cache = ConcurrentHashMap<String, LanguagePack>()
@@ -116,7 +117,13 @@ object DhikrTranslations {
             val ui = root.optJSONObject("ui").toStringMap()
             val titles = root.optJSONObject("titles").toStringMap()
             val translations = root.optJSONObject("translations").toStringMap()
-            LanguagePack(ui = ui, titles = titles, translations = translations).also {
+            val benefits = root.optJSONObject("benefits").toStringMap()
+            LanguagePack(
+                ui = ui,
+                titles = titles,
+                translations = translations,
+                benefits = benefits,
+            ).also {
                 cache[language.code] = it
             }
         } catch (_: Exception) {
@@ -186,6 +193,17 @@ object DhikrTranslations {
         val key = canonicalKeyById[dhikrId] ?: return englishFallback
         val pack = packFor(language) ?: return englishFallback
         return pack.titles[key]?.takeIf { it.isNotBlank() } ?: englishFallback
+    }
+
+    /** Returns localized Benefits & Virtues text (including Arabic, which only hides translation & transliteration). */
+    fun benefitsFor(
+        dhikrId: String,
+        language: AppLanguage,
+        englishFallback: String,
+    ): String {
+        if (language == AppLanguage.ENGLISH) return englishFallback
+        val pack = packFor(language) ?: return englishFallback
+        return pack.benefits[dhikrId]?.takeIf { it.isNotBlank() } ?: englishFallback
     }
 
     fun ui(

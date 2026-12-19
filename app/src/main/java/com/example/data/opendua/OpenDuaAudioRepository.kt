@@ -12,6 +12,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Locale
 
 /**
  * Manages cached OpenDua MP3 audio files inside app-private storage (zero storage permissions).
@@ -214,7 +215,7 @@ class OpenDuaAudioRepository(context: Context) {
             return when {
                 bytes <= 0L -> "0 MB"
                 bytes < 1024L * 1024L -> "${(bytes / 1024.0).toInt().coerceAtLeast(1)} KB"
-                else -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
+                else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
             }
         }
 
@@ -222,7 +223,7 @@ class OpenDuaAudioRepository(context: Context) {
             val totalSeconds = (ms / 1000).coerceAtLeast(0)
             val mins = totalSeconds / 60
             val secs = totalSeconds % 60
-            return String.format("%d:%02d", mins, secs)
+            return String.format(Locale.US, "%d:%02d", mins, secs)
         }
     }
 }

@@ -18,6 +18,7 @@ import com.example.data.model.DhikrPeriod
 import com.example.data.model.StreakDay
 import com.example.data.model.StreakStats
 import com.example.data.opendua.AudioPlaybackState
+import com.example.data.opendua.AudioPlayerUiMode
 import com.example.data.opendua.CollectionDownloadState
 import com.example.data.opendua.OpenDuaAudioRepository
 import com.example.data.opendua.OpenDuaMapping
@@ -123,7 +124,13 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val audioRepository = OpenDuaAudioRepository(appContext)
-    private val audioPlayer = OpenDuaAudioPlayer(appContext, audioRepository)
+    private val audioPlayer = OpenDuaAudioPlayer(
+        context = appContext,
+        repository = audioRepository,
+        onDhikrCompletedForStreak = { completedItem ->
+            markDhikrComplete(completedItem)
+        },
+    )
 
     val audioPlaybackState: StateFlow<AudioPlaybackState> = audioPlayer.state
     val cachedAudioKeys: StateFlow<Set<String>> = audioRepository.cachedStorageKeys
@@ -282,6 +289,22 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun markDhikrComplete(item: DhikrItem) {
+        viewModelScope.launch {
+            val current = uiState.value.currentCountFor(item)
+            if (current >= item.targetCount) return@launch
+            val justCompletedCategory = repository.updateDhikrProgress(
+                dateKey = _todayKey.value,
+                item = item,
+                newCount = item.targetCount,
+            )
+            if (justCompletedCategory) {
+                _banner.value = item.category
+            }
+            DhikrReminderWidgetProvider.updateAll(appContext)
+        }
+    }
+
     fun resetDhikrCount(item: DhikrItem) {
         viewModelScope.launch {
             repository.updateDhikrProgress(
@@ -297,7 +320,14 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.resetCategoryProgress(_todayKey.value, category)
             DhikrReminderWidgetProvider.updateAll(appContext)
-            _statusMessage.value = "Progress reset for ${category.shortTitle}"
+            val lang = preferences.current().selectedLanguage
+            val catLabel = DhikrTranslations.ui("cat_${category.id}", lang, category.shortTitle)
+            _statusMessage.value = DhikrTranslations.uiFormat(
+                "msg_progress_reset_fmt",
+                lang,
+                "Progress reset for {0}",
+                catLabel,
+            )
         }
     }
 
@@ -311,7 +341,13 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         if (name.isBlank()) return
         viewModelScope.launch {
             repository.createFolder(name, description, iconKey, colorIndex)
-            _statusMessage.value = "Collection \"$name\" created"
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = DhikrTranslations.uiFormat(
+                "msg_folder_created_fmt",
+                lang,
+                "Collection \"{0}\" created",
+                name,
+            )
         }
     }
 
@@ -319,14 +355,16 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         if (folder.name.isBlank()) return
         viewModelScope.launch {
             repository.updateFolder(folder)
-            _statusMessage.value = "Collection updated"
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = DhikrTranslations.ui("msg_folder_updated", lang, "Collection updated")
         }
     }
 
     fun deleteFolder(folderId: Long) {
         viewModelScope.launch {
             repository.deleteFolder(folderId)
-            _statusMessage.value = "Collection removed"
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = DhikrTranslations.ui("msg_folder_removed", lang, "Collection removed")
         }
     }
 
@@ -366,10 +404,14 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             }
             DhikrReminderWidgetProvider.updateAll(appContext)
             CustomDuaWidgetProvider.updateAll(appContext)
+            val lang = preferences.current().selectedLanguage
             _statusMessage.value = when {
-                existingId != null -> "Custom dhikr updated"
-                assignedCategory != null -> "Added to ${assignedCategory.shortTitle} list"
-                else -> "Custom dhikr added"
+                existingId != null -> DhikrTranslations.ui("msg_custom_updated", lang, "Custom dhikr updated")
+                assignedCategory != null -> {
+                    val catLabel = DhikrTranslations.ui("cat_${assignedCategory.id}", lang, assignedCategory.shortTitle)
+                    DhikrTranslations.uiFormat("msg_added_to_list_fmt", lang, "Added to {0} list", catLabel)
+                }
+                else -> DhikrTranslations.ui("msg_custom_added", lang, "Custom dhikr added")
             }
         }
     }
@@ -379,7 +421,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             repository.deleteCustomDhikr(customId)
             DhikrReminderWidgetProvider.updateAll(appContext)
             CustomDuaWidgetProvider.updateAll(appContext)
-            _statusMessage.value = "Custom dhikr deleted"
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = DhikrTranslations.ui("msg_custom_deleted", lang, "Custom dhikr deleted")
         }
     }
 
@@ -401,30 +444,34 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val nextIds = if (wasPinned) currentIds - dhikr.id else currentIds + dhikr.id
         preferences.update { it.copy(pinnedWidgetDhikrIds = nextIds) }
         CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+        val lang = preferences.current().selectedLanguage
+        val title = if (dhikr.isCustom) dhikr.title else DhikrTranslations.titleFor(dhikr.id, lang, dhikr.title)
         _statusMessage.value = if (wasPinned) {
-            "Unpinned \"${dhikr.title}\""
+            DhikrTranslations.uiFormat("msg_unpinned_fmt", lang, "Unpinned \"{0}\"", title)
         } else {
-            "Pinned \"${dhikr.title}\" (${nextIds.size} total)"
+            DhikrTranslations.uiFormat("msg_pinned_fmt", lang, "Pinned \"{0}\" ({1} total)", title, nextIds.size)
         }
     }
 
     fun setPinnedWidgetDhikrs(dhikrIds: List<String>) {
         preferences.update { it.copy(pinnedWidgetDhikrIds = dhikrIds.distinct()) }
         CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+        val lang = preferences.current().selectedLanguage
         _statusMessage.value = if (dhikrIds.isEmpty()) {
-            "Cleared pinned widget duas"
+            DhikrTranslations.ui("msg_cleared_pins", lang, "Cleared pinned widget duas")
         } else {
-            "Saved ${dhikrIds.size} pinned duas to widget"
+            DhikrTranslations.uiFormat("msg_saved_pins_fmt", lang, "Saved {0} pinned duas to widget", dhikrIds.size)
         }
     }
 
     fun setWidgetRotationHours(hours: Int) {
         preferences.update { it.copy(widgetRotationHours = hours.coerceAtLeast(0)) }
         CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+        val lang = preferences.current().selectedLanguage
         _statusMessage.value = if (hours <= 0) {
-            "Widget rotation set to manual"
+            DhikrTranslations.ui("msg_rot_manual", lang, "Widget rotation set to manual")
         } else {
-            "Widget rotates every ${hours}h"
+            DhikrTranslations.uiFormat("msg_rot_every_fmt", lang, "Widget rotates every {0}h", hours)
         }
     }
 
@@ -440,7 +487,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             appContext,
             TimeSchedule.periodToCategory(_currentPeriod.value),
         )
-        _statusMessage.value = "Test reminder sent"
+        val lang = preferences.current().selectedLanguage
+        _statusMessage.value = DhikrTranslations.ui("msg_test_notif_sent", lang, "Test reminder sent")
     }
 
     fun openFromIntentCategory(categoryId: String?) {
@@ -502,20 +550,57 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         audioPlayer.skipPrevInQueue()
     }
 
+    fun setAudioUiMode(mode: AudioPlayerUiMode) {
+        audioPlayer.setUiMode(mode)
+    }
+
+    fun setAudioSpeed(speed: Float) {
+        audioPlayer.setPlaybackSpeed(speed)
+    }
+
+    fun setAudioRepeatFullCount(enabled: Boolean) {
+        audioPlayer.setRepeatToFullCount(enabled)
+    }
+
+    fun setAudioCountTowardStreak(enabled: Boolean) {
+        audioPlayer.setCountTowardStreak(enabled)
+    }
+
+    fun setAudioSleepTimer(minutes: Int?) {
+        audioPlayer.setSleepTimerMinutes(minutes)
+    }
+
     fun toggleDownloadSingleAudio(item: DhikrItem) {
-        val ref = OpenDuaMapping.refFor(item.id) ?: return
+        if (OpenDuaMapping.refFor(item.id) == null) return
         viewModelScope.launch {
+            val lang = preferences.current().selectedLanguage
+            val title = if (item.isCustom) item.title else DhikrTranslations.titleFor(item.id, lang, item.title)
             if (audioRepository.isDhikrCached(item.id)) {
                 audioRepository.deleteSingle(item.id)
-                _statusMessage.value = "Removed offline audio for \"${item.title}\""
+                _statusMessage.value = DhikrTranslations.uiFormat(
+                    "msg_audio_removed_fmt",
+                    lang,
+                    "Removed offline audio for \"{0}\"",
+                    title,
+                )
             } else {
-                _statusMessage.value = "Downloading audio for \"${item.title}\"…"
+                _statusMessage.value = DhikrTranslations.uiFormat(
+                    "msg_audio_downloading_fmt",
+                    lang,
+                    "Downloading audio for \"{0}\"…",
+                    title,
+                )
                 val result = audioRepository.downloadSingle(item.id)
                 if (result.isSuccess) {
-                    _statusMessage.value = "Saved offline: \"${item.title}\""
+                    _statusMessage.value = DhikrTranslations.uiFormat(
+                        "msg_audio_saved_fmt",
+                        lang,
+                        "Saved offline: \"{0}\"",
+                        title,
+                    )
                 } else {
                     _statusMessage.value = result.exceptionOrNull()?.message
-                        ?: "Could not download audio."
+                        ?: DhikrTranslations.ui("msg_audio_dl_err", lang, "Could not download audio.")
                 }
             }
         }
@@ -524,27 +609,43 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     fun downloadAudioCollection(category: DhikrCategory) {
         val items = uiState.value.allManageableItemsFor(category)
         viewModelScope.launch {
+            val lang = preferences.current().selectedLanguage
+            val catLabel = DhikrTranslations.ui("cat_${category.id}", lang, category.shortTitle)
             val result = audioRepository.downloadCollection(category, items)
             if (result.isSuccess) {
                 val count = result.getOrDefault(0)
-                _statusMessage.value = "${category.shortTitle}: $count recordings available offline"
+                _statusMessage.value = DhikrTranslations.uiFormat(
+                    "msg_audio_col_ready_fmt",
+                    lang,
+                    "{0}: {1} recordings available offline",
+                    catLabel,
+                    count,
+                )
             } else {
                 _statusMessage.value = result.exceptionOrNull()?.message
-                    ?: "Could not download ${category.shortTitle} audio."
+                    ?: DhikrTranslations.ui("msg_audio_dl_err", lang, "Could not download audio.")
             }
         }
     }
 
     fun cancelAudioCollectionDownload() {
         audioRepository.cancelCollectionDownload()
-        _statusMessage.value = "Download cancelled"
+        val lang = preferences.current().selectedLanguage
+        _statusMessage.value = DhikrTranslations.ui("msg_download_cancelled", lang, "Download cancelled")
     }
 
     fun removeAudioCollection(category: DhikrCategory) {
         val items = uiState.value.allManageableItemsFor(category)
         viewModelScope.launch {
             audioRepository.deleteCollection(items)
-            _statusMessage.value = "Removed offline ${category.shortTitle} audio"
+            val lang = preferences.current().selectedLanguage
+            val catLabel = DhikrTranslations.ui("cat_${category.id}", lang, category.shortTitle)
+            _statusMessage.value = DhikrTranslations.uiFormat(
+                "msg_audio_col_removed_fmt",
+                lang,
+                "Removed offline {0} audio",
+                catLabel,
+            )
         }
     }
 
@@ -552,7 +653,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         audioPlayer.stop()
         viewModelScope.launch {
             audioRepository.clearAllCache()
-            _statusMessage.value = "OpenDua audio & API cache cleared"
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = DhikrTranslations.ui("msg_cache_cleared", lang, "OpenDua audio & API cache cleared")
         }
     }
 

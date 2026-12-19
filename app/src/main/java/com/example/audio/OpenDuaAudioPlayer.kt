@@ -10,6 +10,7 @@ import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.opendua.AudioPlaybackState
 import com.example.data.opendua.AudioPlaybackStatus
+import com.example.data.opendua.AudioPlayerUiMode
 import com.example.data.opendua.OpenDuaAudioRepository
 import com.example.data.opendua.OpenDuaMapping
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 class OpenDuaAudioPlayer(
     context: Context,
     private val repository: OpenDuaAudioRepository,
+    private val onDhikrCompletedForStreak: ((DhikrItem) -> Unit)? = null,
 ) {
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -43,6 +45,7 @@ class OpenDuaAudioPlayer(
     private var mediaPlayer: MediaPlayer? = null
     private var progressJob: Job? = null
     private var loadJob: Job? = null
+    private var sleepTimerJob: Job? = null
     private var focusRequest: AudioFocusRequest? = null
 
     private var playAllQueue: List<DhikrItem> = emptyList()
@@ -144,7 +147,11 @@ class OpenDuaAudioPlayer(
             )
             return
         }
-        runCatching { mp.start() }
+        runCatching {
+            mp.start()
+            val speed = _state.value.playbackSpeed
+            if (speed != 1.0f) applySpeed(mp, speed)
+        }
             .onSuccess {
                 _state.value = _state.value.copy(
                     status = AudioPlaybackStatus.PLAYING,
@@ -169,6 +176,8 @@ class OpenDuaAudioPlayer(
             runCatching {
                 mp.seekTo(0)
                 mp.start()
+                val speed = _state.value.playbackSpeed
+                if (speed != 1.0f) applySpeed(mp, speed)
             }.onSuccess {
                 _state.value = current.copy(
                     status = AudioPlaybackStatus.PLAYING,
@@ -192,12 +201,80 @@ class OpenDuaAudioPlayer(
     fun stop() {
         loadJob?.cancel()
         progressJob?.cancel()
+        sleepTimerJob?.cancel()
         releaseMediaPlayer()
         abandonAudioFocus()
         playAllQueue = emptyList()
         playAllIndex = 0
         activeItem = null
-        _state.value = AudioPlaybackState()
+        val prev = _state.value
+        _state.value = AudioPlaybackState(
+            playbackSpeed = prev.playbackSpeed,
+            repeatToFullCount = prev.repeatToFullCount,
+            countTowardStreak = prev.countTowardStreak,
+        )
+    }
+
+    fun setUiMode(mode: AudioPlayerUiMode) {
+        _state.value = _state.value.copy(uiMode = mode)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        _state.value = _state.value.copy(playbackSpeed = clamped)
+        val mp = mediaPlayer ?: return
+        // Assigning playbackParams while paused can unexpectedly start MediaPlayer on Android.
+        // Only apply immediately if playing; resume() / onPreparedListener apply it otherwise.
+        if (runCatching { mp.isPlaying }.getOrDefault(false)) {
+            applySpeed(mp, clamped)
+        }
+    }
+
+    fun setRepeatToFullCount(enabled: Boolean) {
+        val item = activeItem
+        val target = if (enabled && item != null) {
+            val ref = OpenDuaMapping.refFor(item.id)
+            if (ref?.isCombinedRecording == true) 1 else item.targetCount.coerceAtLeast(1)
+        } else {
+            1
+        }
+        _state.value = _state.value.copy(
+            repeatToFullCount = enabled,
+            targetRepetitions = target,
+        )
+    }
+
+    fun setCountTowardStreak(enabled: Boolean) {
+        _state.value = _state.value.copy(countTowardStreak = enabled)
+    }
+
+    fun setSleepTimerMinutes(minutes: Int?) {
+        sleepTimerJob?.cancel()
+        if (minutes == null || minutes <= 0) {
+            _state.value = _state.value.copy(sleepTimerRemainingSec = null)
+            return
+        }
+        var remaining = minutes * 60
+        _state.value = _state.value.copy(sleepTimerRemainingSec = remaining)
+        sleepTimerJob = scope.launch {
+            while (remaining > 0 && isActive) {
+                delay(1_000L)
+                remaining--
+                _state.value = _state.value.copy(sleepTimerRemainingSec = remaining)
+            }
+            if (isActive && remaining <= 0) {
+                _state.value = _state.value.copy(sleepTimerRemainingSec = null)
+                pause()
+            }
+        }
+    }
+
+    private fun applySpeed(mp: MediaPlayer, speed: Float) {
+        runCatching {
+            val params = mp.playbackParams
+            params.speed = speed
+            mp.playbackParams = params
+        }
     }
 
     fun seekTo(positionMs: Int) {
@@ -264,7 +341,9 @@ class OpenDuaAudioPlayer(
         releaseMediaPlayer()
 
         activeItem = item
-        val effectiveReps = if (ref.isCombinedRecording) 1 else item.targetCount.coerceAtLeast(1)
+        val prev = _state.value
+        val effectiveReps = if (!prev.repeatToFullCount || ref.isCombinedRecording) 1 else item.targetCount.coerceAtLeast(1)
+        val nextUiMode = if (prev.uiMode == AudioPlayerUiMode.HIDDEN) AudioPlayerUiMode.MINI_BAR else prev.uiMode
 
         _state.value = AudioPlaybackState(
             status = AudioPlaybackStatus.LOADING,
@@ -283,6 +362,11 @@ class OpenDuaAudioPlayer(
             queueIndex = qIndex,
             queueTotal = qTotal,
             errorMessage = null,
+            uiMode = nextUiMode,
+            playbackSpeed = prev.playbackSpeed,
+            repeatToFullCount = prev.repeatToFullCount,
+            countTowardStreak = prev.countTowardStreak,
+            sleepTimerRemainingSec = prev.sleepTimerRemainingSec,
         )
 
         loadJob = scope.launch {
@@ -332,7 +416,11 @@ class OpenDuaAudioPlayer(
                             isPlayingFromCache = fromCache,
                             errorMessage = null,
                         )
-                        runCatching { prepared.start() }
+                        runCatching {
+                            prepared.start()
+                            val speed = _state.value.playbackSpeed
+                            if (speed != 1.0f) applySpeed(prepared, speed)
+                        }
                         startProgressTicker()
                     }
                     setOnCompletionListener { completedPlayer ->
@@ -377,6 +465,8 @@ class OpenDuaAudioPlayer(
             runCatching {
                 mp.seekTo(0)
                 mp.start()
+                val speed = _state.value.playbackSpeed
+                if (speed != 1.0f) applySpeed(mp, speed)
             }.onFailure {
                 _state.value = _state.value.copy(
                     status = AudioPlaybackStatus.ERROR,
@@ -384,6 +474,12 @@ class OpenDuaAudioPlayer(
                 )
             }
             return
+        }
+
+        if (current.countTowardStreak) {
+            activeItem?.let { completedItem ->
+                onDhikrCompletedForStreak?.invoke(completedItem)
+            }
         }
 
         if (current.isPlayAllActive && playAllIndex < playAllQueue.lastIndex) {

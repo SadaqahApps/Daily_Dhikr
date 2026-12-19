@@ -83,6 +83,33 @@ enum class ColorTheme(val label: String, val swatchHex: Long) {
     LAVENDER("Lavender", 0xFFA799FF),
 }
 
+enum class AppFontOption(val key: String, val label: String) {
+    DEFAULT("default", "Lora"),
+    PLUS_JAKARTA("jakarta", "Jakarta"),
+    INTER("inter", "Inter"),
+    MERRIWEATHER("merriweather", "Merriweather"),
+    NUNITO("nunito", "Nunito");
+
+    companion object {
+        fun fromKey(key: String?): AppFontOption =
+            entries.firstOrNull { it.key == key } ?: DEFAULT
+    }
+}
+
+enum class FontTargetPage(val key: String, val label: String) {
+    ALL("all", "All Pages"),
+    HOME("home", "Home"),
+    READER("reader", "Dhikr Reader"),
+    SETTINGS("settings", "Settings"),
+    COLLECTIONS("collections", "Bookmarks & Custom"),
+    PROGRESS("progress", "Streak & Achievements");
+
+    companion object {
+        fun fromKey(key: String?): FontTargetPage? =
+            entries.firstOrNull { it.key == key }
+    }
+}
+
 enum class AppLanguage(
     val code: String,
     val displayName: String,
@@ -192,7 +219,27 @@ data class AppSettings(
     val widgetRotationHours: Int = 0, // 0 = off / manual tap only
     val disabledDhikrIds: Set<String> = emptySet(),
     val customDhikrPeriodMap: Map<String, String> = emptyMap(), // custom_X -> morning/evening/bedtime
+    val hijriDateCorrectionDays: Int = 0, // -3..+3 day offset
+    val customBgMorningPath: String? = null,
+    val customBgEveningPath: String? = null,
+    val customContainerColorHex: Long? = null,
+    val customContainerAlpha: Float = 0.75f,
+    val customPrimaryTextHex: Long? = null,
+    val customSecondaryTextHex: Long? = null,
+    val customHeaderColorHex: Long? = null,
+    val customTranslitColorHex: Long? = null,
+    val customWbwColorHex: Long? = null,
+    val selectedFontKey: String = AppFontOption.DEFAULT.key,
+    val fontTargetPages: Set<String> = setOf(FontTargetPage.ALL.key),
 ) {
     val pinnedWidgetDhikrId: String?
         get() = pinnedWidgetDhikrIds.firstOrNull()
+
+    val selectedFont: AppFontOption
+        get() = AppFontOption.fromKey(selectedFontKey)
+
+    fun fontAppliesTo(page: FontTargetPage): Boolean {
+        if (selectedFontKey == AppFontOption.DEFAULT.key) return false
+        return fontTargetPages.contains(FontTargetPage.ALL.key) || fontTargetPages.contains(page.key)
+    }
 }

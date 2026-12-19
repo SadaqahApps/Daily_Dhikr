@@ -3,6 +3,7 @@
     android:configure="com.example.widgets.CustomDuaWidgetConfigActivity"
     android:description="@string/widget_custom_dua_description"
     android:initialLayout="@layout/widget_custom_dua"
+    android:previewLayout="@layout/widget_custom_dua"
     android:minWidth="250dp"
     android:minHeight="120dp"
     android:resizeMode="horizontal|vertical"

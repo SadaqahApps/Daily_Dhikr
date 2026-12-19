@@ -139,8 +139,20 @@ fun OpenDuaSettingsSection(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
+                                        val downloadingCat = DhikrTranslations.ui(
+                                            "cat_${collectionDownloadState.category.id}",
+                                            lang,
+                                            collectionDownloadState.category.shortTitle,
+                                        )
                                         Text(
-                                            text = "Downloading ${collectionDownloadState.category.shortTitle} (${collectionDownloadState.completed}/${collectionDownloadState.total})",
+                                            text = DhikrTranslations.uiFormat(
+                                                "downloading_fmt",
+                                                lang,
+                                                "Downloading {0} ({1}/{2})",
+                                                downloadingCat,
+                                                collectionDownloadState.completed,
+                                                collectionDownloadState.total,
+                                            ),
                                             style = MaterialTheme.typography.labelLarge,
                                             color = palette.primaryText,
                                         )

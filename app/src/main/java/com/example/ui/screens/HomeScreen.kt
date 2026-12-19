@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -121,6 +122,7 @@ fun HomeScreen(
                 HeroNowCard(
                     period = state.currentPeriod,
                     lang = lang,
+                    hijriCorrectionDays = state.settings.hijriDateCorrectionDays,
                     completed = state.completedCountFor(nowCategory),
                     total = state.totalCountFor(nowCategory),
                     onStart = { onNavigate(AppRoute.Reader(nowCategory)) },
@@ -191,56 +193,71 @@ private fun HomeTopBar(
     val formattedDate = remember(nowMillis / 60_000L, dateFormatter) { dateFormatter.format(Date(nowMillis)) }
     val formattedTime = remember(nowMillis / 60_000L, timeFormatter) { timeFormatter.format(Date(nowMillis)) }
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(palette.cardBg)
-                .testTag("home_settings_button"),
+        val isCompact = maxWidth < 330.dp
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Menu,
-                contentDescription = "Open settings",
-                tint = palette.primaryText,
-            )
-        }
-
-        // Live date and time pill replacing the day/night theme toggle
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = palette.cardBg,
-            border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
-            modifier = Modifier.testTag("home_datetime_pill"),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(palette.cardBg)
+                    .testTag("home_settings_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "$formattedDate  ·  $formattedTime",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.primaryText,
-                    maxLines = 1,
+                    imageVector = Icons.Rounded.Menu,
+                    contentDescription = "Open settings",
+                    tint = palette.primaryText,
                 )
             }
-        }
 
-        // Spacer balances the centered date/time pill
-        Spacer(modifier = Modifier.size(48.dp))
+            if (!isCompact) Spacer(Modifier.width(4.dp))
+
+            // Live date and time pill replacing the day/night theme toggle
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = palette.cardBg,
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(horizontal = if (isCompact) 4.dp else 6.dp)
+                    .testTag("home_datetime_pill"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = if (isCompact) 11.dp else 16.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(if (isCompact) 14.dp else 16.dp),
+                    )
+                    Text(
+                        text = "$formattedDate · $formattedTime",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = if (isCompact) 12.sp else 14.sp,
+                        ),
+                        color = palette.primaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (!isCompact) {
+                Spacer(modifier = Modifier.size(48.dp))
+            }
+        }
     }
 }
 
@@ -248,6 +265,7 @@ private fun HomeTopBar(
 private fun HeroNowCard(
     period: DhikrPeriod,
     lang: AppLanguage,
+    hijriCorrectionDays: Int,
     completed: Int,
     total: Int,
     onStart: () -> Unit,
@@ -255,7 +273,10 @@ private fun HeroNowCard(
     val palette = LocalDhikrPalette.current
     val progress = if (total > 0) completed.toFloat() / total.toFloat() else 0f
     val allDone = total > 0 && completed >= total
-    val moonInfo = remember(period, lang) { IslamicLunarCalendar.currentMoonInfo(lang) }
+    val moonInfo = remember(period, lang, hijriCorrectionDays) {
+        IslamicLunarCalendar.currentMoonInfo(language = lang, correctionDays = hijriCorrectionDays)
+    }
+    val formattedHijri = remember(moonInfo, lang) { moonInfo.formattedDate(lang) }
     val ringAccent = when (period) {
         DhikrPeriod.MORNING -> palette.streakMorning
         DhikrPeriod.EVENING -> palette.primaryText
@@ -330,29 +351,36 @@ private fun HeroNowCard(
                     }
                 }
             }
-            if (period != DhikrPeriod.MORNING) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "${moonInfo.phaseName} · ${moonInfo.hijriDay} ${moonInfo.hijriMonthName}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xE0FFFFFF),
-                )
-            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (period == DhikrPeriod.MORNING) {
+                    formattedHijri
+                } else {
+                    "${moonInfo.phaseName} · $formattedHijri"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xE8FFFFFF),
+                modifier = Modifier.testTag("hero_hijri_date"),
+            )
 
             Spacer(Modifier.height(18.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                CircularProgressRing(
-                    progress = progress,
-                    size = 94.dp,
-                    strokeWidth = 7.dp,
-                    trackColor = Color(0x42FFFFFF),
-                    progressColor = ringAccent,
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isNarrowHero = maxWidth < 300.dp
+                val ringSize = if (isNarrowHero) 70.dp else 94.dp
+                val gap = if (isNarrowHero) 12.dp else 18.dp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
+                    CircularProgressRing(
+                        progress = progress,
+                        size = ringSize,
+                        strokeWidth = if (isNarrowHero) 6.dp else 7.dp,
+                        trackColor = Color(0x42FFFFFF),
+                        progressColor = ringAccent,
+                    ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (allDone) {
                             Icon(
@@ -390,8 +418,13 @@ private fun HeroNowCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = heroTitle,
-                        style = MaterialTheme.typography.displaySmall.copy(fontSize = 28.sp, lineHeight = 33.sp),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = if (isNarrowHero) 22.sp else 28.sp,
+                            lineHeight = if (isNarrowHero) 27.sp else 33.sp,
+                        ),
                         color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -402,6 +435,7 @@ private fun HeroNowCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
             }
 
             Spacer(Modifier.height(20.dp))

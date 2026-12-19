@@ -3,7 +3,6 @@ package com.example.data
 import android.icu.util.IslamicCalendar
 import com.example.data.model.AppLanguage
 import com.example.data.translations.DhikrTranslations
-import java.util.Locale
 
 data class IslamicMoonInfo(
     val hijriDay: Int,
@@ -16,6 +15,11 @@ data class IslamicMoonInfo(
 ) {
     val formattedHijriDate: String
         get() = "$hijriDay $hijriMonthName $hijriYear AH"
+
+    fun formattedDate(language: AppLanguage): String {
+        val yearPart = DhikrTranslations.uiFormat("hijri_year_fmt", language, "{0} AH", hijriYear)
+        return "$hijriDay $hijriMonthName $yearPart"
+    }
 }
 
 object IslamicLunarCalendar {
@@ -35,13 +39,25 @@ object IslamicLunarCalendar {
         "Dhu al-Hijjah",
     )
 
-    fun currentMoonInfo(language: AppLanguage = AppLanguage.ENGLISH): IslamicMoonInfo {
+    fun currentMoonInfo(
+        language: AppLanguage = AppLanguage.ENGLISH,
+        correctionDays: Int = 0,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): IslamicMoonInfo {
         val cal = try {
             IslamicCalendar().apply {
                 calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
+                timeInMillis = nowMillis
             }
-        } catch (_: Exception) {
-            IslamicCalendar()
+        } catch (_: Throwable) {
+            IslamicCalendar().apply {
+                timeInMillis = nowMillis
+            }
+        }
+
+        val clampedCorrection = correctionDays.coerceIn(-3, 3)
+        if (clampedCorrection != 0) {
+            cal.add(IslamicCalendar.DAY_OF_MONTH, clampedCorrection)
         }
 
         val day = cal.get(IslamicCalendar.DAY_OF_MONTH).coerceIn(1, 30)
@@ -78,11 +94,5 @@ object IslamicLunarCalendar {
     }
 
     fun shortLabel(info: IslamicMoonInfo, language: AppLanguage = AppLanguage.ENGLISH): String =
-        String.format(
-            DhikrTranslations.localeFor(language),
-            "%s · %d %s",
-            info.phaseName,
-            info.hijriDay,
-            info.hijriMonthName,
-        )
+        "${info.phaseName} · ${info.formattedDate(language)}"
 }

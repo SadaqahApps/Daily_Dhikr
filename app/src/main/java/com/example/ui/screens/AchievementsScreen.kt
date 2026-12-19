@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -434,22 +435,29 @@ fun AchievementsScreen(
                             )
                         }
 
-                        val rows = sectionBadges.chunked(3)
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rows.forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    rowItems.forEach { badge ->
-                                        AchievementBadgeCard(
-                                            badge = badge,
-                                            onClick = { selectedBadge = badge },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                    repeat(3 - rowItems.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val columns = when {
+                                maxWidth < 330.dp -> 2
+                                maxWidth >= 560.dp -> 4
+                                else -> 3
+                            }
+                            val rows = sectionBadges.chunked(columns)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rows.forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        rowItems.forEach { badge ->
+                                            AchievementBadgeCard(
+                                                badge = badge,
+                                                onClick = { selectedBadge = badge },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        repeat(columns - rowItems.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }

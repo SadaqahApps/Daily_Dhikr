@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -10,24 +12,31 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.R
 import com.example.data.model.ColorTheme
 import com.example.ui.theme.LocalDhikrPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
- * Full-bleed background container switching between the Day sunrise mountain image
- * (bg_day.png) and the Night moonlit mountain image (bg_night.png) with a subtle
- * theme tint wash and vertical scrim behind the 75%-opaque frosted containers.
+ * Full-bleed background container switching between the Day/Morning image
+ * and the Night/Evening image (supporting user-uploaded internal photos with
+ * graceful fallback to bg_day / bg_night) plus a subtle theme tint wash and scrim.
  */
 @Composable
 fun AtmosphericBackground(
     isDay: Boolean,
     modifier: Modifier = Modifier,
+    customMorningPath: String? = null,
+    customEveningPath: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = LocalDhikrPalette.current
@@ -39,20 +48,37 @@ fun AtmosphericBackground(
         label = "bg_theme_tint",
     )
 
+    val morningBitmap by produceState<Bitmap?>(initialValue = null, customMorningPath) {
+        value = withContext(Dispatchers.IO) { decodeSampledBitmap(customMorningPath, 1440) }
+    }
+    val eveningBitmap by produceState<Bitmap?>(initialValue = null, customEveningPath) {
+        value = withContext(Dispatchers.IO) { decodeSampledBitmap(customEveningPath, 1440) }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         Crossfade(
             targetState = isDay,
             animationSpec = tween(durationMillis = 550),
             label = "day_night_bg",
         ) { dayMode ->
-            Image(
-                painter = painterResource(
-                    id = if (dayMode) R.drawable.bg_day else R.drawable.bg_night
-                ),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            val customBmp = if (dayMode) morningBitmap else eveningBitmap
+            if (customBmp != null) {
+                Image(
+                    bitmap = customBmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Image(
+                    painter = painterResource(
+                        id = if (dayMode) R.drawable.bg_day else R.drawable.bg_night
+                    ),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
         // Subtle color-theme wash over the background artwork matching the Settings preview cards
@@ -79,4 +105,27 @@ fun AtmosphericBackground(
 
         content()
     }
+}
+
+internal fun decodeSampledBitmap(path: String?, maxDimension: Int = 1440): Bitmap? {
+    if (path.isNullOrBlank()) return null
+    val file = File(path)
+    if (!file.exists() || !file.canRead()) return null
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var inSampleSize = 1
+        val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+        if (maxSide > maxDimension) {
+            var half = maxSide / 2
+            while ((half / inSampleSize) >= maxDimension) {
+                inSampleSize *= 2
+            }
+        }
+        val opts = BitmapFactory.Options().apply {
+            this.inSampleSize = inSampleSize
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+    }.getOrNull()
 }

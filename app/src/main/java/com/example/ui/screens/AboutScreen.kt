@@ -30,7 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Favorite
@@ -60,6 +61,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 
 private const val CONTACT_EMAIL = "oursadaqah.app@gmail.com"
+private const val GITHUB_URL = "https://github.com/SadaqahApps/Daily_Dhikr"
 
 @Composable
 fun AboutScreen(
@@ -74,23 +76,61 @@ fun AboutScreen(
     val context = LocalContext.current
 
     fun sendEmail() {
+        val label = DhikrTranslations.ui("copy_label_email", language, "Contact Email")
         try {
             val intent = Intent(Intent.ACTION_SENDTO).apply {
                 data = Uri.parse("mailto:$CONTACT_EMAIL")
-                putExtra(Intent.EXTRA_SUBJECT, "Daily Dhikr App Feedback")
+                putExtra(
+                    Intent.EXTRA_SUBJECT,
+                    DhikrTranslations.ui("email_subject", language, "Daily Dhikr App Feedback"),
+                )
             }
             context.startActivity(intent)
         } catch (_: Exception) {
-            onShowMessage("No email app found. Email copied to clipboard.")
+            onShowMessage(
+                DhikrTranslations.ui(
+                    "email_no_app",
+                    language,
+                    "No email app found. Email copied to clipboard.",
+                ),
+            )
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            clipboard?.setPrimaryClip(ClipData.newPlainText("Contact Email", CONTACT_EMAIL))
+            clipboard?.setPrimaryClip(ClipData.newPlainText(label, CONTACT_EMAIL))
         }
     }
 
     fun copyEmail() {
+        val label = DhikrTranslations.ui("copy_label_email", language, "Contact Email")
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("Contact Email", CONTACT_EMAIL))
-        onShowMessage("Copied $CONTACT_EMAIL")
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, CONTACT_EMAIL))
+        onShowMessage(
+            DhikrTranslations.uiFormat("copied_email_fmt", language, "Copied {0}", CONTACT_EMAIL),
+        )
+    }
+
+    fun openGitHub() {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL))
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            onShowMessage(
+                DhikrTranslations.uiFormat(
+                    "link_open_error_fmt",
+                    language,
+                    "Could not open link: {0}",
+                    GITHUB_URL,
+                ),
+            )
+        }
+    }
+
+    fun copyGitHub() {
+        val label = DhikrTranslations.ui("copy_label_github", language, "GitHub Repository")
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, GITHUB_URL))
+        onShowMessage(
+            DhikrTranslations.ui("copied_github_msg", language, "Copied GitHub link"),
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -294,6 +334,106 @@ fun AboutScreen(
                                     .weight(1f)
                                     .height(48.dp)
                                     .testTag("about_copy_email_button"),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, palette.cardBorder),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = null,
+                                    tint = palette.primaryText,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(DhikrTranslations.ui("copy_btn", language, "Copy"), color = palette.primaryText, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // GitHub Contact & Source Card
+            item {
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("about_github_card"),
+                    shape = RoundedCornerShape(22.dp),
+                    contentPadding = PaddingValues(20.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Code,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = DhikrTranslations.ui("github_title", language, "GitHub & Source Code"),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.primaryText,
+                            )
+                        }
+
+                        Text(
+                            text = DhikrTranslations.ui(
+                                "github_body",
+                                language,
+                                "Report issues, suggest improvements, or follow updates on GitHub:",
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.secondaryText,
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.accent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = GITHUB_URL,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.accent,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = { openGitHub() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("about_github_open_button"),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.accent,
+                                    contentColor = palette.onAccent,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(DhikrTranslations.ui("github_open_btn", language, "Open GitHub"), maxLines = 1)
+                            }
+
+                            OutlinedButton(
+                                onClick = { copyGitHub() },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("about_github_copy_button"),
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, palette.cardBorder),
                             ) {

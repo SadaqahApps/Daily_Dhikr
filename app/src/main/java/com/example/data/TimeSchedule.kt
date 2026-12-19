@@ -11,17 +11,17 @@ import java.util.Locale
 object TimeSchedule {
 
     /**
-     * Exact schedule requested:
-     * - Morning: 01:00 AM – 01:59 PM (hour 1..13)
-     * - Evening: 02:00 PM – 08:59 PM (hour 14..20)
-     * - Bedtime: 09:00 PM – 12:59 AM (hour 21..23 or 0)
+     * Exact schedule:
+     * - Morning (Day theme): 02:00 AM – 01:59 PM (hour 2..13)
+     * - Evening (Night theme): 02:00 PM – 08:59 PM (hour 14..20)
+     * - Bedtime (Night theme): 09:00 PM – 01:59 AM (hour 21..23, 0, 1)
      */
     fun currentPeriod(calendar: Calendar = Calendar.getInstance()): DhikrPeriod {
         val hour = calendar.get(Calendar.HOUR_OF_DAY)
         return when (hour) {
-            in 1..13 -> DhikrPeriod.MORNING
+            in 2..13 -> DhikrPeriod.MORNING
             in 14..20 -> DhikrPeriod.EVENING
-            else -> DhikrPeriod.BEDTIME // 21, 22, 23, 0
+            else -> DhikrPeriod.BEDTIME // 21, 22, 23, 0, 1
         }
     }
 

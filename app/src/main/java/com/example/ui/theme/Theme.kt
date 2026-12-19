@@ -11,8 +11,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import com.example.data.model.AppFontOption
+import com.example.data.model.AppSettings
 import com.example.data.model.ColorTheme
 import com.example.data.model.DhikrPeriod
+import com.example.data.model.FontTargetPage
 
 @Immutable
 data class DhikrPalette(
@@ -38,6 +41,10 @@ data class DhikrPalette(
     val streakMorning: Color = StreakMorningColor,
     val streakEvening: Color = StreakEveningColor,
     val streakBedtime: Color = StreakBedtimeColor,
+    val headerText: Color = Color(0xFFFDFEFF),
+    val translitText: Color = Color(0xFFE8EEFA),
+    val wbwText: Color = Color(0xFFE8EEFA),
+    val containerAlpha: Float = 0.75f,
 )
 
 private data class ThemeTint(
@@ -187,32 +194,57 @@ fun dhikrPaletteFor(
     period: DhikrPeriod,
     isDay: Boolean,
     colorTheme: ColorTheme = ColorTheme.DEFAULT,
+    settings: AppSettings? = null,
 ): DhikrPalette {
     val tint = tintFor(colorTheme, isDay, period)
     val onAccentColor = if (tint.accent.luminance() > 0.42f) Color(0xFF0E1420) else Color.White
 
-    // All containers & hero cards stay strictly 75% opaque (alpha = 0.75f)
-    // and primary buttons directly take the chosen theme color!
+    val alpha = (settings?.customContainerAlpha ?: 0.75f).coerceIn(0.20f, 1.0f)
+    val elevatedAlpha = (alpha + 0.13f).coerceIn(0.32f, 1.0f)
+    val containerBase = settings?.customContainerColorHex?.let { Color(it) } ?: tint.cardBase
+    val elevatedBase = settings?.customContainerColorHex?.let { baseHex ->
+        val base = Color(baseHex)
+        Color(
+            red = (base.red * 1.15f).coerceAtMost(1f),
+            green = (base.green * 1.15f).coerceAtMost(1f),
+            blue = (base.blue * 1.15f).coerceAtMost(1f),
+            alpha = 1f,
+        )
+    } ?: tint.cardElevatedBase
+
+    val defaultPrimary = Color(0xFFFDFEFF)
+    val defaultSecondary = Color(0xFFE8EEFA)
+    val primaryText = settings?.customPrimaryTextHex?.let { Color(it) } ?: defaultPrimary
+    val secondaryText = settings?.customSecondaryTextHex?.let { Color(it) } ?: defaultSecondary
+    val headerText = settings?.customHeaderColorHex?.let { Color(it) } ?: primaryText
+    val translitText = settings?.customTranslitColorHex?.let { Color(it) } ?: secondaryText
+    val wbwText = settings?.customWbwColorHex?.let { Color(it) } ?: secondaryText
+    val mutedText = settings?.customSecondaryTextHex?.let { Color(it).copy(alpha = 0.78f) } ?: Color(0xFFC6D1EB)
+
     return DhikrPalette(
         isDay = isDay,
         colorTheme = colorTheme,
-        cardBg = tint.cardBase.copy(alpha = 0.75f),
-        cardBgElevated = tint.cardElevatedBase.copy(alpha = 0.88f),
+        cardBg = containerBase.copy(alpha = alpha),
+        cardBgElevated = elevatedBase.copy(alpha = elevatedAlpha),
         cardBorder = tint.border,
-        primaryText = Color(0xFFFDFEFF),
-        secondaryText = Color(0xFFE8EEFA),
-        mutedText = Color(0xFFC6D1EB),
+        primaryText = primaryText,
+        secondaryText = secondaryText,
+        mutedText = mutedText,
         accent = tint.accent,
         onAccent = onAccentColor,
-        heroStart = tint.heroStart.copy(alpha = 0.75f),
-        heroMid = tint.heroMid.copy(alpha = 0.75f),
-        heroEnd = tint.heroEnd.copy(alpha = 0.75f),
+        heroStart = (settings?.customContainerColorHex?.let { Color(it) } ?: tint.heroStart).copy(alpha = alpha),
+        heroMid = (settings?.customContainerColorHex?.let { Color(it) } ?: tint.heroMid).copy(alpha = alpha),
+        heroEnd = tint.heroEnd.copy(alpha = alpha),
         startButtonBg = tint.accent,
         startButtonText = onAccentColor,
         scrimTop = if (isDay) Color(0x36081220) else Color(0x2E050814),
         scrimBottom = if (isDay) Color(0x4E081220) else Color(0x5C050814),
         todayHighlight = tint.accent.copy(alpha = 0.32f),
         divider = tint.accent.copy(alpha = 0.22f),
+        headerText = headerText,
+        translitText = translitText,
+        wbwText = wbwText,
+        containerAlpha = alpha,
     )
 }
 
@@ -232,9 +264,21 @@ fun DailyDhikrTheme(
     period: DhikrPeriod,
     isDay: Boolean,
     colorTheme: ColorTheme = ColorTheme.DEFAULT,
+    settings: AppSettings? = null,
+    activePage: FontTargetPage = FontTargetPage.ALL,
     content: @Composable () -> Unit,
 ) {
-    val palette = dhikrPaletteFor(period = period, isDay = isDay, colorTheme = colorTheme)
+    val palette = dhikrPaletteFor(
+        period = period,
+        isDay = isDay,
+        colorTheme = colorTheme,
+        settings = settings,
+    )
+    val chosenTypography = if (settings != null && settings.fontAppliesTo(activePage)) {
+        typographyForOption(settings.selectedFont)
+    } else {
+        typographyForOption(AppFontOption.DEFAULT)
+    }
     val colorScheme = darkColorScheme(
         primary = palette.accent,
         onPrimary = palette.onAccent,
@@ -257,7 +301,7 @@ fun DailyDhikrTheme(
     CompositionLocalProvider(LocalDhikrPalette provides palette) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = chosenTypography,
             shapes = AppShapes,
             content = content,
         )

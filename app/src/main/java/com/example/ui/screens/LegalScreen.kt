@@ -87,26 +87,49 @@ fun LegalScreen(
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             context.startActivity(intent)
         } catch (_: Exception) {
-            onShowMessage("Could not open link: $url")
+            onShowMessage(
+                DhikrTranslations.uiFormat(
+                    "link_open_error_fmt",
+                    language,
+                    "Could not open link: {0}",
+                    url,
+                ),
+            )
         }
     }
 
     val permissions = listOf(
         PermissionEntry(
             name = "INTERNET & ACCESS_NETWORK_STATE",
-            purpose = "Used solely when you choose to stream or download OpenDua audio recitations and check connectivity.",
+            purpose = DhikrTranslations.ui(
+                "legal_perm_internet",
+                language,
+                "Used solely when you choose to stream or download OpenDua audio recitations and check connectivity.",
+            ),
         ),
         PermissionEntry(
             name = "POST_NOTIFICATIONS",
-            purpose = "Optional. Used only to deliver local daily Morning, Evening, and Bedtime dhikr reminders if you turn them on.",
+            purpose = DhikrTranslations.ui(
+                "legal_perm_notif",
+                language,
+                "Optional. Used only to deliver local daily Morning, Evening, and Bedtime dhikr reminders if you turn them on.",
+            ),
         ),
         PermissionEntry(
             name = "RECEIVE_BOOT_COMPLETED",
-            purpose = "Reschedules your optional local reminder alarms automatically after restarting your device.",
+            purpose = DhikrTranslations.ui(
+                "legal_perm_boot",
+                language,
+                "Reschedules your optional local reminder alarms automatically after restarting your device.",
+            ),
         ),
         PermissionEntry(
             name = "VIBRATE",
-            purpose = "Optional. Provides subtle haptic feedback when tapping the dhikr counter (can be disabled in Settings).",
+            purpose = DhikrTranslations.ui(
+                "legal_perm_vibrate",
+                language,
+                "Optional. Provides subtle haptic feedback when tapping the dhikr counter (can be disabled in Settings).",
+            ),
         ),
     )
 
@@ -245,22 +268,38 @@ fun LegalScreen(
                         }
 
                         Text(
-                            text = "Daily Dhikr does not collect, sell, share, or track any personal information. There are no user accounts, no advertising SDKs, no analytics trackers, and no cloud telemetry.",
+                            text = DhikrTranslations.ui(
+                                "legal_privacy_p1",
+                                language,
+                                "Daily Dhikr does not collect, sell, share, or track any personal information. There are no user accounts, no advertising SDKs, no analytics trackers, and no cloud telemetry.",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                         )
                         Text(
-                            text = "All of your data—including daily counts, streaks, achievements, bookmarks, custom folders, custom dhikrs, reminders, and appearance preferences—is stored exclusively on your device using Android's local database and preferences.",
+                            text = DhikrTranslations.ui(
+                                "legal_privacy_p2",
+                                language,
+                                "All of your data—including daily counts, streaks, achievements, bookmarks, custom folders, custom dhikrs, reminders, and appearance preferences—is stored exclusively on your device using Android's local database and preferences.",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                         )
                         Text(
-                            text = "Network requests only occur when you manually tap to stream or download OpenDua audio recitations. Downloaded MP3 files and API responses are cached locally in the app's private storage and can be cleared anytime from Settings.",
+                            text = DhikrTranslations.ui(
+                                "legal_privacy_p3",
+                                language,
+                                "Network requests only occur when you manually tap to stream or download OpenDua audio recitations. Downloaded MP3 files and API responses are cached locally in the app's private storage and can be cleared anytime from Settings.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
                         )
                         Text(
-                            text = "Note: If you enable Android Auto Backup in your device settings, Android itself may back up local app preferences to your private Google account under your OS controls. We never receive or access that backup.",
+                            text = DhikrTranslations.ui(
+                                "legal_privacy_p4",
+                                language,
+                                "Note: If you enable Android Auto Backup in your device settings, Android itself may back up local app preferences to your private Google account under your OS controls. We never receive or access that backup.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
                         )
@@ -318,17 +357,29 @@ fun LegalScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Recitation by Muhammad Jumah for OpenDua.",
+                            text = DhikrTranslations.ui(
+                                "legal_audio_attr",
+                                language,
+                                "Recitation by Muhammad Jumah for OpenDua.",
+                            ),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.primaryText,
                         )
                         Text(
-                            text = "Licence: Creative Commons Attribution 4.0 International (CC BY 4.0).",
+                            text = DhikrTranslations.ui(
+                                "legal_audio_licence",
+                                language,
+                                "Licence: Creative Commons Attribution 4.0 International (CC BY 4.0).",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                         )
                         Text(
-                            text = "Audio recordings and metadata are fetched directly from the official OpenDua v2 API (api.opendua.org/v2) only upon your request, without modifying or replacing the app's Arabic text, translations, or hadith references.",
+                            text = DhikrTranslations.ui(
+                                "legal_audio_desc",
+                                language,
+                                "Audio recordings and metadata are fetched directly from the official OpenDua v2 API (api.opendua.org/v2) only upon your request, without modifying or replacing the app's Arabic text, translations, or hadith references.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
                         )
@@ -359,7 +410,11 @@ fun LegalScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Qur'an passages and authentic supplications compiled in this app draw from primary Islamic sources:",
+                            text = DhikrTranslations.ui(
+                                "legal_sources_intro",
+                                language,
+                                "Qur'an passages and authentic supplications compiled in this app draw from primary Islamic sources:",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                         )
@@ -378,7 +433,11 @@ fun LegalScreen(
                             )
                         }
                         Text(
-                            text = "If you notice any typo or discrepancy in any Arabic text, diacritic, transliteration, translation, or reference, please email oursadaqah.app@gmail.com.",
+                            text = DhikrTranslations.ui(
+                                "legal_sources_note",
+                                language,
+                                "If you notice any typo or discrepancy in any Arabic text, diacritic, transliteration, translation, or reference, please email oursadaqah.app@gmail.com.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
                         )
@@ -419,7 +478,11 @@ fun LegalScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "The bundled UI, dhikr translations, and concise word-by-word glosses are adapted offline from widely respected scholarly translations and classical Arabic meanings for each language. No copyrighted third-party translation API is fetched at runtime.",
+                            text = DhikrTranslations.ui(
+                                "legal_trans_intro",
+                                language,
+                                "The bundled UI, dhikr translations, and concise word-by-word glosses are adapted offline from widely respected scholarly translations and classical Arabic meanings for each language. No copyrighted third-party translation API is fetched at runtime.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.secondaryText,
                         )
@@ -442,7 +505,11 @@ fun LegalScreen(
                         }
                         HorizontalDivider(color = palette.divider)
                         Text(
-                            text = "Word-by-word glosses are brief offline lexical renderings aligned to each Arabic word or phrase. If you spot any inaccuracy or better phrasing in any language, please write to oursadaqah.app@gmail.com.",
+                            text = DhikrTranslations.ui(
+                                "legal_trans_footer",
+                                language,
+                                "Word-by-word glosses are brief offline lexical renderings aligned to each Arabic word or phrase. If you spot any inaccuracy or better phrasing in any language, please write to oursadaqah.app@gmail.com.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
                         )
@@ -505,7 +572,11 @@ fun LegalScreen(
 
                         HorizontalDivider(color = palette.divider)
                         Text(
-                            text = "Full Apache License 2.0 text: https://www.apache.org/licenses/LICENSE-2.0\nFull SIL Open Font License 1.1 text: https://scripts.sil.org/OFL",
+                            text = DhikrTranslations.ui(
+                                "legal_opensource_footer",
+                                language,
+                                "Full Apache License 2.0 text: https://www.apache.org/licenses/LICENSE-2.0\nFull SIL Open Font License 1.1 text: https://scripts.sil.org/OFL",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
                         )

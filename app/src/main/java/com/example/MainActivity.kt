@@ -7,9 +7,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
@@ -19,13 +22,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.DhikrCategory
+import com.example.data.model.FontTargetPage
+import com.example.data.opendua.AudioPlayerUiMode
+import com.example.data.translations.DhikrTranslations
 import com.example.notifications.NotificationHelper
 import com.example.ui.components.AtmosphericBackground
+import com.example.ui.components.FloatingAudioOverlay
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AchievementsScreen
 import com.example.ui.screens.BookmarksScreen
 import com.example.ui.screens.CollectionsScreen
+import com.example.ui.screens.CustomThemeScreen
 import com.example.ui.screens.DhikrReaderScreen
 import com.example.ui.screens.FolderDetailScreen
 import com.example.ui.screens.HomeScreen
@@ -63,13 +72,34 @@ class MainActivity : ComponentActivity() {
                 viewModel.clearStatusMessage()
             }
 
+            val activeFontPage = when (route) {
+                is AppRoute.Home -> FontTargetPage.HOME
+                is AppRoute.Reader -> FontTargetPage.READER
+                is AppRoute.Settings, is AppRoute.CustomTheme, is AppRoute.About, is AppRoute.Legal -> FontTargetPage.SETTINGS
+                is AppRoute.Bookmarks, is AppRoute.Collections, is AppRoute.FolderDetail, is AppRoute.ManageDhikr -> FontTargetPage.COLLECTIONS
+                is AppRoute.StreakHistory, is AppRoute.Achievements -> FontTargetPage.PROGRESS
+            }
+
             DailyDhikrTheme(
                 period = state.currentPeriod,
                 isDay = state.isDayBackground,
                 colorTheme = state.settings.colorTheme,
+                settings = state.settings,
+                activePage = activeFontPage,
             ) {
-                AtmosphericBackground(isDay = state.isDayBackground) {
+                AtmosphericBackground(
+                    isDay = state.isDayBackground,
+                    customMorningPath = state.settings.customBgMorningPath,
+                    customEveningPath = state.settings.customBgEveningPath,
+                ) {
                     Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(max = 720.dp)
+                                .fillMaxWidth()
+                                .align(Alignment.TopCenter),
+                        ) {
                         when (val current = route) {
                             is AppRoute.Home -> HomeScreen(
                                 state = state,
@@ -170,12 +200,20 @@ class MainActivity : ComponentActivity() {
                                 onSetPinnedWidgetDhikrs = { viewModel.setPinnedWidgetDhikrs(it) },
                                 onSetWidgetRotationHours = { viewModel.setWidgetRotationHours(it) },
                                 onOpenManageDhikr = { viewModel.navigateTo(AppRoute.ManageDhikr()) },
+                                onOpenCustomTheme = { viewModel.navigateTo(AppRoute.CustomTheme) },
                                 onOpenAbout = { viewModel.navigateTo(AppRoute.About) },
                                 onOpenLegal = { viewModel.navigateTo(AppRoute.Legal) },
                                 onDownloadAudioCollection = { viewModel.downloadAudioCollection(it) },
                                 onCancelAudioCollectionDownload = { viewModel.cancelAudioCollectionDownload() },
                                 onRemoveAudioCollection = { viewModel.removeAudioCollection(it) },
                                 onClearAllAudioCache = { viewModel.clearAllAudioCache() },
+                                onShowMessage = { viewModel.showMessage(it) },
+                            )
+
+                            is AppRoute.CustomTheme -> CustomThemeScreen(
+                                state = state,
+                                onBack = { viewModel.navigateBack() },
+                                onUpdateSettings = { viewModel.updateSettings(it) },
                                 onShowMessage = { viewModel.showMessage(it) },
                             )
 
@@ -192,13 +230,56 @@ class MainActivity : ComponentActivity() {
                                 language = state.settings.selectedLanguage,
                             )
                         }
+                        }
+
+                        val playAllCategory = when (val current = route) {
+                            is AppRoute.Reader -> if (current.category == DhikrCategory.EVENING) DhikrCategory.EVENING else DhikrCategory.MORNING
+                            else -> if (state.isDayBackground) DhikrCategory.MORNING else DhikrCategory.EVENING
+                        }
+                        val lang = state.settings.selectedLanguage
+                        val playAllBtnLabel = DhikrTranslations.uiFormat(
+                            "play_all_label",
+                            lang,
+                            "Play All · {0}",
+                            DhikrTranslations.ui("cat_${playAllCategory.id}", lang, playAllCategory.shortTitle),
+                        )
+                        val overlayAlignment = if (audioState.uiMode == AudioPlayerUiMode.MINIMIZED_AVATAR) {
+                            Alignment.BottomEnd
+                        } else {
+                            Alignment.BottomCenter
+                        }
+
+                        FloatingAudioOverlay(
+                            audioState = audioState,
+                            lang = lang,
+                            playAllLabel = playAllBtnLabel,
+                            onSetUiMode = { viewModel.setAudioUiMode(it) },
+                            onTogglePauseResume = { viewModel.togglePauseResumeAudio() },
+                            onStop = { viewModel.stopAudio() },
+                            onSeekTo = { viewModel.seekAudioTo(it) },
+                            onSkipPrev = { viewModel.skipPrevAudio() },
+                            onSkipNext = { viewModel.skipNextAudio() },
+                            onSetSpeed = { viewModel.setAudioSpeed(it) },
+                            onSetRepeatFullCount = { viewModel.setAudioRepeatFullCount(it) },
+                            onSetCountTowardStreak = { viewModel.setAudioCountTowardStreak(it) },
+                            onSetSleepTimer = { viewModel.setAudioSleepTimer(it) },
+                            onPlayAllCurrentSession = {
+                                val list = state.activeItemsFor(playAllCategory)
+                                viewModel.startPlayAll(playAllCategory, list)
+                                viewModel.setAudioUiMode(AudioPlayerUiMode.MINI_BAR)
+                            },
+                            modifier = Modifier
+                                .align(overlayAlignment)
+                                .navigationBarsPadding()
+                                .padding(bottom = 8.dp),
+                        )
 
                         SnackbarHost(
                             hostState = snackbarHostState,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
-                                .padding(bottom = 16.dp),
+                                .padding(bottom = if (audioState.uiMode == AudioPlayerUiMode.MINI_BAR) 76.dp else 16.dp),
                         )
                     }
                 }

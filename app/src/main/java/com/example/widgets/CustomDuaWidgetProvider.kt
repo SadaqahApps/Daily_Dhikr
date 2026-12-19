@@ -16,6 +16,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.AppPreferences
 import com.example.data.model.BuiltInMorning
 import com.example.data.repository.DhikrRepository
+import com.example.data.translations.DhikrTranslations
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,7 +28,10 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        updateWidgets(context, appWidgetManager, appWidgetIds, forceAdvanceId = null)
+        val pendingResult = goAsync()
+        updateWidgets(context.applicationContext, appWidgetManager, appWidgetIds, forceAdvanceId = null) {
+            pendingResult.finish()
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -40,22 +44,43 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_REFRESH -> updateAll(context)
+            ACTION_REFRESH -> {
+                val pendingResult = goAsync()
+                val appCtx = context.applicationContext
+                val manager = AppWidgetManager.getInstance(appCtx)
+                val ids = manager.getAppWidgetIds(ComponentName(appCtx, CustomDuaWidgetProvider::class.java))
+                if (ids.isNotEmpty()) {
+                    updateWidgets(appCtx, manager, ids, forceAdvanceId = null) { pendingResult.finish() }
+                } else {
+                    pendingResult.finish()
+                }
+                return
+            }
             ACTION_NEXT_DUA, ACTION_ROTATE_DUA -> {
+                val pendingResult = goAsync()
+                val appCtx = context.applicationContext
+                val manager = AppWidgetManager.getInstance(appCtx)
                 val widgetId = intent.getIntExtra(
                     AppWidgetManager.EXTRA_APPWIDGET_ID,
                     AppWidgetManager.INVALID_APPWIDGET_ID,
                 )
                 if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    val manager = AppWidgetManager.getInstance(context)
-                    updateWidgets(context, manager, intArrayOf(widgetId), forceAdvanceId = widgetId)
+                    updateWidgets(appCtx, manager, intArrayOf(widgetId), forceAdvanceId = widgetId) {
+                        pendingResult.finish()
+                    }
                 } else {
-                    updateAll(context)
+                    val ids = manager.getAppWidgetIds(ComponentName(appCtx, CustomDuaWidgetProvider::class.java))
+                    if (ids.isNotEmpty()) {
+                        updateWidgets(appCtx, manager, ids, forceAdvanceId = null) { pendingResult.finish() }
+                    } else {
+                        pendingResult.finish()
+                    }
                 }
+                return
             }
         }
+        super.onReceive(context, intent)
     }
 
     companion object {
@@ -70,7 +95,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
                 ComponentName(context, CustomDuaWidgetProvider::class.java)
             )
             if (ids.isNotEmpty()) {
-                updateWidgets(context, manager, ids, forceAdvanceId = null)
+                updateWidgets(context, manager, ids, forceAdvanceId = null, onComplete = null)
             }
         }
 
@@ -80,7 +105,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
             val selectedIds = prefs.getWidgetDhikrIdsForInstance(appWidgetId)
             val rotHours = prefs.getWidgetRotationHoursForInstance(appWidgetId)
             scheduleOrCancelRotation(context, appWidgetId, selectedIds.size, rotHours)
-            updateWidgets(context, manager, intArrayOf(appWidgetId), forceAdvanceId = null)
+            updateWidgets(context, manager, intArrayOf(appWidgetId), forceAdvanceId = null, onComplete = null)
         }
 
         /** Syncs all placed Custom Dua widgets with the global pinned list & rotation interval. */
@@ -101,7 +126,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
                 )
             }
             if (ids.isNotEmpty()) {
-                updateWidgets(context, manager, ids, forceAdvanceId = null)
+                updateWidgets(context, manager, ids, forceAdvanceId = null, onComplete = null)
             }
         }
 
@@ -176,97 +201,139 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
             manager: AppWidgetManager,
             appWidgetIds: IntArray,
             forceAdvanceId: Int?,
+            onComplete: (() -> Unit)? = null,
         ) {
             CoroutineScope(Dispatchers.IO).launch {
-                val prefs = AppPreferences(context)
-                val settings = prefs.current()
-                val period = TimeSchedule.currentPeriod()
-                val isDay = TimeSchedule.isDayBackground(settings.appearanceMode, period)
-                val repo = DhikrRepository(
-                    dao = AppDatabase.getInstance(context).dhikrDao(),
-                    preferences = prefs,
-                )
-
-                val fallbackList = repo.getAllWidgetCandidateDhikrsSync().ifEmpty {
-                    listOf(BuiltInMorning.items.first())
-                }
-                val nowMs = System.currentTimeMillis()
-
-                appWidgetIds.forEach { widgetId ->
-                    val chosenIds = prefs.getWidgetDhikrIdsForInstance(widgetId)
-                    val resolvedItems = chosenIds.mapNotNull { repo.getDhikrByIdSync(it) }
-                        .ifEmpty { listOf(fallbackList.first()) }
-                    val rotationHours = prefs.getWidgetRotationHoursForInstance(widgetId)
-
-                    var index = prefs.getWidgetCurrentIndexForInstance(widgetId)
-                    if (index >= resolvedItems.size) index = 0
-
-                    val lastRotateMs = prefs.getWidgetLastRotateMsForInstance(widgetId)
-                    val intervalMs = rotationHours * 60L * 60L * 1000L
-                    val elapsedReady = resolvedItems.size > 1 &&
-                        rotationHours > 0 &&
-                        lastRotateMs > 0L &&
-                        (nowMs - lastRotateMs) >= intervalMs
-
-                    if (resolvedItems.size > 1 && (forceAdvanceId == widgetId || elapsedReady)) {
-                        index = (index + 1) % resolvedItems.size
-                        prefs.setWidgetCurrentIndexForInstance(widgetId, index)
-                    } else if (lastRotateMs == 0L) {
-                        prefs.setWidgetCurrentIndexForInstance(widgetId, index)
-                    }
-
-                    val dhikr = resolvedItems[index]
-                    val openIntent = Intent(context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        putExtra(EXTRA_OPEN_DHIKR_ID, dhikr.id)
-                    }
-                    val openPending = PendingIntent.getActivity(
-                        context,
-                        4000 + widgetId,
-                        openIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                try {
+                    val appCtx = context.applicationContext
+                    DhikrTranslations.init(appCtx)
+                    val prefs = AppPreferences(appCtx)
+                    val settings = prefs.current()
+                    val lang = settings.selectedLanguage
+                    val period = TimeSchedule.currentPeriod()
+                    val isDay = TimeSchedule.isDayBackground(settings.appearanceMode, period)
+                    val repo = DhikrRepository(
+                        dao = AppDatabase.getInstance(appCtx).dhikrDao(),
+                        preferences = prefs,
                     )
 
-                    val bodyText = when {
-                        settings.showTranslation && dhikr.translation.isNotBlank() -> dhikr.translation
-                        settings.showTransliteration && dhikr.transliteration.isNotBlank() -> dhikr.transliteration
-                        dhikr.translation.isNotBlank() -> dhikr.translation
-                        else -> dhikr.transliteration
+                    val fallbackList = repo.getAllWidgetCandidateDhikrsSync().ifEmpty {
+                        listOf(BuiltInMorning.items.first())
                     }
+                    val nowMs = System.currentTimeMillis()
+                    val nextLabel = DhikrTranslations.ui("widget_next", lang, "Next ›")
 
-                    val baseTag = if (dhikr.isCustom) {
-                        "Custom · Dua"
-                    } else {
-                        "Pinned · ${dhikr.category.shortTitle}"
-                    }
-                    val tagText = buildString {
-                        if (resolvedItems.size > 1) {
-                            append("${index + 1}/${resolvedItems.size} · ")
+                    appWidgetIds.forEach { widgetId ->
+                        val chosenIds = prefs.getWidgetDhikrIdsForInstance(widgetId)
+                        val resolvedItems = chosenIds.mapNotNull { repo.getDhikrByIdSync(it) }
+                            .ifEmpty { listOf(fallbackList.first()) }
+                        val rotationHours = prefs.getWidgetRotationHoursForInstance(widgetId)
+
+                        var index = prefs.getWidgetCurrentIndexForInstance(widgetId)
+                        if (index >= resolvedItems.size) index = 0
+
+                        val lastRotateMs = prefs.getWidgetLastRotateMsForInstance(widgetId)
+                        val intervalMs = rotationHours * 60L * 60L * 1000L
+                        val elapsedReady = resolvedItems.size > 1 &&
+                            rotationHours > 0 &&
+                            lastRotateMs > 0L &&
+                            (nowMs - lastRotateMs) >= intervalMs
+
+                        if (resolvedItems.size > 1 && (forceAdvanceId == widgetId || elapsedReady)) {
+                            index = (index + 1) % resolvedItems.size
+                            prefs.setWidgetCurrentIndexForInstance(widgetId, index)
+                        } else if (lastRotateMs == 0L) {
+                            prefs.setWidgetCurrentIndexForInstance(widgetId, index)
                         }
-                        append(baseTag)
-                        if (resolvedItems.size > 1 && rotationHours > 0) {
-                            append(" · ${rotationHours}h")
-                        }
-                    }
 
-                    val views = RemoteViews(context.packageName, R.layout.widget_custom_dua)
-                    views.setInt(
-                        R.id.widget_custom_root,
-                        "setBackgroundResource",
-                        if (isDay) R.drawable.widget_bg_day else R.drawable.widget_bg_night,
-                    )
-                    views.setTextViewText(R.id.widget_custom_tag, tagText)
-                    views.setTextViewText(R.id.widget_custom_count, "${dhikr.targetCount}×")
-                    views.setTextViewText(R.id.widget_custom_title, dhikr.title)
-                    views.setTextViewText(R.id.widget_custom_arabic, dhikr.arabic)
-                    views.setTextViewText(R.id.widget_custom_body, bodyText)
-                    views.setViewVisibility(
-                        R.id.widget_custom_next,
-                        if (resolvedItems.size > 1) View.VISIBLE else View.GONE,
-                    )
-                    views.setOnClickPendingIntent(R.id.widget_custom_next, buildNextPendingIntent(context, widgetId))
-                    views.setOnClickPendingIntent(R.id.widget_custom_root, openPending)
-                    manager.updateAppWidget(widgetId, views)
+                        val dhikr = resolvedItems[index]
+                        val openIntent = Intent(appCtx, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            putExtra(EXTRA_OPEN_DHIKR_ID, dhikr.id)
+                        }
+                        val openPending = PendingIntent.getActivity(
+                            appCtx,
+                            4000 + widgetId,
+                            openIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        )
+
+                        val localizedTitle = if (dhikr.isCustom) {
+                            dhikr.title
+                        } else {
+                            DhikrTranslations.titleFor(dhikr.id, lang, dhikr.title)
+                        }
+                        val localizedTranslation = if (dhikr.isCustom) {
+                            dhikr.translation
+                        } else {
+                            DhikrTranslations.translationFor(dhikr.id, lang, dhikr.translation)
+                        }
+
+                        val hideBody = lang.hidesTranslationAndTransliteration
+                        val bodyText = if (hideBody) {
+                            ""
+                        } else {
+                            when {
+                                settings.showTranslation && localizedTranslation.isNotBlank() -> localizedTranslation
+                                settings.showTransliteration && dhikr.transliteration.isNotBlank() -> dhikr.transliteration
+                                localizedTranslation.isNotBlank() -> localizedTranslation
+                                else -> dhikr.transliteration
+                            }
+                        }
+
+                        val baseTag = if (dhikr.isCustom) {
+                            DhikrTranslations.ui("widget_tag_custom", lang, "Custom · Dua")
+                        } else {
+                            val catShort = DhikrTranslations.ui(
+                                "cat_${dhikr.category.id}",
+                                lang,
+                                dhikr.category.shortTitle,
+                            )
+                            DhikrTranslations.uiFormat(
+                                "widget_tag_pinned_fmt",
+                                lang,
+                                "Pinned · {0}",
+                                catShort,
+                            )
+                        }
+                        val tagText = buildString {
+                            if (resolvedItems.size > 1) {
+                                append("${index + 1}/${resolvedItems.size} · ")
+                            }
+                            append(baseTag)
+                            if (resolvedItems.size > 1 && rotationHours > 0) {
+                                append(" · ${rotationHours}h")
+                            }
+                        }
+
+                        val views = RemoteViews(appCtx.packageName, R.layout.widget_custom_dua)
+                        views.setInt(
+                            R.id.widget_custom_root,
+                            "setBackgroundResource",
+                            if (isDay) R.drawable.widget_bg_day else R.drawable.widget_bg_night,
+                        )
+                        views.setTextViewText(R.id.widget_custom_tag, tagText)
+                        views.setTextViewText(R.id.widget_custom_count, "${dhikr.targetCount}×")
+                        views.setTextViewText(R.id.widget_custom_title, localizedTitle)
+                        views.setTextViewText(R.id.widget_custom_arabic, dhikr.arabic)
+                        views.setTextViewText(R.id.widget_custom_body, bodyText)
+                        views.setViewVisibility(
+                            R.id.widget_custom_body,
+                            if (hideBody || bodyText.isBlank()) View.GONE else View.VISIBLE,
+                        )
+                        views.setTextViewText(R.id.widget_custom_next, nextLabel)
+                        views.setViewVisibility(
+                            R.id.widget_custom_next,
+                            if (resolvedItems.size > 1) View.VISIBLE else View.GONE,
+                        )
+                        views.setOnClickPendingIntent(R.id.widget_custom_next, buildNextPendingIntent(appCtx, widgetId))
+                        views.setOnClickPendingIntent(R.id.widget_custom_root, openPending)
+                        manager.updateAppWidget(widgetId, views)
+                    }
+                } catch (_: Exception) {
+                    // Prevent broadcast receiver crashes on unexpected storage/widget errors
+                } finally {
+                    onComplete?.invoke()
                 }
             }
         }

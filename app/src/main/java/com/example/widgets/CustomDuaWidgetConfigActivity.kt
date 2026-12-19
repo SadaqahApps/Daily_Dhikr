@@ -49,6 +49,7 @@ import com.example.data.local.AppPreferences
 import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.DhikrItem
 import com.example.data.repository.DhikrRepository
+import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AtmosphericBackground
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.DailyDhikrTheme
@@ -64,6 +65,7 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setResult(RESULT_CANCELED)
+        DhikrTranslations.init(applicationContext)
 
         appWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
@@ -82,6 +84,7 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
         )
         val period = TimeSchedule.currentPeriod()
         val settings = prefs.current()
+        val lang = settings.selectedLanguage
         val isDay = TimeSchedule.isDayBackground(settings.appearanceMode, period)
 
         setContent {
@@ -127,13 +130,17 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                         ) {
                             item {
                                 Text(
-                                    text = "Configure Dua Widget",
+                                    text = DhikrTranslations.ui("widget_cfg_title", lang, "Configure Dua Widget"),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = palette.primaryText,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Pick one or more duas from bookmarks, custom folders, or built-in lists.",
+                                    text = DhikrTranslations.ui(
+                                        "widget_cfg_sub",
+                                        lang,
+                                        "Pick one or more duas from bookmarks, custom folders, or built-in lists.",
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.secondaryText,
                                 )
@@ -147,9 +154,18 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
                                             text = if (rotationHours <= 0) {
-                                                "Rotate automatically: Off (tap Next on widget)"
+                                                DhikrTranslations.ui(
+                                                    "widget_cfg_rot_off",
+                                                    lang,
+                                                    "Rotate automatically: Off (tap Next on widget)",
+                                                )
                                             } else {
-                                                "Rotate automatically: Every $rotationHours ${if (rotationHours == 1) "hour" else "hours"}"
+                                                DhikrTranslations.uiFormat(
+                                                    "widget_cfg_rot_fmt",
+                                                    lang,
+                                                    "Rotate automatically: Every {0}h",
+                                                    rotationHours,
+                                                )
                                             },
                                             style = MaterialTheme.typography.titleSmall,
                                             color = palette.primaryText,
@@ -172,7 +188,11 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                                                     ),
                                                 ) {
                                                     Text(
-                                                        text = if (hours == 0) "Off" else "${hours}h",
+                                                        text = if (hours == 0) {
+                                                            DhikrTranslations.ui("off_label", lang, "Off")
+                                                        } else {
+                                                            "${hours}h"
+                                                        },
                                                         style = MaterialTheme.typography.labelMedium,
                                                         color = if (chosen) palette.onAccent else palette.primaryText,
                                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -194,7 +214,12 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                                         border = BorderStroke(1.dp, if (!showAllBuiltIn) palette.accent else palette.cardBorder),
                                     ) {
                                         Text(
-                                            text = "Saved & Custom (${savedCandidates.size})",
+                                            text = DhikrTranslations.uiFormat(
+                                                "widget_cfg_saved_fmt",
+                                                lang,
+                                                "Saved & Custom ({0})",
+                                                savedCandidates.size,
+                                            ),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (!showAllBuiltIn) palette.onAccent else palette.primaryText,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -207,7 +232,7 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                                         border = BorderStroke(1.dp, if (showAllBuiltIn) palette.accent else palette.cardBorder),
                                     ) {
                                         Text(
-                                            text = "All Dhikrs",
+                                            text = DhikrTranslations.ui("widget_cfg_all", lang, "All Dhikrs"),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = if (showAllBuiltIn) palette.onAccent else palette.primaryText,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -218,6 +243,18 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
 
                             items(displayList, key = { it.id }) { dhikr ->
                                 val isChecked = selectedIds.contains(dhikr.id)
+                                val catLabel = DhikrTranslations.ui("cat_${dhikr.category.id}", lang, dhikr.category.shortTitle)
+                                val displayTitle = if (dhikr.isCustom) {
+                                    dhikr.title
+                                } else {
+                                    DhikrTranslations.titleFor(dhikr.id, lang, dhikr.title)
+                                }
+                                val displayBody = when {
+                                    lang.hidesTranslationAndTransliteration -> dhikr.arabic
+                                    dhikr.isCustom -> dhikr.translation.ifBlank { dhikr.transliteration }
+                                    else -> DhikrTranslations.translationFor(dhikr.id, lang, dhikr.translation)
+                                        .ifBlank { dhikr.transliteration }
+                                }
                                 GlassCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
@@ -250,24 +287,24 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                                         ) {
                                             Text(
                                                 text = if (dhikr.isCustom) {
-                                                    "Custom folder"
+                                                    DhikrTranslations.ui("widget_tag_custom", lang, "Custom · Dua")
                                                 } else if (dhikr.isBookmarked) {
-                                                    "Bookmarked · ${dhikr.category.shortTitle}"
+                                                    DhikrTranslations.uiFormat("widget_tag_pinned_fmt", lang, "Pinned · {0}", catLabel)
                                                 } else {
-                                                    dhikr.category.shortTitle
+                                                    catLabel
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = palette.accent,
                                             )
                                             Text(
-                                                text = dhikr.title,
+                                                text = displayTitle,
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = palette.primaryText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
-                                                text = dhikr.translation.ifBlank { dhikr.transliteration },
+                                                text = displayBody,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = palette.secondaryText,
                                                 maxLines = 2,
@@ -314,9 +351,14 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                             ) {
                                 Text(
                                     text = if (selectedIds.isEmpty()) {
-                                        "Select at least 1 dua"
+                                        DhikrTranslations.ui("widget_cfg_pick_one", lang, "Select at least 1 dua")
                                     } else {
-                                        "Save Widget (${selectedIds.size} selected)"
+                                        DhikrTranslations.uiFormat(
+                                            "widget_cfg_save_fmt",
+                                            lang,
+                                            "Save Widget ({0} selected)",
+                                            selectedIds.size,
+                                        )
                                     },
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 )

@@ -423,7 +423,7 @@ fun DhikrReaderScreen(
                                 Text(
                                     text = displayTitle,
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = palette.primaryText,
+                                    color = palette.headerText,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -488,7 +488,10 @@ fun DhikrReaderScreen(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, shareText)
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "Share dhikr"))
+                                val shareLabel = DhikrTranslations.ui("share_dhikr", lang, "Share dhikr")
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(sendIntent, shareLabel))
+                                }
                             },
                             modifier = Modifier.testTag("reader_share_button"),
                         ) {
@@ -520,8 +523,8 @@ fun DhikrReaderScreen(
                         )
                     }
 
-                    // Arabic Text (inline Word-by-Word directly beneath each Arabic word when enabled)
-                    if (state.settings.showWordByWord && item.wordByWord.isNotEmpty()) {
+                    // Arabic Text (inline Word-by-Word directly beneath each Arabic word when enabled; pure Arabic in Arabic mode)
+                    if (state.settings.showWordByWord && !hideTranslationAndTranslit && item.wordByWord.isNotEmpty()) {
                         val wordSections = remember(item.wordByWord) {
                             val sections = mutableListOf<List<com.example.data.model.WordMeaning>>()
                             val current = mutableListOf<com.example.data.model.WordMeaning>()
@@ -597,7 +600,7 @@ fun DhikrReaderScreen(
                                                                     fontSize = (state.settings.translationFontSizeSp * 0.78f).coerceAtLeast(10f).sp,
                                                                     lineHeight = (state.settings.translationFontSizeSp * 1.05f).coerceAtLeast(13f).sp,
                                                                 ),
-                                                                color = palette.secondaryText,
+                                                                color = palette.wbwText,
                                                                 textAlign = TextAlign.Center,
                                                             )
                                                         }
@@ -654,7 +657,7 @@ fun DhikrReaderScreen(
                                     lineHeight = (state.settings.transliterationFontSizeSp * 1.48f).sp,
                                     fontStyle = FontStyle.Italic,
                                 ),
-                                color = palette.secondaryText,
+                                color = palette.translitText,
                             )
                         }
                     }
@@ -755,10 +758,15 @@ fun DhikrReaderScreen(
                             Column(modifier = Modifier.padding(top = 12.dp)) {
                                 HorizontalDivider(color = palette.divider)
                                 Spacer(Modifier.height(10.dp))
+                                val localizedBenefits = remember(item.id, lang, item.benefits) {
+                                    DhikrTranslations.benefitsFor(item.id, lang, item.benefits)
+                                }
                                 Text(
-                                    text = item.benefits,
+                                    text = localizedBenefits,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.secondaryText,
+                                    textAlign = if (lang.isRtl) TextAlign.Right else TextAlign.Left,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                                 if (item.reference.isNotBlank()) {
                                     Spacer(Modifier.height(8.dp))
@@ -896,6 +904,9 @@ fun DhikrReaderScreen(
                     )
                 }
             }
+        }
+        if (audioState.uiMode == com.example.data.opendua.AudioPlayerUiMode.MINI_BAR) {
+            Spacer(Modifier.height(66.dp))
         }
     }
 }
