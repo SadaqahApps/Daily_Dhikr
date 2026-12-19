@@ -1,4 +1,4 @@
-name: Build Daily Dhikr APK
+name: Build Daily Dhikr Release APK
 
 on:
   workflow_dispatch:
@@ -20,28 +20,27 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Generate debug keystore
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/daily-dhikr-release.jks"
+          test -s "$RUNNER_TEMP/daily-dhikr-release.jks"
 
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
-      - name: Build Daily Dhikr APK
-        run: ./gradlew --no-daemon :app:assembleDebug
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/daily-dhikr-release.jks
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
 
-      - name: Upload APK
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Daily-Dhikr-Version-1.0-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Daily-Dhikr-Version-1.0-Signed-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
