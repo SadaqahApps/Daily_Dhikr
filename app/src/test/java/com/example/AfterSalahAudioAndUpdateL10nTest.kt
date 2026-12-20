@@ -302,14 +302,31 @@ class AfterSalahAudioAndUpdateL10nTest {
         )
         assertTrue(none.isEmpty())
 
-        // Verify all 5 generated frame drawable assets exist cleanly
+        // Verify all 21 generated realistic frame drawable assets exist cleanly
         val drawables = listOf(
             R.drawable.img_frame_amber_arch,
             R.drawable.img_frame_emerald_mihrab,
             R.drawable.img_frame_moonlit_night,
             R.drawable.img_frame_olive_botanical,
             R.drawable.img_frame_dawn_horizon,
+            R.drawable.img_frame_golden_dusk,
+            R.drawable.img_frame_sapphire_sanctuary,
+            R.drawable.img_frame_misty_fajr,
+            R.drawable.img_frame_obsidian_lantern,
+            R.drawable.img_frame_rose_courtyard,
+            R.drawable.img_frame_teal_mosaic,
+            R.drawable.img_frame_sandstone_scroll,
+            R.drawable.img_frame_desert_caravan,
+            R.drawable.img_frame_distant_masjid,
+            R.drawable.img_frame_misty_mountains,
+            R.drawable.img_frame_oasis_masjid,
+            R.drawable.img_frame_alpine_masjid,
+            R.drawable.img_frame_olive_hills,
+            R.drawable.img_frame_starlit_desert,
+            R.drawable.img_frame_marble_courtyard,
+            R.drawable.img_frame_wadi_dawn,
         )
+        assertEquals(21, drawables.size)
         assertTrue(drawables.all { it != 0 })
 
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -335,6 +352,15 @@ class AfterSalahAudioAndUpdateL10nTest {
             "studio_aspect_square" to "Square",
             "studio_aspect_portrait" to "Portrait",
             "include_title_toggle" to "Include title",
+            "frame_13" to "Desert Caravan",
+            "frame_14" to "Distant Masjid",
+            "frame_15" to "Misty Peaks",
+            "frame_16" to "Oasis Masjid",
+            "frame_17" to "Alpine Masjid",
+            "frame_18" to "Olive Hills",
+            "frame_19" to "Starlit Desert",
+            "frame_20" to "Marble Courtyard",
+            "frame_21" to "Wadi Dawn",
         )
 
         val allowedCognates = setOf("fr.studio_aspect_portrait")

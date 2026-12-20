@@ -23,7 +23,6 @@ import android.text.TextPaint
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,14 +79,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path as ComposePath
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,7 +98,6 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.DhikrItem
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
-import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -121,29 +113,16 @@ private enum class CardAspectRatio(val label: String, val ratio: Float, val expo
     PORTRAIT("3:4", 3f / 4f, 1080, 1440),
 }
 
-private enum class FrameMotif {
-    ARTWORK,
-    GOLDEN_DUSK,
-    SAPPHIRE_SANCTUARY,
-    MISTY_FAJR,
-    OBSIDIAN_LANTERN,
-    ROSE_COURTYARD,
-    TEAL_MOSAIC,
-    SANDSTONE_SCROLL,
-}
-
 private data class IslamicFramePreset(
     val id: String,
     val nameKey: String,
     val defaultName: String,
-    val motif: FrameMotif,
     val defaultAspect: CardAspectRatio,
-    @DrawableRes val artworkRes: Int? = null,
+    @DrawableRes val artworkRes: Int,
     val bgTop: Int,
     val bgMid: Int,
     val bgBottom: Int,
     val glowColor: Int,
-    val silhouetteColor: Int,
     val framePrimary: Int,
     val frameSecondary: Int,
     val titleColor: Int,
@@ -152,24 +131,22 @@ private data class IslamicFramePreset(
     val mutedColor: Int,
     val isDark: Boolean,
     val topInsetFactor: Float = 0.14f,
-    val bottomInsetFactor: Float = 0.16f,
-    val sideInsetFactor: Float = 0.12f,
+    val bottomInsetFactor: Float = 0.18f,
+    val sideInsetFactor: Float = 0.10f,
 )
 
 private val ISLAMIC_FRAMES: List<IslamicFramePreset> = listOf(
-    // 5 Scenic Original Generated Artworks
+    // 5 Scenic Architectural & Botanical Islamic Artworks
     IslamicFramePreset(
         id = "amber_arch",
         nameKey = "frame_1",
         defaultName = "Amber Arch",
-        motif = FrameMotif.ARTWORK,
         defaultAspect = CardAspectRatio.PORTRAIT,
         artworkRes = R.drawable.img_frame_amber_arch,
         bgTop = 0xFFF5E9D6.toInt(),
         bgMid = 0xFFFBF5EC.toInt(),
         bgBottom = 0xFFDAB98E.toInt(),
         glowColor = 0x44FFFFFF.toInt(),
-        silhouetteColor = 0xFF9F7A52.toInt(),
         framePrimary = 0xFFB07B45.toInt(),
         frameSecondary = 0x66B07B45.toInt(),
         titleColor = 0xFF7D4F24.toInt(),
@@ -177,22 +154,20 @@ private val ISLAMIC_FRAMES: List<IslamicFramePreset> = listOf(
         bodyColor = 0xFF473221.toInt(),
         mutedColor = 0xFF6B503A.toInt(),
         isDark = false,
-        topInsetFactor = 0.21f,
-        bottomInsetFactor = 0.21f,
-        sideInsetFactor = 0.16f,
+        topInsetFactor = 0.17f,
+        bottomInsetFactor = 0.17f,
+        sideInsetFactor = 0.11f,
     ),
     IslamicFramePreset(
         id = "emerald_mihrab",
         nameKey = "frame_2",
         defaultName = "Emerald Mihrab",
-        motif = FrameMotif.ARTWORK,
         defaultAspect = CardAspectRatio.PORTRAIT,
         artworkRes = R.drawable.img_frame_emerald_mihrab,
         bgTop = 0xFF0E4738.toInt(),
         bgMid = 0xFFF6F2E9.toInt(),
         bgBottom = 0xFF174F3F.toInt(),
         glowColor = 0x3362C29E.toInt(),
-        silhouetteColor = 0xFF0B3529.toInt(),
         framePrimary = 0xFFC59B4E.toInt(),
         frameSecondary = 0x66C59B4E.toInt(),
         titleColor = 0xFF0E5341.toInt(),
@@ -200,22 +175,20 @@ private val ISLAMIC_FRAMES: List<IslamicFramePreset> = listOf(
         bodyColor = 0xFF2C423B.toInt(),
         mutedColor = 0xFF4D665E.toInt(),
         isDark = false,
-        topInsetFactor = 0.22f,
+        topInsetFactor = 0.17f,
         bottomInsetFactor = 0.21f,
-        sideInsetFactor = 0.17f,
+        sideInsetFactor = 0.11f,
     ),
     IslamicFramePreset(
         id = "moonlit_night",
         nameKey = "frame_3",
         defaultName = "Moonlit Night",
-        motif = FrameMotif.ARTWORK,
         defaultAspect = CardAspectRatio.PORTRAIT,
         artworkRes = R.drawable.img_frame_moonlit_night,
         bgTop = 0xFF0B1C38.toInt(),
         bgMid = 0xFF102A4F.toInt(),
         bgBottom = 0xFF081427.toInt(),
         glowColor = 0x3386BFFF.toInt(),
-        silhouetteColor = 0xFF071122.toInt(),
         framePrimary = 0xFF9ACCE2.toInt(),
         frameSecondary = 0x669ACCE2.toInt(),
         titleColor = 0xFFCCE7F5.toInt(),
@@ -231,14 +204,12 @@ private val ISLAMIC_FRAMES: List<IslamicFramePreset> = listOf(
         id = "olive_botanical",
         nameKey = "frame_4",
         defaultName = "Olive Botanical",
-        motif = FrameMotif.ARTWORK,
         defaultAspect = CardAspectRatio.SQUARE,
         artworkRes = R.drawable.img_frame_olive_botanical,
         bgTop = 0xFFF7F4EC.toInt(),
         bgMid = 0xFFFAF8F2.toInt(),
         bgBottom = 0xFFEAE5D6.toInt(),
         glowColor = 0x44FFFFFF.toInt(),
-        silhouetteColor = 0xFF5D6F4B.toInt(),
         framePrimary = 0xFF556B45.toInt(),
         frameSecondary = 0x557C916A.toInt(),
         titleColor = 0xFF3E5230.toInt(),
@@ -254,14 +225,12 @@ private val ISLAMIC_FRAMES: List<IslamicFramePreset> = listOf(
         id = "dawn_horizon",
         nameKey = "frame_5",
         defaultName = "Dawn Horizon",
-        motif = FrameMotif.ARTWORK,
         defaultAspect = CardAspectRatio.SQUARE,
         artworkRes = R.drawable.img_frame_dawn_horizon,
         bgTop = 0xFFDCE1F1.toInt(),
         bgMid = 0xFFF6EFEA.toInt(),
         bgBottom = 0xFFE8C9B5.toInt(),
         glowColor = 0x55FFF4E8.toInt(),
-        silhouetteColor = 0xFFB08D7C.toInt(),
         framePrimary = 0xFF9C7268.toInt(),
         frameSecondary = 0x66B59388.toInt(),
         titleColor = 0xFF6B4743.toInt(),
@@ -269,158 +238,349 @@ private val ISLAMIC_FRAMES: List<IslamicFramePreset> = listOf(
         bodyColor = 0xFF47373B.toInt(),
         mutedColor = 0xFF6D585C.toInt(),
         isDark = false,
-        topInsetFactor = 0.18f,
-        bottomInsetFactor = 0.21f,
-        sideInsetFactor = 0.13f,
+        topInsetFactor = 0.16f,
+        bottomInsetFactor = 0.22f,
+        sideInsetFactor = 0.11f,
     ),
 
-    // 7 Cohesive Original Painterly Atmospheric Canvas Templates
+    // 7 Realistic Photographic Watermarked Islamic Editions
     IslamicFramePreset(
         id = "golden_dusk",
         nameKey = "frame_6",
         defaultName = "Golden Dusk",
-        motif = FrameMotif.GOLDEN_DUSK,
-        defaultAspect = CardAspectRatio.SQUARE,
-        bgTop = 0xFFB8C7DC.toInt(),
-        bgMid = 0xFFF7E4D4.toInt(),
-        bgBottom = 0xFFDFA97C.toInt(),
-        glowColor = 0x88FFF6DC.toInt(),
-        silhouetteColor = 0x668C5A44.toInt(),
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_golden_dusk,
+        bgTop = 0xFFFAEEDF.toInt(),
+        bgMid = 0xFFFBE9CF.toInt(),
+        bgBottom = 0xFFE6BA88.toInt(),
+        glowColor = 0x44FFF6DC.toInt(),
         framePrimary = 0xFFA66B3C.toInt(),
-        frameSecondary = 0x55C89265.toInt(),
+        frameSecondary = 0x66C89265.toInt(),
         titleColor = 0xFF6F3E1E.toInt(),
         arabicColor = 0xFF261812.toInt(),
         bodyColor = 0xFF4A3124.toInt(),
         mutedColor = 0xFF72513E.toInt(),
         isDark = false,
-        topInsetFactor = 0.14f,
-        bottomInsetFactor = 0.19f,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.26f,
+        sideInsetFactor = 0.10f,
     ),
     IslamicFramePreset(
         id = "sapphire_sanctuary",
         nameKey = "frame_7",
         defaultName = "Sapphire Sanctuary",
-        motif = FrameMotif.SAPPHIRE_SANCTUARY,
         defaultAspect = CardAspectRatio.PORTRAIT,
-        bgTop = 0xFF0E254B.toInt(),
-        bgMid = 0xFF1A3E6E.toInt(),
-        bgBottom = 0xFF09162D.toInt(),
-        glowColor = 0x4485B9F8.toInt(),
-        silhouetteColor = 0xAA061022.toInt(),
+        artworkRes = R.drawable.img_frame_sapphire_sanctuary,
+        bgTop = 0xFF0A1D3D.toInt(),
+        bgMid = 0xFF132E59.toInt(),
+        bgBottom = 0xFF071327.toInt(),
+        glowColor = 0x3385B9F8.toInt(),
         framePrimary = 0xFFBCD9F7.toInt(),
-        frameSecondary = 0x5594BBE6.toInt(),
+        frameSecondary = 0x6694BBE6.toInt(),
         titleColor = 0xFFD6E9FF.toInt(),
         arabicColor = 0xFFFFFFFF.toInt(),
-        bodyColor = 0xFFDCEAF8.toInt(),
-        mutedColor = 0xFFA3BFE0.toInt(),
+        bodyColor = 0xFFE0EEFB.toInt(),
+        mutedColor = 0xFFA8C4E3.toInt(),
         isDark = true,
-        topInsetFactor = 0.19f,
-        bottomInsetFactor = 0.20f,
+        topInsetFactor = 0.15f,
+        bottomInsetFactor = 0.34f,
+        sideInsetFactor = 0.10f,
     ),
     IslamicFramePreset(
         id = "misty_fajr",
         nameKey = "frame_8",
         defaultName = "Misty Fajr",
-        motif = FrameMotif.MISTY_FAJR,
         defaultAspect = CardAspectRatio.SQUARE,
-        bgTop = 0xFFC5DBD8.toInt(),
-        bgMid = 0xFFEDF3F1.toInt(),
-        bgBottom = 0xFFB8CECA.toInt(),
-        glowColor = 0x77FFFFFF.toInt(),
-        silhouetteColor = 0x4D587872.toInt(),
+        artworkRes = R.drawable.img_frame_misty_fajr,
+        bgTop = 0xFFEFF2F0.toInt(),
+        bgMid = 0xFFF2F3F1.toInt(),
+        bgBottom = 0xFFC5D2CE.toInt(),
+        glowColor = 0x55FFFFFF.toInt(),
         framePrimary = 0xFF3E6A63.toInt(),
-        frameSecondary = 0x445D8B83.toInt(),
+        frameSecondary = 0x555D8B83.toInt(),
         titleColor = 0xFF28504A.toInt(),
         arabicColor = 0xFF152926.toInt(),
         bodyColor = 0xFF2E4944.toInt(),
         mutedColor = 0xFF53706B.toInt(),
         isDark = false,
-        topInsetFactor = 0.14f,
-        bottomInsetFactor = 0.18f,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.28f,
+        sideInsetFactor = 0.10f,
     ),
     IslamicFramePreset(
         id = "obsidian_lantern",
         nameKey = "frame_9",
         defaultName = "Obsidian Lantern",
-        motif = FrameMotif.OBSIDIAN_LANTERN,
         defaultAspect = CardAspectRatio.PORTRAIT,
-        bgTop = 0xFF162127.toInt(),
-        bgMid = 0xFF1D292F.toInt(),
-        bgBottom = 0xFF0D1418.toInt(),
+        artworkRes = R.drawable.img_frame_obsidian_lantern,
+        bgTop = 0xFF0E1D23.toInt(),
+        bgMid = 0xFF13252C.toInt(),
+        bgBottom = 0xFF091318.toInt(),
         glowColor = 0x4DECB865.toInt(),
-        silhouetteColor = 0xAA0A1013.toInt(),
         framePrimary = 0xFFE5BC6C.toInt(),
-        frameSecondary = 0x55E5BC6C.toInt(),
+        frameSecondary = 0x66E5BC6C.toInt(),
         titleColor = 0xFFF2D492.toInt(),
         arabicColor = 0xFFFFF8E8.toInt(),
-        bodyColor = 0xFFDADFE2.toInt(),
-        mutedColor = 0xFFABA99E.toInt(),
+        bodyColor = 0xFFE2E6E8.toInt(),
+        mutedColor = 0xFFB8B4A4.toInt(),
         isDark = true,
-        topInsetFactor = 0.19f,
-        bottomInsetFactor = 0.16f,
+        topInsetFactor = 0.31f,
+        bottomInsetFactor = 0.18f,
+        sideInsetFactor = 0.10f,
     ),
     IslamicFramePreset(
         id = "rose_courtyard",
         nameKey = "frame_10",
         defaultName = "Rose Courtyard",
-        motif = FrameMotif.ROSE_COURTYARD,
-        defaultAspect = CardAspectRatio.SQUARE,
-        bgTop = 0xFFF2DDE2.toInt(),
-        bgMid = 0xFFFCF6F7.toInt(),
-        bgBottom = 0xFFE4C5CE.toInt(),
-        glowColor = 0x66FFFFFF.toInt(),
-        silhouetteColor = 0x449B6878.toInt(),
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_rose_courtyard,
+        bgTop = 0xFFFAF5F0.toInt(),
+        bgMid = 0xFFFAF3EE.toInt(),
+        bgBottom = 0xFFE7D3CC.toInt(),
+        glowColor = 0x44FFFFFF.toInt(),
         framePrimary = 0xFF915768.toInt(),
-        frameSecondary = 0x4DA87584.toInt(),
+        frameSecondary = 0x55A87584.toInt(),
         titleColor = 0xFF6B3445.toInt(),
         arabicColor = 0xFF28161C.toInt(),
         bodyColor = 0xFF4A2F38.toInt(),
         mutedColor = 0xFF765660.toInt(),
         isDark = false,
-        topInsetFactor = 0.15f,
-        bottomInsetFactor = 0.16f,
+        topInsetFactor = 0.09f,
+        bottomInsetFactor = 0.37f,
+        sideInsetFactor = 0.10f,
     ),
     IslamicFramePreset(
         id = "teal_mosaic",
         nameKey = "frame_11",
         defaultName = "Teal Mosaic",
-        motif = FrameMotif.TEAL_MOSAIC,
         defaultAspect = CardAspectRatio.PORTRAIT,
-        bgTop = 0xFF0A4942.toInt(),
-        bgMid = 0xFF105E54.toInt(),
-        bgBottom = 0xFF07322D.toInt(),
+        artworkRes = R.drawable.img_frame_teal_mosaic,
+        bgTop = 0xFF064444.toInt(),
+        bgMid = 0xFF0B524E.toInt(),
+        bgBottom = 0xFF06322E.toInt(),
         glowColor = 0x3365D4B8.toInt(),
-        silhouetteColor = 0x44041F1C.toInt(),
         framePrimary = 0xFFE6C87F.toInt(),
-        frameSecondary = 0x5575C7B2.toInt(),
+        frameSecondary = 0x6675C7B2.toInt(),
         titleColor = 0xFFF4DFA5.toInt(),
         arabicColor = 0xFFFFFCF3.toInt(),
-        bodyColor = 0xFFD9EDE7.toInt(),
-        mutedColor = 0xFF9CC8BC.toInt(),
+        bodyColor = 0xFFE0F1EC.toInt(),
+        mutedColor = 0xFFA4CCC1.toInt(),
         isDark = true,
-        topInsetFactor = 0.15f,
-        bottomInsetFactor = 0.17f,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.28f,
+        sideInsetFactor = 0.10f,
     ),
     IslamicFramePreset(
         id = "sandstone_scroll",
         nameKey = "frame_12",
         defaultName = "Sandstone Scroll",
-        motif = FrameMotif.SANDSTONE_SCROLL,
         defaultAspect = CardAspectRatio.SQUARE,
-        bgTop = 0xFFF3E6D1.toInt(),
-        bgMid = 0xFFFAF3E6.toInt(),
-        bgBottom = 0xFFDEC39D.toInt(),
-        glowColor = 0x55FFFFFF.toInt(),
-        silhouetteColor = 0x55A77F50.toInt(),
+        artworkRes = R.drawable.img_frame_sandstone_scroll,
+        bgTop = 0xFFFBF6EA.toInt(),
+        bgMid = 0xFFFDF8EC.toInt(),
+        bgBottom = 0xFFE5CFAF.toInt(),
+        glowColor = 0x44FFFFFF.toInt(),
         framePrimary = 0xFF8E633A.toInt(),
-        frameSecondary = 0x4DB08B63.toInt(),
+        frameSecondary = 0x55B08B63.toInt(),
         titleColor = 0xFF6B4523.toInt(),
         arabicColor = 0xFF281A0E.toInt(),
         bodyColor = 0xFF47321E.toInt(),
         mutedColor = 0xFF72573D.toInt(),
         isDark = false,
-        topInsetFactor = 0.15f,
-        bottomInsetFactor = 0.19f,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.25f,
+        sideInsetFactor = 0.10f,
+    ),
+
+    // 9 Photorealistic Watermarked Islamic Landscapes
+    IslamicFramePreset(
+        id = "desert_caravan",
+        nameKey = "frame_13",
+        defaultName = "Desert Caravan",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_desert_caravan,
+        bgTop = 0xFFFBF3E7.toInt(),
+        bgMid = 0xFFFDF7EF.toInt(),
+        bgBottom = 0xFFE6C59B.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF9F6E3D.toInt(),
+        frameSecondary = 0x66B88C5D.toInt(),
+        titleColor = 0xFF7B4E24.toInt(),
+        arabicColor = 0xFF2B1C0F.toInt(),
+        bodyColor = 0xFF4A3522.toInt(),
+        mutedColor = 0xFF6F563E.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.23f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "distant_masjid",
+        nameKey = "frame_14",
+        defaultName = "Distant Masjid",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_distant_masjid,
+        bgTop = 0xFFFBF8F1.toInt(),
+        bgMid = 0xFFF7F0E2.toInt(),
+        bgBottom = 0xFFD9C7AB.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF8C724A.toInt(),
+        frameSecondary = 0x66A9926E.toInt(),
+        titleColor = 0xFF664F2C.toInt(),
+        arabicColor = 0xFF241D13.toInt(),
+        bodyColor = 0xFF413728.toInt(),
+        mutedColor = 0xFF6A5C48.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.24f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "misty_mountains",
+        nameKey = "frame_15",
+        defaultName = "Misty Peaks",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_misty_mountains,
+        bgTop = 0xFFEDF2F5.toInt(),
+        bgMid = 0xFFF6F7F8.toInt(),
+        bgBottom = 0xFFCFD9E2.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF4A6278.toInt(),
+        frameSecondary = 0x55758BA0.toInt(),
+        titleColor = 0xFF2D4357.toInt(),
+        arabicColor = 0xFF15222E.toInt(),
+        bodyColor = 0xFF2E3F4F.toInt(),
+        mutedColor = 0xFF56687A.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.23f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "oasis_masjid",
+        nameKey = "frame_16",
+        defaultName = "Oasis Masjid",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_oasis_masjid,
+        bgTop = 0xFFE3DFEC.toInt(),
+        bgMid = 0xFFF8EBE6.toInt(),
+        bgBottom = 0xFFCDB0A4.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF815960.toInt(),
+        frameSecondary = 0x55A07D82.toInt(),
+        titleColor = 0xFF5E3A42.toInt(),
+        arabicColor = 0xFF27181E.toInt(),
+        bodyColor = 0xFF453037.toInt(),
+        mutedColor = 0xFF6B535A.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.24f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "alpine_masjid",
+        nameKey = "frame_17",
+        defaultName = "Alpine Masjid",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_alpine_masjid,
+        bgTop = 0xFFF2F5F4.toInt(),
+        bgMid = 0xFFF5F7F6.toInt(),
+        bgBottom = 0xFFD5E0E5.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF3E6166.toInt(),
+        frameSecondary = 0x556D8B8E.toInt(),
+        titleColor = 0xFF28484D.toInt(),
+        arabicColor = 0xFF142426.toInt(),
+        bodyColor = 0xFF2C4246.toInt(),
+        mutedColor = 0xFF536A6E.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.25f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "olive_hills",
+        nameKey = "frame_18",
+        defaultName = "Olive Hills",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_olive_hills,
+        bgTop = 0xFFFAF9F3.toInt(),
+        bgMid = 0xFFFCFAF2.toInt(),
+        bgBottom = 0xFFDCC9A3.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF5B6B40.toInt(),
+        frameSecondary = 0x55849169.toInt(),
+        titleColor = 0xFF42512B.toInt(),
+        arabicColor = 0xFF1E2414.toInt(),
+        bodyColor = 0xFF3A422B.toInt(),
+        mutedColor = 0xFF5E684C.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.25f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "starlit_desert",
+        nameKey = "frame_19",
+        defaultName = "Starlit Desert",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_starlit_desert,
+        bgTop = 0xFF0A172E.toInt(),
+        bgMid = 0xFF112647.toInt(),
+        bgBottom = 0xFF282B36.toInt(),
+        glowColor = 0x2689B6F2.toInt(),
+        framePrimary = 0xFFCDE0F7.toInt(),
+        frameSecondary = 0x55A0BEDE.toInt(),
+        titleColor = 0xFFE0EEFF.toInt(),
+        arabicColor = 0xFFFFFFFF.toInt(),
+        bodyColor = 0xFFE0E9F5.toInt(),
+        mutedColor = 0xFFAABFD9.toInt(),
+        isDark = true,
+        topInsetFactor = 0.16f,
+        bottomInsetFactor = 0.23f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "marble_courtyard",
+        nameKey = "frame_20",
+        defaultName = "Marble Courtyard",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_marble_courtyard,
+        bgTop = 0xFFFCFBF8.toInt(),
+        bgMid = 0xFFFDFBF6.toInt(),
+        bgBottom = 0xFFDAD5CA.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF8C7347.toInt(),
+        frameSecondary = 0x55AD9772.toInt(),
+        titleColor = 0xFF634E2A.toInt(),
+        arabicColor = 0xFF20221E.toInt(),
+        bodyColor = 0xFF3A3D36.toInt(),
+        mutedColor = 0xFF66635A.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.28f,
+        sideInsetFactor = 0.10f,
+    ),
+    IslamicFramePreset(
+        id = "wadi_dawn",
+        nameKey = "frame_21",
+        defaultName = "Wadi Dawn",
+        defaultAspect = CardAspectRatio.PORTRAIT,
+        artworkRes = R.drawable.img_frame_wadi_dawn,
+        bgTop = 0xFFF9F1EC.toInt(),
+        bgMid = 0xFFFCF5F0.toInt(),
+        bgBottom = 0xFFE4BEAA.toInt(),
+        glowColor = 0x33FFFFFF.toInt(),
+        framePrimary = 0xFF965E46.toInt(),
+        frameSecondary = 0x55B6856F.toInt(),
+        titleColor = 0xFF6F3E2A.toInt(),
+        arabicColor = 0xFF2B1B15.toInt(),
+        bodyColor = 0xFF4B332A.toInt(),
+        mutedColor = 0xFF73564B.toInt(),
+        isDark = false,
+        topInsetFactor = 0.10f,
+        bottomInsetFactor = 0.24f,
+        sideInsetFactor = 0.10f,
     ),
 )
 
@@ -524,14 +684,22 @@ fun DuaPictureStudioScreen(
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                AutoSizeText(
-                    text = DhikrTranslations.ui("picture_studio_title", language, "Create Image"),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = palette.primaryText,
-                    maxLines = 1,
-                    minFontSize = 14.sp,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    AutoSizeText(
+                        text = DhikrTranslations.ui("picture_studio_title", language, "Create Image"),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.primaryText,
+                        maxLines = 1,
+                        minFontSize = 14.sp,
+                    )
+                    AutoSizeText(
+                        text = "${DhikrTranslations.ui(selectedFrame.nameKey, language, selectedFrame.defaultName)}  ·  ${selectedAspect.label}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.secondaryText,
+                        maxLines = 1,
+                        minFontSize = 10.sp,
+                    )
+                }
             }
 
             // Centered Live Preview Area (fits both 1:1 and 3:4 cleanly on any phone/foldable)
@@ -997,108 +1165,12 @@ private fun FrameThumbnailTile(
     frame: IslamicFramePreset,
     contentDescription: String,
 ) {
-    if (frame.artworkRes != null) {
-        Image(
-            painter = painterResource(id = frame.artworkRes),
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-    } else {
-        ComposeCanvas(modifier = Modifier.fillMaxSize()) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(frame.bgTop),
-                        Color(frame.bgMid),
-                        Color(frame.bgBottom),
-                    ),
-                ),
-            )
-            // Soft central light bloom
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(frame.glowColor), Color.Transparent),
-                    center = Offset(size.width * 0.5f, size.height * 0.42f),
-                    radius = size.width * 0.65f,
-                ),
-                radius = size.width * 0.65f,
-                center = Offset(size.width * 0.5f, size.height * 0.42f),
-            )
-            // Horizon dunes / hills for landscape motifs
-            val silColor = Color(frame.silhouetteColor)
-            val lineColor = Color(frame.framePrimary)
-            when (frame.motif) {
-                FrameMotif.GOLDEN_DUSK, FrameMotif.MISTY_FAJR, FrameMotif.SANDSTONE_SCROLL -> {
-                    val hill = ComposePath().apply {
-                        moveTo(0f, size.height)
-                        lineTo(0f, size.height * 0.78f)
-                        quadraticTo(size.width * 0.35f, size.height * 0.66f, size.width * 0.72f, size.height * 0.79f)
-                        quadraticTo(size.width * 0.90f, size.height * 0.84f, size.width, size.height * 0.75f)
-                        lineTo(size.width, size.height)
-                        close()
-                    }
-                    drawPath(hill, color = silColor)
-                    drawRoundRect(
-                        color = lineColor.copy(alpha = 0.45f),
-                        topLeft = Offset(5.dp.toPx(), 5.dp.toPx()),
-                        size = Size(size.width - 10.dp.toPx(), size.height - 10.dp.toPx()),
-                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-                        style = Stroke(width = 1.dp.toPx()),
-                    )
-                }
-
-                FrameMotif.SAPPHIRE_SANCTUARY -> {
-                    val arch = ComposePath().apply {
-                        moveTo(size.width * 0.14f, size.height * 0.45f)
-                        quadraticTo(size.width * 0.14f, size.height * 0.16f, size.width * 0.5f, size.height * 0.08f)
-                        quadraticTo(size.width * 0.86f, size.height * 0.16f, size.width * 0.86f, size.height * 0.45f)
-                    }
-                    drawPath(arch, color = lineColor.copy(alpha = 0.75f), style = Stroke(width = 1.4.dp.toPx()))
-                    drawCircle(color = lineColor, radius = 6.dp.toPx(), center = Offset(size.width * 0.5f, size.height * 0.24f))
-                    drawCircle(color = Color(frame.bgTop), radius = 5.dp.toPx(), center = Offset(size.width * 0.5f + 2.5.dp.toPx(), size.height * 0.225f))
-                    // Distant silhouette dome
-                    drawCircle(color = silColor, radius = size.width * 0.2f, center = Offset(size.width * 0.5f, size.height * 0.96f))
-                }
-
-                FrameMotif.OBSIDIAN_LANTERN -> {
-                    drawLine(
-                        color = lineColor.copy(alpha = 0.8f),
-                        start = Offset(size.width * 0.5f, 0f),
-                        end = Offset(size.width * 0.5f, size.height * 0.18f),
-                        strokeWidth = 1.2.dp.toPx(),
-                    )
-                    drawCircle(
-                        color = lineColor.copy(alpha = 0.9f),
-                        radius = 4.dp.toPx(),
-                        center = Offset(size.width * 0.5f, size.height * 0.21f),
-                    )
-                    drawRoundRect(
-                        color = lineColor.copy(alpha = 0.55f),
-                        topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
-                        size = Size(size.width - 12.dp.toPx(), size.height - 12.dp.toPx()),
-                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-                        style = Stroke(width = 1.1.dp.toPx()),
-                    )
-                }
-
-                else -> {
-                    drawRoundRect(
-                        color = lineColor.copy(alpha = 0.7f),
-                        topLeft = Offset(6.dp.toPx(), 6.dp.toPx()),
-                        size = Size(size.width - 12.dp.toPx(), size.height - 12.dp.toPx()),
-                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-                        style = Stroke(width = 1.2.dp.toPx()),
-                    )
-                    drawCircle(
-                        color = lineColor.copy(alpha = 0.8f),
-                        radius = 2.5.dp.toPx(),
-                        center = Offset(size.width * 0.5f, 14.dp.toPx()),
-                    )
-                }
-            }
-        }
-    }
+    Image(
+        painter = painterResource(id = frame.artworkRes),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 private fun renderDuaCardBitmap(
@@ -1119,32 +1191,27 @@ private fun renderDuaCardBitmap(
     val canvas = Canvas(bitmap)
     val s = width / 1080f
 
-    // 1. Background: either full-bleed scenic artwork (center-cropped cleanly) or painterly atmospheric canvas
-    if (frame.artworkRes != null) {
-        val art = runCatching { BitmapFactory.decodeResource(context.resources, frame.artworkRes) }.getOrNull()
-        if (art != null) {
-            drawCenterCrop(canvas, art, width, height)
-            art.recycle()
-        } else {
-            drawGradientBackground(canvas, frame, width, height)
-        }
-        // Subtle soft veil inside text safe center so typography is razor-sharp even across varied ratios
-        val veilColor = if (frame.isDark) 0x3A0A1B33.toInt() else 0x38FFFDF8.toInt()
-        val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                width * 0.5f,
-                height * 0.48f,
-                width * 0.54f,
-                veilColor,
-                0x00000000,
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), veilPaint)
+    // 1. Background: full-bleed photographic Islamic watermark artwork (center-cropped cleanly)
+    val art = runCatching { BitmapFactory.decodeResource(context.resources, frame.artworkRes) }.getOrNull()
+    if (art != null) {
+        drawCenterCrop(canvas, art, width, height)
+        art.recycle()
     } else {
         drawGradientBackground(canvas, frame, width, height)
-        drawAtmosphericCanvasMotif(canvas, frame, width, height, s)
     }
+    // Ultra-subtle center veil preserves crisp photographic watermarks while ensuring clear text readability
+    val veilColor = if (frame.isDark) 0x24071426.toInt() else 0x1AFFFFFF.toInt()
+    val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(
+            width * 0.5f,
+            height * 0.46f,
+            width * 0.56f,
+            veilColor,
+            0x00000000,
+            Shader.TileMode.CLAMP,
+        )
+    }
+    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), veilPaint)
 
     // 2. Typography setup
     val arabicTypeface = runCatching { ResourcesCompat.getFont(context, R.font.amiri) }.getOrNull()
@@ -1202,32 +1269,38 @@ private fun renderDuaCardBitmap(
     }
 
     for (attempt in 0 until 16) {
+        val shadowColor = if (frame.isDark) 0x5A000000 else 0x00000000
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = frame.titleColor
             textSize = titleSize
             typeface = Typeface.create(headingTypeface, Typeface.BOLD)
             letterSpacing = 0.02f
+            if (frame.isDark) setShadowLayer(4f * s, 0f, 1.5f * s, shadowColor)
         }
         val arabicPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = frame.arabicColor
             textSize = arabicSize
             typeface = arabicTypeface
+            if (frame.isDark) setShadowLayer(6f * s, 0f, 2f * s, shadowColor)
         }
         val translitPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = frame.mutedColor
             textSize = translitSize
             typeface = Typeface.create(bodyTypeface, Typeface.ITALIC)
+            if (frame.isDark) setShadowLayer(3.5f * s, 0f, 1f * s, shadowColor)
         }
         val transPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = frame.bodyColor
             textSize = translationSize
             typeface = bodyTypeface
+            if (frame.isDark) setShadowLayer(4f * s, 0f, 1.5f * s, shadowColor)
         }
         val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = frame.titleColor
             textSize = refSize
             typeface = Typeface.create(bodyTypeface, Typeface.BOLD)
             letterSpacing = 0.02f
+            if (frame.isDark) setShadowLayer(3.5f * s, 0f, 1f * s, shadowColor)
         }
 
         titleLayout = if (title.isNotBlank()) buildCenteredLayout(title, titlePaint, contentWidth, 1.18f) else null
@@ -1340,137 +1413,6 @@ private fun drawGradientBackground(canvas: Canvas, frame: IslamicFramePreset, wi
     canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
 }
 
-private fun drawAtmosphericCanvasMotif(
-    canvas: Canvas,
-    frame: IslamicFramePreset,
-    width: Int,
-    height: Int,
-    s: Float,
-) {
-    val cx = width / 2f
-    val outer = RectF(46f * s, 46f * s, width - 46f * s, height - 46f * s)
-    val inner = RectF(68f * s, 68f * s, width - 68f * s, height - 68f * s)
-
-    val primary = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = frame.framePrimary
-        style = Paint.Style.STROKE
-        strokeWidth = 3f * s
-    }
-    val secondary = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = frame.frameSecondary
-        style = Paint.Style.STROKE
-        strokeWidth = 1.6f * s
-    }
-    val accentFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = frame.framePrimary
-        style = Paint.Style.FILL
-    }
-    val silPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = frame.silhouetteColor
-        style = Paint.Style.FILL
-    }
-
-    when (frame.motif) {
-        FrameMotif.GOLDEN_DUSK, FrameMotif.MISTY_FAJR, FrameMotif.SANDSTONE_SCROLL -> {
-            // Soft rolling layered hills/dunes along bottom horizon
-            val hillBack = Path().apply {
-                moveTo(0f, height.toFloat())
-                lineTo(0f, height * 0.80f)
-                quadTo(width * 0.28f, height * 0.72f, width * 0.62f, height * 0.82f)
-                quadTo(width * 0.85f, height * 0.88f, width.toFloat(), height * 0.77f)
-                lineTo(width.toFloat(), height.toFloat())
-                close()
-            }
-            canvas.drawPath(hillBack, silPaint)
-            val frontSil = Paint(silPaint).apply { alpha = (silPaint.alpha * 1.35f).toInt().coerceAtMost(255) }
-            val hillFront = Path().apply {
-                moveTo(0f, height.toFloat())
-                lineTo(0f, height * 0.89f)
-                quadTo(width * 0.42f, height * 0.82f, width * 0.78f, height * 0.90f)
-                quadTo(width * 0.92f, height * 0.93f, width.toFloat(), height * 0.86f)
-                lineTo(width.toFloat(), height.toFloat())
-                close()
-            }
-            canvas.drawPath(hillFront, frontSil)
-            canvas.drawRoundRect(outer, 34f * s, 34f * s, secondary)
-            drawEightPointStar(canvas, cx, outer.top + 32f * s, 11f * s, accentFill)
-        }
-
-        FrameMotif.SAPPHIRE_SANCTUARY -> {
-            canvas.drawRoundRect(outer, 36f * s, 36f * s, secondary)
-            val arch = Path().apply {
-                val left = inner.left + 20f * s
-                val right = inner.right - 20f * s
-                val shoulderY = inner.top + 190f * s
-                moveTo(left, shoulderY)
-                quadTo(left, inner.top + 52f * s, cx, inner.top - 4f * s)
-                quadTo(right, inner.top + 52f * s, right, shoulderY)
-                lineTo(right, inner.bottom - 18f * s)
-                lineTo(left, inner.bottom - 18f * s)
-                close()
-            }
-            canvas.drawPath(arch, primary)
-            drawCrescent(canvas, cx, inner.top + 78f * s, 26f * s, accentFill, frame.bgTop)
-            drawEightPointStar(canvas, cx + 38f * s, inner.top + 60f * s, 8f * s, accentFill)
-            drawEightPointStar(canvas, cx - 120f * s, inner.top + 96f * s, 5f * s, accentFill)
-            drawEightPointStar(canvas, cx + 135f * s, inner.top + 112f * s, 5f * s, accentFill)
-            // Soft bottom mosque dome silhouette
-            val dome = Path().apply {
-                moveTo(0f, height.toFloat())
-                lineTo(0f, height * 0.90f)
-                lineTo(cx - 140f * s, height * 0.90f)
-                cubicTo(cx - 130f * s, height * 0.80f, cx - 36f * s, height * 0.78f, cx, height * 0.75f)
-                cubicTo(cx + 36f * s, height * 0.78f, cx + 130f * s, height * 0.80f, cx + 140f * s, height * 0.90f)
-                lineTo(width.toFloat(), height * 0.90f)
-                lineTo(width.toFloat(), height.toFloat())
-                close()
-            }
-            canvas.drawPath(dome, silPaint)
-        }
-
-        FrameMotif.OBSIDIAN_LANTERN -> {
-            canvas.drawRoundRect(outer, 36f * s, 36f * s, primary)
-            canvas.drawRoundRect(inner, 28f * s, 28f * s, secondary)
-            canvas.drawLine(cx, outer.top, cx, inner.top + 38f * s, primary)
-            val lantern = Path().apply {
-                moveTo(cx - 12f * s, inner.top + 38f * s)
-                lineTo(cx + 12f * s, inner.top + 38f * s)
-                lineTo(cx + 28f * s, inner.top + 62f * s)
-                lineTo(cx + 22f * s, inner.top + 104f * s)
-                lineTo(cx, inner.top + 122f * s)
-                lineTo(cx - 22f * s, inner.top + 104f * s)
-                lineTo(cx - 28f * s, inner.top + 62f * s)
-                close()
-            }
-            val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(
-                    cx, inner.top + 80f * s, 110f * s,
-                    0x55F0BC65.toInt(), 0x00000000,
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawCircle(cx, inner.top + 80f * s, 110f * s, glow)
-            canvas.drawPath(lantern, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66F2C978.toInt() })
-            canvas.drawPath(lantern, primary)
-            canvas.drawCircle(cx, inner.top + 80f * s, 7f * s, accentFill)
-        }
-
-        FrameMotif.ROSE_COURTYARD, FrameMotif.TEAL_MOSAIC -> {
-            canvas.drawRoundRect(outer, 38f * s, 38f * s, primary)
-            canvas.drawRoundRect(inner, 30f * s, 30f * s, secondary)
-            val inset = 22f * s
-            drawCornerRosette(canvas, outer.left + inset, outer.top + inset, 16f * s, primary, accentFill)
-            drawCornerRosette(canvas, outer.right - inset, outer.top + inset, 16f * s, primary, accentFill)
-            drawCornerRosette(canvas, outer.left + inset, outer.bottom - inset, 16f * s, primary, accentFill)
-            drawCornerRosette(canvas, outer.right - inset, outer.bottom - inset, 16f * s, primary, accentFill)
-            drawEightPointStar(canvas, cx, outer.top + 22f * s, 13f * s, accentFill)
-            drawEightPointStar(canvas, cx, outer.bottom - 22f * s, 10f * s, accentFill)
-        }
-
-        FrameMotif.ARTWORK -> Unit
-    }
-}
-
 private fun drawEightPointStar(canvas: Canvas, cx: Float, cy: Float, r: Float, paint: Paint) {
     val p = Path()
     val innerR = r * 0.48f
@@ -1483,34 +1425,6 @@ private fun drawEightPointStar(canvas: Canvas, cx: Float, cy: Float, r: Float, p
     }
     p.close()
     canvas.drawPath(p, paint)
-}
-
-private fun drawCornerRosette(
-    canvas: Canvas,
-    cx: Float,
-    cy: Float,
-    r: Float,
-    stroke: Paint,
-    fill: Paint,
-) {
-    canvas.drawCircle(cx, cy, r, stroke)
-    drawEightPointStar(canvas, cx, cy, r * 0.72f, fill)
-}
-
-private fun drawCrescent(
-    canvas: Canvas,
-    cx: Float,
-    cy: Float,
-    r: Float,
-    paint: Paint,
-    cutoutColor: Int,
-) {
-    canvas.drawCircle(cx, cy, r, paint)
-    val cutout = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = cutoutColor
-        style = Paint.Style.FILL
-    }
-    canvas.drawCircle(cx + r * 0.34f, cy - r * 0.14f, r * 0.82f, cutout)
 }
 
 private fun buildCenteredLayout(
