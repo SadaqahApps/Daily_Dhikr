@@ -4,4 +4,8 @@
     <external-files-path
         name="apk_updates"
         path="Download/updates/" />
+    <!-- Cache directory used for generated shareable Dua picture cards -->
+    <cache-path
+        name="shared_dua_cards"
+        path="shared_cards/" />
 </paths>

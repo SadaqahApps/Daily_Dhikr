@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
@@ -19,7 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class DhikrReminderWidgetProvider : AppWidgetProvider() {
+open class DhikrReminderWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(
         context: Context,
@@ -32,14 +35,25 @@ class DhikrReminderWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val pendingResult = goAsync()
+        updateWidgets(context.applicationContext, appWidgetManager, intArrayOf(appWidgetId)) {
+            pendingResult.finish()
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_REFRESH) {
             val pendingResult = goAsync()
             val appCtx = context.applicationContext
             val manager = AppWidgetManager.getInstance(appCtx)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(appCtx, DhikrReminderWidgetProvider::class.java)
-            )
+            val ids = getAllWidgetIds(appCtx, manager)
             if (ids.isNotEmpty()) {
                 updateWidgets(appCtx, manager, ids) { pendingResult.finish() }
             } else {
@@ -53,12 +67,20 @@ class DhikrReminderWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_REFRESH = "com.example.ACTION_REFRESH_REMINDER_WIDGET"
 
+        private fun getAllWidgetIds(context: Context, manager: AppWidgetManager): IntArray {
+            val classes = listOf(
+                DhikrReminderWidgetProvider::class.java,
+                DhikrReminderWidgetSmallProvider::class.java,
+            )
+            return classes.flatMap { cls ->
+                manager.getAppWidgetIds(ComponentName(context, cls)).toList()
+            }.distinct().toIntArray()
+        }
+
         fun updateAll(context: Context) {
             val appCtx = context.applicationContext
             val manager = AppWidgetManager.getInstance(appCtx)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(appCtx, DhikrReminderWidgetProvider::class.java)
-            )
+            val ids = getAllWidgetIds(appCtx, manager)
             if (ids.isNotEmpty()) {
                 updateWidgets(appCtx, manager, ids, onComplete = null)
             }
@@ -133,6 +155,10 @@ class DhikrReminderWidgetProvider : AppWidgetProvider() {
                     )
 
                     appWidgetIds.forEach { widgetId ->
+                        val options = manager.getAppWidgetOptions(widgetId)
+                        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                        val isCompact = minW < 200
+
                         val views = RemoteViews(context.packageName, R.layout.widget_dhikr_reminder)
                         views.setInt(
                             R.id.widget_reminder_root,
@@ -142,6 +168,20 @@ class DhikrReminderWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.widget_reminder_badge, badgeText)
                         views.setTextViewText(R.id.widget_reminder_title, titleText)
                         views.setTextViewText(R.id.widget_reminder_subtitle, subtitleText)
+                        views.setTextViewTextSize(
+                            R.id.widget_reminder_title,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            if (isCompact) 14f else 20f,
+                        )
+                        views.setTextViewTextSize(
+                            R.id.widget_reminder_subtitle,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            if (isCompact) 11f else 13f,
+                        )
+                        views.setViewVisibility(
+                            R.id.widget_reminder_action,
+                            if (isCompact) View.GONE else View.VISIBLE,
+                        )
                         views.setProgressBar(R.id.widget_reminder_progress, total.coerceAtLeast(1), completed, false)
                         views.setTextViewText(R.id.widget_reminder_action, actionText)
                         views.setOnClickPendingIntent(R.id.widget_reminder_root, openPending)
@@ -158,3 +198,6 @@ class DhikrReminderWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+class DhikrReminderWidgetSmallProvider : DhikrReminderWidgetProvider()
+

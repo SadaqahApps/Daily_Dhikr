@@ -7,6 +7,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
@@ -21,7 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class CustomDuaWidgetProvider : AppWidgetProvider() {
+open class CustomDuaWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(
         context: Context,
@@ -30,6 +32,19 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
     ) {
         val pendingResult = goAsync()
         updateWidgets(context.applicationContext, appWidgetManager, appWidgetIds, forceAdvanceId = null) {
+            pendingResult.finish()
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val pendingResult = goAsync()
+        updateWidgets(context.applicationContext, appWidgetManager, intArrayOf(appWidgetId), forceAdvanceId = null) {
             pendingResult.finish()
         }
     }
@@ -49,7 +64,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
                 val pendingResult = goAsync()
                 val appCtx = context.applicationContext
                 val manager = AppWidgetManager.getInstance(appCtx)
-                val ids = manager.getAppWidgetIds(ComponentName(appCtx, CustomDuaWidgetProvider::class.java))
+                val ids = getAllWidgetIds(appCtx, manager)
                 if (ids.isNotEmpty()) {
                     updateWidgets(appCtx, manager, ids, forceAdvanceId = null) { pendingResult.finish() }
                 } else {
@@ -70,7 +85,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
                         pendingResult.finish()
                     }
                 } else {
-                    val ids = manager.getAppWidgetIds(ComponentName(appCtx, CustomDuaWidgetProvider::class.java))
+                    val ids = getAllWidgetIds(appCtx, manager)
                     if (ids.isNotEmpty()) {
                         updateWidgets(appCtx, manager, ids, forceAdvanceId = null) { pendingResult.finish() }
                     } else {
@@ -89,11 +104,20 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
         const val ACTION_ROTATE_DUA = "com.example.ACTION_ROTATE_CUSTOM_WIDGET_DUA"
         const val EXTRA_OPEN_DHIKR_ID = "extra_open_dhikr_id"
 
+        private fun getAllWidgetIds(context: Context, manager: AppWidgetManager): IntArray {
+            val classes = listOf(
+                CustomDuaWidgetProvider::class.java,
+                CustomDuaWidgetSmallProvider::class.java,
+                CustomDuaWidgetLargeProvider::class.java,
+            )
+            return classes.flatMap { cls ->
+                manager.getAppWidgetIds(ComponentName(context, cls)).toList()
+            }.distinct().toIntArray()
+        }
+
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, CustomDuaWidgetProvider::class.java)
-            )
+            val ids = getAllWidgetIds(context, manager)
             if (ids.isNotEmpty()) {
                 updateWidgets(context, manager, ids, forceAdvanceId = null, onComplete = null)
             }
@@ -111,9 +135,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
         /** Syncs all placed Custom Dua widgets with the global pinned list & rotation interval. */
         fun syncAllInstancesFromGlobal(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, CustomDuaWidgetProvider::class.java)
-            )
+            val ids = getAllWidgetIds(context, manager)
             val prefs = AppPreferences(context)
             val settings = prefs.current()
             ids.forEach { widgetId ->
@@ -132,9 +154,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
 
         fun rescheduleAllRotations(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(context, CustomDuaWidgetProvider::class.java)
-            )
+            val ids = getAllWidgetIds(context, manager)
             val prefs = AppPreferences(context)
             ids.forEach { widgetId ->
                 val list = prefs.getWidgetDhikrIdsForInstance(widgetId)
@@ -306,6 +326,12 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
                             }
                         }
 
+                        val options = manager.getAppWidgetOptions(widgetId)
+                        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                        val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120)
+                        val isCompact = minW < 200 || minH < 115
+                        val isLarge = minH >= 185
+
                         val views = RemoteViews(appCtx.packageName, R.layout.widget_custom_dua)
                         views.setInt(
                             R.id.widget_custom_root,
@@ -317,6 +343,43 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.widget_custom_title, localizedTitle)
                         views.setTextViewText(R.id.widget_custom_arabic, dhikr.arabic)
                         views.setTextViewText(R.id.widget_custom_body, bodyText)
+                        views.setTextViewTextSize(
+                            R.id.widget_custom_title,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            when {
+                                isCompact -> 12f
+                                isLarge -> 17f
+                                else -> 15f
+                            },
+                        )
+                        views.setTextViewTextSize(
+                            R.id.widget_custom_arabic,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            when {
+                                isCompact -> 14f
+                                isLarge -> 20f
+                                else -> 17f
+                            },
+                        )
+                        views.setTextViewTextSize(
+                            R.id.widget_custom_body,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            when {
+                                isCompact -> 10.5f
+                                isLarge -> 13.5f
+                                else -> 12f
+                            },
+                        )
+                        views.setInt(R.id.widget_custom_arabic, "setMaxLines", when {
+                            isCompact -> 2
+                            isLarge -> 5
+                            else -> 2
+                        })
+                        views.setInt(R.id.widget_custom_body, "setMaxLines", when {
+                            isCompact -> 2
+                            isLarge -> 6
+                            else -> 3
+                        })
                         views.setViewVisibility(
                             R.id.widget_custom_body,
                             if (hideBody || bodyText.isBlank()) View.GONE else View.VISIBLE,
@@ -339,3 +402,7 @@ class CustomDuaWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+class CustomDuaWidgetSmallProvider : CustomDuaWidgetProvider()
+class CustomDuaWidgetLargeProvider : CustomDuaWidgetProvider()
+

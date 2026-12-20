@@ -198,6 +198,7 @@ data class AppSettings(
     val arabicFontSizeSp: Float = 27f,
     val transliterationFontSizeSp: Float = 15f,
     val translationFontSizeSp: Float = 15f,
+    val wbwFontSizeSp: Float = 12f,
     val showTranslation: Boolean = true,
     val showTransliteration: Boolean = true,
     val showWordByWord: Boolean = false,
@@ -219,6 +220,9 @@ data class AppSettings(
     val widgetRotationHours: Int = 0, // 0 = off / manual tap only
     val disabledDhikrIds: Set<String> = emptySet(),
     val customDhikrPeriodMap: Map<String, String> = emptyMap(), // custom_X -> morning/evening/bedtime
+    val dhikrOrderMap: Map<String, List<String>> = emptyMap(), // category.id -> ordered dhikr IDs
+    val streakIncludedOverrides: Map<String, Boolean> = emptyMap(), // dhikr.id -> included in daily streak
+    val morningTahlilTargetCount: Int = 10, // 10 (default) or 100 for combined Morning Tahlil
     val hijriDateCorrectionDays: Int = 0, // -3..+3 day offset
     val customBgMorningPath: String? = null,
     val customBgEveningPath: String? = null,
@@ -231,6 +235,7 @@ data class AppSettings(
     val customWbwColorHex: Long? = null,
     val selectedFontKey: String = AppFontOption.DEFAULT.key,
     val fontTargetPages: Set<String> = setOf(FontTargetPage.ALL.key),
+    val seenTutorialFeatures: Set<String> = emptySet(),
 ) {
     val pinnedWidgetDhikrId: String?
         get() = pinnedWidgetDhikrIds.firstOrNull()
@@ -241,5 +246,31 @@ data class AppSettings(
     fun fontAppliesTo(page: FontTargetPage): Boolean {
         if (selectedFontKey == AppFontOption.DEFAULT.key) return false
         return fontTargetPages.contains(FontTargetPage.ALL.key) || fontTargetPages.contains(page.key)
+    }
+
+    /** Returns items ordered by saved custom sequence for [categoryId], preserving defaults for new items. */
+    fun orderedItems(categoryId: String, items: List<DhikrItem>): List<DhikrItem> {
+        val savedOrder = dhikrOrderMap[categoryId] ?: return items
+        if (savedOrder.isEmpty() || items.size <= 1) return items
+        val rank = HashMap<String, Int>(savedOrder.size)
+        savedOrder.forEachIndexed { idx, id -> rank[id] = idx }
+        return items.withIndex()
+            .sortedWith(
+                compareBy<IndexedValue<DhikrItem>>(
+                    { rank[it.value.id] ?: Int.MAX_VALUE },
+                    { it.index },
+                )
+            )
+            .map { it.value }
+    }
+
+    /** Whether [item] counts toward its category's daily streak requirement. */
+    fun isDhikrIncludedInStreak(item: DhikrItem): Boolean {
+        streakIncludedOverrides[item.id]?.let { return it }
+        val assignedCatId = customDhikrPeriodMap[item.id]
+        if (assignedCatId != null) {
+            return DhikrCategory.entries.firstOrNull { it.id == assignedCatId }?.includedInStreak ?: false
+        }
+        return item.category.includedInStreak
     }
 }

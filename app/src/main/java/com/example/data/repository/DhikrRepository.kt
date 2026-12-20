@@ -203,6 +203,8 @@ class DhikrRepository(
             it.copy(
                 disabledDhikrIds = it.disabledDhikrIds - fullId,
                 customDhikrPeriodMap = it.customDhikrPeriodMap - fullId,
+                streakIncludedOverrides = it.streakIncludedOverrides - fullId,
+                dhikrOrderMap = it.dhikrOrderMap.mapValues { (_, ids) -> ids - fullId },
                 pinnedWidgetDhikrIds = it.pinnedWidgetDhikrIds - fullId,
             )
         }
@@ -219,7 +221,8 @@ class DhikrRepository(
         } else {
             emptyList()
         }
-        return (builtIns + assignedCustoms).filter { !currentSettings.disabledDhikrIds.contains(it.id) }
+        val combined = currentSettings.orderedItems(category.id, builtIns + assignedCustoms)
+        return combined.filter { !currentSettings.disabledDhikrIds.contains(it.id) }
     }
 
     suspend fun updateDhikrProgress(
@@ -244,12 +247,13 @@ class DhikrRepository(
             )
         )
 
-        // Check if entire ACTIVE category is now complete — ONLY update streak for Morning, Evening, Bedtime!
+        // Check if all ACTIVE, STREAK-INCLUDED items in the category are now complete.
         if (effectiveCategory.includedInStreak) {
             val categoryItems = getActiveItemsForCategorySync(effectiveCategory)
+            val streakItems = categoryItems.filter { currentSettings.isDhikrIncludedInStreak(it) }
             val progressList = dao.getProgressForCategorySync(dateKey, effectiveCategory.id)
                 .associateBy { it.dhikrId }
-            val allDone = categoryItems.isNotEmpty() && categoryItems.all { progressList[it.id]?.completed == true }
+            val allDone = streakItems.isNotEmpty() && streakItems.all { progressList[it.id]?.completed == true }
             if (allDone) {
                 markStreakCategoryComplete(dateKey, effectiveCategory)
                 return true

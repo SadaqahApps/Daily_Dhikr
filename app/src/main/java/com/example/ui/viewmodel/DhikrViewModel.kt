@@ -69,6 +69,14 @@ data class MainUiState(
     val isDayBackground: Boolean
         get() = TimeSchedule.isDayBackground(settings.appearanceMode, currentPeriod)
 
+    private fun applyUserTargetCount(item: DhikrItem): DhikrItem {
+        return if (item.id == "m_la_ilaha_10") {
+            item.copy(targetCount = if (settings.morningTahlilTargetCount == 100) 100 else 10)
+        } else {
+            item
+        }
+    }
+
     fun allManageableItemsFor(category: DhikrCategory): List<DhikrItem> {
         val builtIns = BuiltInDhikrs.byCategory(category)
         val assignedCustoms = if (category == DhikrCategory.MORNING || category == DhikrCategory.EVENING || category == DhikrCategory.BEDTIME) {
@@ -78,7 +86,11 @@ data class MainUiState(
         } else {
             emptyList()
         }
-        return (builtIns + assignedCustoms).map { it.copy(isBookmarked = bookmarkIds.contains(it.id)) }
+        val combined = when (category) {
+            DhikrCategory.CUSTOM -> settings.orderedItems(category.id, customDhikrs)
+            else -> settings.orderedItems(category.id, builtIns + assignedCustoms)
+        }
+        return combined.map { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(it.id)) }
     }
 
     fun activeItemsFor(category: DhikrCategory): List<DhikrItem> {
@@ -99,7 +111,7 @@ data class MainUiState(
     fun bookmarkedDhikrs(): List<DhikrItem> {
         val builtIn = BuiltInDhikrs.all
             .filter { bookmarkIds.contains(it.id) }
-            .map { it.copy(isBookmarked = true) }
+            .map { applyUserTargetCount(it).copy(isBookmarked = true) }
         val custom = customDhikrs
             .filter { bookmarkIds.contains(it.id) }
             .map { it.copy(isBookmarked = true) }
@@ -111,15 +123,21 @@ data class MainUiState(
         val customMap = customDhikrs.associateBy { it.id }
         return settings.pinnedWidgetDhikrIds.mapNotNull { id ->
             val found = BuiltInDhikrs.byId(id) ?: customMap[id]
-            found?.copy(isBookmarked = bookmarkIds.contains(id))
+            found?.let { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(id)) }
         }
     }
 
     fun itemsForReader(route: AppRoute.Reader): List<DhikrItem> {
         val raw = when {
             route.bookmarksOnly -> bookmarkedDhikrs()
-            route.folderId != null -> customDhikrs.filter { it.folderId == route.folderId }
-            route.category == DhikrCategory.CUSTOM -> customDhikrs
+            route.folderId != null -> settings.orderedItems(
+                DhikrCategory.CUSTOM.id,
+                customDhikrs.filter { it.folderId == route.folderId },
+            )
+            route.category == DhikrCategory.CUSTOM -> settings.orderedItems(
+                DhikrCategory.CUSTOM.id,
+                customDhikrs,
+            )
             else -> activeItemsFor(route.category)
         }
         return raw.map { it.copy(isBookmarked = bookmarkIds.contains(it.id)) }
@@ -410,6 +428,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         reference: String,
         targetCount: Int,
         assignedCategory: DhikrCategory? = null,
+        includeInStreak: Boolean? = null,
+        updateAssignedCategory: Boolean = false,
     ) {
         if (title.isBlank() && arabic.isBlank()) return
         viewModelScope.launch {
@@ -424,21 +444,37 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                 reference = reference,
                 targetCount = targetCount,
             )
-            if (assignedCategory != null && assignedCategory.includedInStreak) {
-                val fullId = DhikrRepository.customDhikrId(savedId)
-                preferences.update {
-                    it.copy(
-                        customDhikrPeriodMap = it.customDhikrPeriodMap + (fullId to assignedCategory.id),
-                        disabledDhikrIds = it.disabledDhikrIds - fullId,
-                    )
+            val fullId = DhikrRepository.customDhikrId(savedId)
+            preferences.update { cur ->
+                val nextPeriodMap = when {
+                    assignedCategory != null && assignedCategory.includedInStreak ->
+                        cur.customDhikrPeriodMap + (fullId to assignedCategory.id)
+                    updateAssignedCategory && (assignedCategory == null || !assignedCategory.includedInStreak) ->
+                        cur.customDhikrPeriodMap - fullId
+                    else -> cur.customDhikrPeriodMap
                 }
+                val nextDisabled = if (assignedCategory != null && assignedCategory.includedInStreak) {
+                    cur.disabledDhikrIds - fullId
+                } else {
+                    cur.disabledDhikrIds
+                }
+                val nextStreakOverrides = if (includeInStreak != null) {
+                    cur.streakIncludedOverrides + (fullId to includeInStreak)
+                } else {
+                    cur.streakIncludedOverrides
+                }
+                cur.copy(
+                    customDhikrPeriodMap = nextPeriodMap,
+                    disabledDhikrIds = nextDisabled,
+                    streakIncludedOverrides = nextStreakOverrides,
+                )
             }
             DhikrReminderWidgetProvider.updateAll(appContext)
             CustomDuaWidgetProvider.updateAll(appContext)
             val lang = preferences.current().selectedLanguage
             _statusMessage.value = when {
                 existingId != null -> DhikrTranslations.ui("msg_custom_updated", lang, "Custom dhikr updated")
-                assignedCategory != null -> {
+                assignedCategory != null && assignedCategory.includedInStreak -> {
                     val catLabel = DhikrTranslations.ui("cat_${assignedCategory.id}", lang, assignedCategory.shortTitle)
                     DhikrTranslations.uiFormat("msg_added_to_list_fmt", lang, "Added to {0} list", catLabel)
                 }
@@ -467,6 +503,52 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             settings.copy(disabledDhikrIds = updated)
         }
         DhikrReminderWidgetProvider.updateAll(appContext)
+    }
+
+    fun toggleDhikrStreakIncluded(item: DhikrItem) {
+        preferences.update { settings ->
+            val current = settings.isDhikrIncludedInStreak(item)
+            val next = !current
+            settings.copy(
+                streakIncludedOverrides = settings.streakIncludedOverrides + (item.id to next),
+            )
+        }
+        val lang = preferences.current().selectedLanguage
+        val nowIncluded = preferences.current().isDhikrIncludedInStreak(item)
+        val title = if (item.isCustom) item.title else DhikrTranslations.titleFor(item.id, lang, item.title)
+        _statusMessage.value = if (nowIncluded) {
+            "\"$title\" included in streak"
+        } else {
+            "\"$title\" excluded from streak"
+        }
+        DhikrReminderWidgetProvider.updateAll(appContext)
+    }
+
+    fun moveDhikr(category: DhikrCategory, dhikrId: String, direction: Int) {
+        if (direction == 0) return
+        val currentIds = uiState.value.allManageableItemsFor(category).map { it.id }.toMutableList()
+        val index = currentIds.indexOf(dhikrId)
+        if (index < 0) return
+        val targetIndex = (index + direction).coerceIn(0, currentIds.lastIndex)
+        if (targetIndex == index) return
+        val moved = currentIds.removeAt(index)
+        currentIds.add(targetIndex, moved)
+        preferences.update { settings ->
+            settings.copy(
+                dhikrOrderMap = settings.dhikrOrderMap + (category.id to currentIds),
+            )
+        }
+        DhikrReminderWidgetProvider.updateAll(appContext)
+    }
+
+    fun resetCategoryOrder(category: DhikrCategory) {
+        preferences.update { settings ->
+            settings.copy(
+                dhikrOrderMap = settings.dhikrOrderMap - category.id,
+            )
+        }
+        DhikrReminderWidgetProvider.updateAll(appContext)
+        _statusMessage.value = "Default order restored"
     }
 
     fun pinDhikrToWidget(dhikr: DhikrItem) {
@@ -511,6 +593,13 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         ReminderScheduler.syncAll(appContext, preferences.current())
         DhikrReminderWidgetProvider.updateAll(appContext)
         CustomDuaWidgetProvider.updateAll(appContext)
+    }
+
+    fun markTutorialFeaturesSeen(featureKeys: Collection<String>) {
+        if (featureKeys.isEmpty()) return
+        preferences.update { cur ->
+            cur.copy(seenTutorialFeatures = cur.seenTutorialFeatures + featureKeys)
+        }
     }
 
     fun sendTestNotification() {
@@ -794,7 +883,13 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                             showUpdateDialog = false,
                         )
                         if (manual) {
-                            _statusMessage.value = "You are using the latest version (v$installed)."
+                            val currentLang = preferences.current().selectedLanguage
+                            _statusMessage.value = DhikrTranslations.uiFormat(
+                                "update_uptodate_msg",
+                                currentLang,
+                                "You are on the latest version (v{0}).",
+                                installed,
+                            )
                         }
                     }
                 }
@@ -817,11 +912,18 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                         showUpdateDialog = false,
                     )
                     if (manual) {
-                        _statusMessage.value = "You are up to date (v$installed)."
+                        val currentLang = preferences.current().selectedLanguage
+                        _statusMessage.value = DhikrTranslations.uiFormat(
+                            "update_no_releases_msg",
+                            currentLang,
+                            "No published releases found yet (current: v{0}).",
+                            installed,
+                        )
                     }
                 }
 
                 is ReleaseFetchResult.Failure -> {
+                    val currentLang = preferences.current().selectedLanguage
                     _updateUiState.value = _updateUiState.value.copy(
                         status = UpdateStatus.Error(
                             message = result.message,
@@ -830,7 +932,11 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                         showUpdateDialog = false,
                     )
                     if (manual) {
-                        _statusMessage.value = result.message
+                        _statusMessage.value = com.example.ui.components.localizeUpdateError(
+                            raw = result.message,
+                            isNetworkError = result.isNetworkError,
+                            lang = currentLang,
+                        )
                     }
                 }
             }
@@ -902,7 +1008,13 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                             downloadedApkVersion = release.versionName,
                             showUpdateDialog = true,
                         )
-                        _statusMessage.value = "Update v${release.versionName} downloaded and ready to install."
+                        val lang = preferences.current().selectedLanguage
+                        _statusMessage.value = DhikrTranslations.uiFormat(
+                            "update_ready_msg",
+                            lang,
+                            "Update v{0} downloaded and ready to install.",
+                            release.versionName,
+                        )
                     }
 
                     is ApkDownloadEvent.Failed -> {
@@ -942,7 +1054,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             status = restoredStatus,
             showUpdateDialog = false,
         )
-        _statusMessage.value = "Update download cancelled."
+        val lang = preferences.current().selectedLanguage
+        _statusMessage.value = DhikrTranslations.ui(
+            "update_download_cancelled_msg",
+            lang,
+            "Update download cancelled.",
+        )
     }
 
     fun installDownloadedUpdate() {
@@ -951,8 +1068,15 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val apkFile = File(ready.apkFilePath)
         if (!apkFile.exists()) {
             preferences.clearDownloadedApk()
+            val lang = preferences.current().selectedLanguage
             _updateUiState.value = _updateUiState.value.copy(
-                status = UpdateStatus.Error("Downloaded APK file could not be found. Please download again."),
+                status = UpdateStatus.Error(
+                    DhikrTranslations.ui(
+                        "update_apk_missing_msg",
+                        lang,
+                        "Downloaded APK file could not be found. Please download again.",
+                    ),
+                ),
                 downloadedApkPath = null,
                 downloadedApkVersion = null,
             )
@@ -977,7 +1101,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         runCatching {
             appContext.startActivity(intent)
         }.onFailure {
-            _statusMessage.value = "Could not open Install Unknown Apps settings."
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = DhikrTranslations.ui(
+                "update_settings_open_err",
+                lang,
+                "Could not open Install Unknown Apps settings.",
+            )
         }
     }
 
@@ -1002,7 +1131,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             val installIntent = ApkUpdateDownloader.createInstallIntent(appContext, apkFile)
             appContext.startActivity(installIntent)
         }.onFailure {
-            _statusMessage.value = "Could not open Android's package installer."
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = DhikrTranslations.ui(
+                "update_installer_open_err",
+                lang,
+                "Could not open Android's package installer.",
+            )
         }
     }
 

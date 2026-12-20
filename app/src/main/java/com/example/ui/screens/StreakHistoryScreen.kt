@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.TimeSchedule
 import com.example.data.model.StreakDay
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 import com.example.ui.viewmodel.MainUiState
@@ -128,13 +129,14 @@ fun StreakHistoryScreen(
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
+                Column(modifier = Modifier.weight(1f)) {
+                    AutoSizeText(
                         text = DhikrTranslations.ui("streak_history_title", lang, "Streak History"),
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryText,
+                        minFontSize = 14.sp,
                     )
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui(
                             "streak_history_sub",
                             lang,
@@ -142,6 +144,8 @@ fun StreakHistoryScreen(
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedText,
+                        maxLines = 2,
+                        minFontSize = 8.sp,
                     )
                 }
             }
@@ -192,12 +196,12 @@ fun StreakHistoryScreen(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    CategoryCountCol(DhikrTranslations.ui("cat_morning", lang, "Morning"), state.streakStats.totalMorning, palette.streakMorning)
-                    CategoryCountCol(DhikrTranslations.ui("cat_evening", lang, "Evening"), state.streakStats.totalEvening, palette.streakEvening)
-                    CategoryCountCol(DhikrTranslations.ui("cat_bedtime", lang, "Bedtime"), state.streakStats.totalBedtime, palette.streakBedtime)
-                    CategoryCountCol(DhikrTranslations.ui("all_three", lang, "All 3"), state.streakStats.totalPerfectDays, palette.primaryText)
+                    CategoryCountCol(DhikrTranslations.ui("cat_morning", lang, "Morning"), state.streakStats.totalMorning, palette.streakMorning, Modifier.weight(1f))
+                    CategoryCountCol(DhikrTranslations.ui("cat_evening", lang, "Evening"), state.streakStats.totalEvening, palette.streakEvening, Modifier.weight(1f))
+                    CategoryCountCol(DhikrTranslations.ui("cat_bedtime", lang, "Bedtime"), state.streakStats.totalBedtime, palette.streakBedtime, Modifier.weight(1f))
+                    CategoryCountCol(DhikrTranslations.ui("all_three", lang, "All 3"), state.streakStats.totalPerfectDays, palette.primaryText, Modifier.weight(1f))
                 }
             }
         }
@@ -226,10 +230,11 @@ fun StreakHistoryScreen(
                                 tint = palette.primaryText,
                             )
                         }
-                        Text(
+                        AutoSizeText(
                             text = monthTitle,
                             style = MaterialTheme.typography.titleLarge,
                             color = palette.primaryText,
+                            minFontSize = 11.sp,
                         )
                         IconButton(
                             onClick = { if (monthOffset < 0) monthOffset++ },
@@ -246,13 +251,12 @@ fun StreakHistoryScreen(
 
                     Row(modifier = Modifier.fillMaxWidth()) {
                         weekdayLabels.forEach { d ->
-                            Text(
+                            AutoSizeText(
                                 text = d,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 color = palette.mutedText,
                                 textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                minFontSize = 7.sp,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -281,12 +285,13 @@ fun StreakHistoryScreen(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        Text(
+                                        AutoSizeText(
                                             text = "$dayNum",
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                                             ),
                                             color = if (isToday) palette.primaryText else palette.secondaryText,
+                                            minFontSize = 7.5.sp,
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                             MiniDot(rec.morningDone, palette.streakMorning)
@@ -352,12 +357,13 @@ fun StreakHistoryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            AutoSizeText(
                                 text = prettyDate,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.primaryText,
+                                minFontSize = 10.sp,
                             )
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.uiFormat(
                                     "completed_of_3",
                                     lang,
@@ -366,9 +372,11 @@ fun StreakHistoryScreen(
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.mutedText,
+                                minFontSize = 8.sp,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Spacer(Modifier.width(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             StatusChip(chipM, day.morningDone, palette.streakMorning)
                             StatusChip(chipE, day.eveningDone, palette.streakEvening)
                             StatusChip(chipB, day.bedtimeDone, palette.streakBedtime)
@@ -391,7 +399,7 @@ private fun StatTile(
     val palette = LocalDhikrPalette.current
     GlassCard(
         modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -399,34 +407,47 @@ private fun StatTile(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 icon()
-                Text(
+                AutoSizeText(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.secondaryText,
+                    minFontSize = 8.sp,
                 )
             }
-            Text(
+            AutoSizeText(
                 text = value,
                 style = MaterialTheme.typography.headlineMedium,
                 color = accent,
+                minFontSize = 12.sp,
             )
         }
     }
 }
 
 @Composable
-private fun CategoryCountCol(label: String, count: Int, color: Color) {
+private fun CategoryCountCol(
+    label: String,
+    count: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalDhikrPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AutoSizeText(
             text = "$count",
             style = MaterialTheme.typography.headlineSmall,
             color = color,
+            minFontSize = 11.sp,
         )
-        Text(
+        AutoSizeText(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = palette.secondaryText,
+            textAlign = TextAlign.Center,
+            minFontSize = 7.sp,
         )
     }
 }
@@ -452,10 +473,11 @@ private fun StatusChip(letter: String, done: Boolean, color: Color) {
             modifier = Modifier.size(26.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
+            AutoSizeText(
                 text = letter,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = if (done) Color(0xFF0E1420) else Color(0x99FFFFFF),
+                minFontSize = 7.5.sp,
             )
         }
     }

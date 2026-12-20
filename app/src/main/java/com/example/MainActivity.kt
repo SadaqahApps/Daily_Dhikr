@@ -22,13 +22,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.DhikrCategory
 import com.example.data.model.FontTargetPage
 import com.example.data.opendua.AudioPlayerUiMode
 import com.example.data.translations.DhikrTranslations
 import com.example.notifications.NotificationHelper
 import com.example.ui.components.AtmosphericBackground
+import com.example.ui.components.FeatureTutorialDialog
 import com.example.ui.components.FloatingAudioOverlay
+import com.example.ui.components.TutorialFeature
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.AboutScreen
@@ -37,12 +40,15 @@ import com.example.ui.screens.BookmarksScreen
 import com.example.ui.screens.CollectionsScreen
 import com.example.ui.screens.CustomThemeScreen
 import com.example.ui.screens.DhikrReaderScreen
+import com.example.ui.screens.DuaPictureStudioScreen
 import com.example.ui.screens.FolderDetailScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.LanguageSettingsScreen
 import com.example.ui.screens.LegalScreen
 import com.example.ui.screens.ManageDhikrScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StreakHistoryScreen
+import com.example.ui.screens.ThemeSettingsScreen
 import com.example.ui.theme.DailyDhikrTheme
 import com.example.ui.viewmodel.DhikrViewModel
 import com.example.widgets.CustomDuaWidgetProvider
@@ -76,8 +82,14 @@ class MainActivity : ComponentActivity() {
 
             val activeFontPage = when (route) {
                 is AppRoute.Home -> FontTargetPage.HOME
-                is AppRoute.Reader -> FontTargetPage.READER
-                is AppRoute.Settings, is AppRoute.CustomTheme, is AppRoute.About, is AppRoute.Legal -> FontTargetPage.SETTINGS
+                is AppRoute.Reader, is AppRoute.DuaPictureStudio -> FontTargetPage.READER
+                is AppRoute.Settings,
+                is AppRoute.LanguageSettings,
+                is AppRoute.ThemeSettings,
+                is AppRoute.CustomTheme,
+                is AppRoute.About,
+                is AppRoute.Legal,
+                -> FontTargetPage.SETTINGS
                 is AppRoute.Bookmarks, is AppRoute.Collections, is AppRoute.FolderDetail, is AppRoute.ManageDhikr -> FontTargetPage.COLLECTIONS
                 is AppRoute.StreakHistory, is AppRoute.Achievements -> FontTargetPage.PROGRESS
             }
@@ -122,6 +134,22 @@ class MainActivity : ComponentActivity() {
                                 onPinToWidget = { viewModel.pinDhikrToWidget(it) },
                                 onDismissBanner = { viewModel.dismissBanner() },
                                 onOpenManage = { cat -> viewModel.navigateTo(AppRoute.ManageDhikr(cat)) },
+                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak ->
+                                    viewModel.saveCustomDhikr(
+                                        existingId = id,
+                                        folderId = fid,
+                                        title = t,
+                                        arabic = a,
+                                        transliteration = tl,
+                                        translation = tr,
+                                        benefits = b,
+                                        reference = r,
+                                        targetCount = cnt,
+                                        assignedCategory = cat,
+                                        includeInStreak = incStreak,
+                                        updateAssignedCategory = true,
+                                    )
+                                },
                                 onToggleAudioPlayPause = { viewModel.toggleAudioPlayPause(it) },
                                 onStartPlayAll = { cat, list -> viewModel.startPlayAll(cat, list) },
                                 onTogglePauseResumeAudio = { viewModel.togglePauseResumeAudio() },
@@ -131,6 +159,9 @@ class MainActivity : ComponentActivity() {
                                 onSkipPrevAudio = { viewModel.skipPrevAudio() },
                                 onSkipNextAudio = { viewModel.skipNextAudio() },
                                 onDownloadOrDeleteAudio = { viewModel.toggleDownloadSingleAudio(it) },
+                                onOpenPictureStudio = { item ->
+                                    viewModel.navigateTo(AppRoute.DuaPictureStudio(item.id))
+                                },
                             )
 
                             is AppRoute.StreakHistory -> StreakHistoryScreen(
@@ -159,11 +190,25 @@ class MainActivity : ComponentActivity() {
                                 onCreateFolder = { n, d, i, c -> viewModel.createFolder(n, d, i, c) },
                                 onUpdateFolder = { viewModel.updateFolder(it) },
                                 onDeleteFolder = { viewModel.deleteFolder(it) },
-                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt ->
-                                    viewModel.saveCustomDhikr(id, fid, t, a, tl, tr, b, r, cnt)
+                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak ->
+                                    viewModel.saveCustomDhikr(
+                                        existingId = id,
+                                        folderId = fid,
+                                        title = t,
+                                        arabic = a,
+                                        transliteration = tl,
+                                        translation = tr,
+                                        benefits = b,
+                                        reference = r,
+                                        targetCount = cnt,
+                                        assignedCategory = cat,
+                                        includeInStreak = incStreak,
+                                        updateAssignedCategory = true,
+                                    )
                                 },
                                 onDeleteCustomDhikr = { viewModel.deleteCustomDhikr(it) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
+                                onToggleDhikrStreakIncluded = { viewModel.toggleDhikrStreakIncluded(it) },
                                 onPinToWidget = { viewModel.pinDhikrToWidget(it) },
                             )
 
@@ -172,11 +217,25 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onBack = { viewModel.navigateBack() },
                                 onOpenReader = { viewModel.navigateTo(it) },
-                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt ->
-                                    viewModel.saveCustomDhikr(id, fid, t, a, tl, tr, b, r, cnt)
+                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak ->
+                                    viewModel.saveCustomDhikr(
+                                        existingId = id,
+                                        folderId = fid,
+                                        title = t,
+                                        arabic = a,
+                                        transliteration = tl,
+                                        translation = tr,
+                                        benefits = b,
+                                        reference = r,
+                                        targetCount = cnt,
+                                        assignedCategory = cat,
+                                        includeInStreak = incStreak,
+                                        updateAssignedCategory = true,
+                                    )
                                 },
                                 onDeleteCustomDhikr = { viewModel.deleteCustomDhikr(it) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
+                                onToggleDhikrStreakIncluded = { viewModel.toggleDhikrStreakIncluded(it) },
                                 onPinToWidget = { viewModel.pinDhikrToWidget(it) },
                             )
 
@@ -185,10 +244,31 @@ class MainActivity : ComponentActivity() {
                                 state = state,
                                 onBack = { viewModel.navigateBack() },
                                 onToggleDhikrEnabled = { viewModel.toggleDhikrEnabled(it) },
-                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat ->
-                                    viewModel.saveCustomDhikr(id, fid, t, a, tl, tr, b, r, cnt, cat)
+                                onToggleDhikrStreakIncluded = { viewModel.toggleDhikrStreakIncluded(it) },
+                                onMoveDhikr = { cat, id, dir -> viewModel.moveDhikr(cat, id, dir) },
+                                onResetCategoryOrder = { cat -> viewModel.resetCategoryOrder(cat) },
+                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak, updateCat ->
+                                    viewModel.saveCustomDhikr(
+                                        existingId = id,
+                                        folderId = fid,
+                                        title = t,
+                                        arabic = a,
+                                        transliteration = tl,
+                                        translation = tr,
+                                        benefits = b,
+                                        reference = r,
+                                        targetCount = cnt,
+                                        assignedCategory = cat,
+                                        includeInStreak = incStreak,
+                                        updateAssignedCategory = updateCat,
+                                    )
                                 },
                                 onDeleteCustomDhikr = { viewModel.deleteCustomDhikr(it) },
+                                onSetMorningTahlilTarget = { count ->
+                                    viewModel.updateSettings {
+                                        it.copy(morningTahlilTargetCount = if (count == 100) 100 else 10)
+                                    }
+                                },
                             )
 
                             is AppRoute.Settings -> SettingsScreen(
@@ -202,7 +282,8 @@ class MainActivity : ComponentActivity() {
                                 onSetPinnedWidgetDhikrs = { viewModel.setPinnedWidgetDhikrs(it) },
                                 onSetWidgetRotationHours = { viewModel.setWidgetRotationHours(it) },
                                 onOpenManageDhikr = { viewModel.navigateTo(AppRoute.ManageDhikr()) },
-                                onOpenCustomTheme = { viewModel.navigateTo(AppRoute.CustomTheme) },
+                                onOpenLanguageSettings = { viewModel.navigateTo(AppRoute.LanguageSettings) },
+                                onOpenThemeSettings = { viewModel.navigateTo(AppRoute.ThemeSettings) },
                                 onOpenAbout = { viewModel.navigateTo(AppRoute.About) },
                                 onOpenLegal = { viewModel.navigateTo(AppRoute.Legal) },
                                 onDownloadAudioCollection = { viewModel.downloadAudioCollection(it) },
@@ -216,6 +297,38 @@ class MainActivity : ComponentActivity() {
                                 onInstallUpdate = { viewModel.installDownloadedUpdate() },
                                 onShowMessage = { viewModel.showMessage(it) },
                             )
+
+                            is AppRoute.LanguageSettings -> LanguageSettingsScreen(
+                                settings = state.settings,
+                                onBack = { viewModel.navigateBack() },
+                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                onShowMessage = { viewModel.showMessage(it) },
+                            )
+
+                            is AppRoute.ThemeSettings -> ThemeSettingsScreen(
+                                settings = state.settings,
+                                onBack = { viewModel.navigateBack() },
+                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                onOpenCustomTheme = { viewModel.navigateTo(AppRoute.CustomTheme) },
+                                onShowMessage = { viewModel.showMessage(it) },
+                            )
+
+                            is AppRoute.DuaPictureStudio -> {
+                                val target = BuiltInDhikrs.byId(current.dhikrId)
+                                    ?: state.customDhikrs.firstOrNull { it.id == current.dhikrId }
+                                if (target != null) {
+                                    DuaPictureStudioScreen(
+                                        item = target,
+                                        language = state.settings.selectedLanguage,
+                                        onBack = { viewModel.navigateBack() },
+                                        onShowMessage = { viewModel.showMessage(it) },
+                                    )
+                                } else {
+                                    LaunchedEffect(current.dhikrId) {
+                                        viewModel.navigateBack()
+                                    }
+                                }
+                            }
 
                             is AppRoute.CustomTheme -> CustomThemeScreen(
                                 state = state,
@@ -298,6 +411,17 @@ class MainActivity : ComponentActivity() {
                             onCancelDownload = { viewModel.cancelUpdateDownload() },
                             onDismissLater = { viewModel.dismissUpdateDialogLater() },
                         )
+
+                        val unseenTutorialFeatures = remember(state.settings.seenTutorialFeatures) {
+                            TutorialFeature.unseenFor(state.settings.seenTutorialFeatures)
+                        }
+                        if (unseenTutorialFeatures.isNotEmpty() && !updateState.showUpdateDialog) {
+                            FeatureTutorialDialog(
+                                features = unseenTutorialFeatures,
+                                lang = lang,
+                                onFinish = { seenKeys -> viewModel.markTutorialFeaturesSeen(seenKeys) },
+                            )
+                        }
                     }
                 }
             }

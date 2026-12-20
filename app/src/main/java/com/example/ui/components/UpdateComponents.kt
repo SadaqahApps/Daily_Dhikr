@@ -132,7 +132,7 @@ fun UpdateAvailableDialog(
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        AutoSizeText(
                             text = when (status) {
                                 is UpdateStatus.ReadyToInstall ->
                                     DhikrTranslations.ui("update_ready_title", lang, "Update Ready to Install")
@@ -143,13 +143,16 @@ fun UpdateAvailableDialog(
                             },
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = palette.primaryText,
+                            maxLines = 2,
+                            minFontSize = 12.sp,
                         )
                         if (release.releaseTitle.isNotBlank()) {
-                            Text(
+                            AutoSizeText(
                                 text = release.releaseTitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.secondaryText,
                                 maxLines = 1,
+                                minFontSize = 9.sp,
                             )
                         }
                     }
@@ -165,40 +168,54 @@ fun UpdateAvailableDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            AutoSizeText(
                                 text = DhikrTranslations.ui("update_current_label", lang, "Installed"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.mutedText,
+                                maxLines = 1,
+                                minFontSize = 8.sp,
                             )
-                            Text(
+                            AutoSizeText(
                                 text = "v${updateState.currentVersion}",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.secondaryText,
+                                maxLines = 1,
+                                minFontSize = 10.sp,
                             )
                         }
-                        Spacer(Modifier.width(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(18.dp),
                         )
-                        Spacer(Modifier.width(18.dp))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
+                        Spacer(Modifier.width(8.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            AutoSizeText(
                                 text = DhikrTranslations.ui("update_new_label", lang, "New Version"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.accent,
+                                maxLines = 1,
+                                minFontSize = 8.sp,
                             )
-                            Text(
+                            AutoSizeText(
                                 text = "v${release.versionName}",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.primaryText,
+                                maxLines = 1,
+                                minFontSize = 10.sp,
                             )
                         }
                     }
@@ -272,7 +289,7 @@ fun UpdateAvailableDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(
+                            AutoSizeText(
                                 text = if (status.totalBytes > 0L) {
                                     "${OpenDuaAudioRepository.formatBytes(status.bytesDownloaded)} / ${OpenDuaAudioRepository.formatBytes(status.totalBytes)}"
                                 } else {
@@ -280,11 +297,17 @@ fun UpdateAvailableDialog(
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.secondaryText,
+                                maxLines = 1,
+                                minFontSize = 8.5.sp,
+                                modifier = Modifier.weight(1f),
                             )
-                            Text(
+                            Spacer(Modifier.width(8.dp))
+                            AutoSizeText(
                                 text = "${status.progressPercent}%",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.accent,
+                                maxLines = 1,
+                                minFontSize = 9.sp,
                             )
                         }
                         LinearProgressIndicator(
@@ -487,10 +510,13 @@ fun AppUpdatesSettingsSection(
                 tint = palette.accent,
                 modifier = Modifier.size(20.dp),
             )
-            Text(
+            AutoSizeText(
                 text = DhikrTranslations.ui("updates_section_title", lang, "App Updates"),
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.primaryText,
+                maxLines = 1,
+                minFontSize = 12.sp,
+                modifier = Modifier.weight(1f),
             )
         }
 
@@ -507,15 +533,19 @@ fun AppUpdatesSettingsSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.ui("update_installed_version", lang, "Installed Version"),
                             style = MaterialTheme.typography.titleMedium,
                             color = palette.primaryText,
+                            maxLines = 1,
+                            minFontSize = 11.sp,
                         )
-                        Text(
+                        AutoSizeText(
                             text = "Daily Dhikr v${updateState.currentVersion} (${updateState.currentVersionCode})",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.secondaryText,
+                            maxLines = 1,
+                            minFontSize = 9.sp,
                         )
                     }
 
@@ -601,13 +631,15 @@ fun AppUpdatesSettingsSection(
                             "Update v{0} downloaded and ready to install.",
                             status.release.versionName,
                         )
-                    is UpdateStatus.Error -> status.message
-                    is UpdateStatus.Idle -> updateState.lastCheckSummary
-                        ?: DhikrTranslations.ui(
-                            "update_auto_hint",
-                            lang,
-                            "Checks GitHub Releases automatically once every 24 hours.",
-                        )
+                    is UpdateStatus.Error ->
+                        localizeUpdateError(status.message, status.isNetworkError, lang)
+                    is UpdateStatus.Idle -> updateState.lastCheckSummary?.let {
+                        localizeUpdateSummary(it, lang)
+                    } ?: DhikrTranslations.ui(
+                        "update_auto_hint",
+                        lang,
+                        "Checks GitHub Releases automatically once every 24 hours.",
+                    )
                 }
 
                 Row(
@@ -750,3 +782,82 @@ fun AppUpdatesSettingsSection(
         }
     }
 }
+
+internal fun localizeUpdateSummary(raw: String, lang: AppLanguage): String {
+    val availableRegex = Regex("""^Version\s+(.+?)\s+is available\.$""")
+    availableRegex.matchEntire(raw)?.groupValues?.getOrNull(1)?.let { ver ->
+        return DhikrTranslations.uiFormat("update_summary_available", lang, "Version {0} is available.", ver)
+    }
+    val currentRegex = Regex("""^Up to date\s+\(v(.+?)\)\.$""")
+    currentRegex.matchEntire(raw)?.groupValues?.getOrNull(1)?.let { ver ->
+        return DhikrTranslations.uiFormat("update_summary_current", lang, "Up to date (v{0}).", ver)
+    }
+    val noReleasesRegex = Regex("""^No published releases found yet\s+\(current:\s*v(.+?)\)\.$""")
+    noReleasesRegex.matchEntire(raw)?.groupValues?.getOrNull(1)?.let { ver ->
+        return DhikrTranslations.uiFormat(
+            "update_no_releases_msg",
+            lang,
+            "No published releases found yet (current: v{0}).",
+            ver,
+        )
+    }
+    return raw
+}
+
+internal fun localizeUpdateError(raw: String, isNetworkError: Boolean, lang: AppLanguage): String {
+    if (raw.startsWith("Unable to check for updates")) {
+        return DhikrTranslations.ui(
+            "update_check_network_err",
+            lang,
+            "Unable to check for updates. Please check your internet connection.",
+        )
+    }
+    if (raw.startsWith("GitHub rate limit reached")) {
+        return DhikrTranslations.ui(
+            "update_rate_limit_err",
+            lang,
+            "GitHub rate limit reached. Please try again later.",
+        )
+    }
+    Regex("""^GitHub is temporarily unavailable \(HTTP (\d+)\)\.$""").matchEntire(raw)
+        ?.groupValues?.getOrNull(1)?.let { code ->
+            return DhikrTranslations.uiFormat(
+                "update_server_err",
+                lang,
+                "GitHub is temporarily unavailable (HTTP {0}).",
+                code,
+            )
+        }
+    Regex("""^Update check failed \(HTTP (\d+)\)\.$""").matchEntire(raw)
+        ?.groupValues?.getOrNull(1)?.let { code ->
+            return DhikrTranslations.uiFormat(
+                "update_http_err",
+                lang,
+                "Update check failed (HTTP {0}).",
+                code,
+            )
+        }
+    if (raw.startsWith("Received an empty response from GitHub")) {
+        return DhikrTranslations.ui(
+            "update_empty_response_err",
+            lang,
+            "Received an empty response from GitHub.",
+        )
+    }
+    if (raw.startsWith("Downloaded APK file could not be found")) {
+        return DhikrTranslations.ui(
+            "update_apk_missing_msg",
+            lang,
+            "Downloaded APK file could not be found. Please download again.",
+        )
+    }
+    if (isNetworkError && raw.contains("internet", ignoreCase = true)) {
+        return DhikrTranslations.ui(
+            "update_check_network_err",
+            lang,
+            "Unable to check for updates. Please check your internet connection.",
+        )
+    }
+    return raw
+}
+

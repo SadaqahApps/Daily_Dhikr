@@ -105,7 +105,8 @@ class OpenDuaApiClient(context: Context) {
     private fun parseRecording(json: JSONObject, ref: OpenDuaEntryRef): ResolvedRecording? {
         val variations = json.optJSONArray("variations") ?: return null
 
-        // First look for preferredVariationId (e.g. "morning" or "evening"), then fall back to first match.
+        // Prioritize preferredRecordingId (for multi-step entries), then preferredVariationId, then first match.
+        var variationMatch: ResolvedRecording? = null
         var fallback: ResolvedRecording? = null
 
         for (i in 0 until variations.length()) {
@@ -119,6 +120,7 @@ class OpenDuaApiClient(context: Context) {
 
                 for (k in 0 until recordings.length()) {
                     val rec = recordings.optJSONObject(k) ?: continue
+                    val recId = rec.optString("id", "")
                     val reciterId = rec.optString("reciterId", "")
                     val url = rec.optString("url", "")
                     if (reciterId == OpenDuaConstants.MUHAMMAD_JUMAH_RECITER_ID && url.isNotBlank()) {
@@ -131,8 +133,20 @@ class OpenDuaApiClient(context: Context) {
                             durationSeconds = rec.optInt("durationSeconds", 0),
                             storageKey = ref.storageKey,
                         )
-                        if (variationId.equals(ref.preferredVariationId, ignoreCase = true)) {
+                        if (!ref.preferredRecordingId.isNullOrBlank() &&
+                            recId.equals(ref.preferredRecordingId, ignoreCase = true)
+                        ) {
                             return resolved
+                        }
+                        if (ref.preferredRecordingId.isNullOrBlank() &&
+                            variationId.equals(ref.preferredVariationId, ignoreCase = true)
+                        ) {
+                            return resolved
+                        }
+                        if (variationMatch == null &&
+                            variationId.equals(ref.preferredVariationId, ignoreCase = true)
+                        ) {
+                            variationMatch = resolved
                         }
                         if (fallback == null) {
                             fallback = resolved
@@ -141,7 +155,7 @@ class OpenDuaApiClient(context: Context) {
                 }
             }
         }
-        return fallback
+        return variationMatch ?: fallback
     }
 
     fun clearApiCache() {

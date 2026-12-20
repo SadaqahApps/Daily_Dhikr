@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.example.widgets.CustomDuaWidgetConfigActivity"
+    android:description="@string/widget_custom_dua_description"
+    android:initialLayout="@layout/widget_custom_dua"
+    android:previewLayout="@layout/widget_custom_dua"
+    android:minWidth="250dp"
+    android:minHeight="200dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="3600000"
+    android:widgetCategory="home_screen" />

@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -39,7 +42,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,10 +53,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
 import com.example.data.model.CustomFolder
 import com.example.data.model.DhikrCategory
@@ -84,9 +91,12 @@ fun CollectionsScreen(
         benefits: String,
         reference: String,
         targetCount: Int,
+        assignedCategory: DhikrCategory?,
+        includeInStreak: Boolean,
     ) -> Unit,
     onDeleteCustomDhikr: (Long) -> Unit,
     onToggleBookmark: (String) -> Unit,
+    onToggleDhikrStreakIncluded: (DhikrItem) -> Unit,
     onPinToWidget: (DhikrItem) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -132,15 +142,18 @@ fun CollectionsScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("collections_screen_title", lang, "Custom & Collections"),
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryText,
+                        minFontSize = 14.sp,
                     )
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("collections_screen_sub", lang, "Create folders with icons & personal duas"),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedText,
+                        maxLines = 2,
+                        minFontSize = 8.5.sp,
                     )
                 }
             }
@@ -204,10 +217,11 @@ fun CollectionsScreen(
                     tint = palette.accent,
                     modifier = Modifier.size(19.dp),
                 )
-                Text(
+                AutoSizeText(
                     text = DhikrTranslations.uiFormat("pinned_header_fmt", lang, "Pinned Dhikrs ({0})", pinnedDhikrs.size),
                     style = MaterialTheme.typography.titleLarge,
                     color = palette.primaryText,
+                    minFontSize = 12.sp,
                 )
             }
         }
@@ -249,10 +263,11 @@ fun CollectionsScreen(
         // Folders header
         item {
             Spacer(Modifier.height(4.dp))
-            Text(
+            AutoSizeText(
                 text = DhikrTranslations.uiFormat("folders_header_fmt", lang, "Collection Folders ({0})", state.folders.size),
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.primaryText,
+                minFontSize = 12.sp,
             )
         }
 
@@ -300,15 +315,14 @@ fun CollectionsScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            AutoSizeText(
                                 text = folder.name,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = palette.primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                minFontSize = 11.sp,
                             )
                             val countText = DhikrTranslations.uiFormat("items_count_fmt", lang, "{0} items", folder.itemCount)
-                            Text(
+                            AutoSizeText(
                                 text = if (folder.description.isNotBlank()) {
                                     "$countText · ${folder.description}"
                                 } else {
@@ -316,8 +330,7 @@ fun CollectionsScreen(
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.mutedText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                minFontSize = 8.5.sp,
                             )
                         }
                         IconButton(onClick = { editingFolder = folder; showFolderDialog = true }) {
@@ -335,10 +348,11 @@ fun CollectionsScreen(
         // General Custom Dhikrs header
         item {
             Spacer(Modifier.height(4.dp))
-            Text(
+            AutoSizeText(
                 text = DhikrTranslations.uiFormat("general_custom_fmt", lang, "General Custom Dhikrs ({0})", unfiledDhikrs.size),
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.primaryText,
+                minFontSize = 12.sp,
             )
         }
 
@@ -357,10 +371,15 @@ fun CollectionsScreen(
             }
         } else {
             items(unfiledDhikrs, key = { it.id }) { item ->
+                val assignedCat = state.settings.customDhikrPeriodMap[item.id]?.let { catId ->
+                    DhikrCategory.entries.firstOrNull { it.id == catId }
+                }
                 CustomDhikrSummaryCard(
                     item = item,
                     lang = lang,
                     isPinned = state.settings.pinnedWidgetDhikrIds.contains(item.id),
+                    inStreak = state.settings.isDhikrIncludedInStreak(item),
+                    assignedPeriodLabel = assignedCat?.let { DhikrTranslations.ui("cat_${it.id}", lang, it.shortTitle) },
                     onClick = {
                         onOpenReader(
                             AppRoute.Reader(
@@ -370,6 +389,7 @@ fun CollectionsScreen(
                         )
                     },
                     onToggleBookmark = { onToggleBookmark(item.id) },
+                    onToggleStreak = if (assignedCat != null) ({ onToggleDhikrStreakIncluded(item) }) else null,
                     onPin = { onPinToWidget(item) },
                     onEdit = { editingDhikr = item; showDhikrDialog = true },
                     onDelete = {
@@ -406,14 +426,23 @@ fun CollectionsScreen(
     }
 
     if (showDhikrDialog) {
+        val currentEdit = editingDhikr
+        val initCat = currentEdit?.let { item ->
+            state.settings.customDhikrPeriodMap[item.id]?.let { catId ->
+                DhikrCategory.entries.firstOrNull { it.id == catId }
+            }
+        }
+        val initStreak = currentEdit?.let { state.settings.isDhikrIncludedInStreak(it) } ?: false
         CustomDhikrEditorDialog(
             folders = state.folders,
             lang = lang,
-            initial = editingDhikr,
+            initial = currentEdit,
+            initialAssignedCategory = initCat,
+            initialIncludeInStreak = initStreak,
             onDismiss = { showDhikrDialog = false },
-            onSave = { folderId, title, arabic, translit, translat, benefits, ref, count ->
-                val rawId = editingDhikr?.id?.removePrefix(DhikrRepository.CUSTOM_PREFIX)?.toLongOrNull()
-                onSaveCustomDhikr(rawId, folderId, title, arabic, translit, translat, benefits, ref, count)
+            onSave = { folderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
+                val rawId = currentEdit?.id?.removePrefix(DhikrRepository.CUSTOM_PREFIX)?.toLongOrNull()
+                onSaveCustomDhikr(rawId, folderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak)
                 showDhikrDialog = false
             },
         )
@@ -430,11 +459,14 @@ fun CustomDhikrSummaryCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     lang: AppLanguage = AppLanguage.ENGLISH,
+    inStreak: Boolean = false,
+    assignedPeriodLabel: String? = null,
+    onToggleStreak: (() -> Unit)? = null,
 ) {
     val palette = LocalDhikrPalette.current
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
         onClick = onClick,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -443,20 +475,79 @@ fun CustomDhikrSummaryCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoSizeText(
                         text = item.title,
                         style = MaterialTheme.typography.titleLarge,
                         color = palette.primaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        minFontSize = 11.sp,
                     )
-                    Text(
-                        text = "${DhikrTranslations.ui("field_count", lang, "Count")} ${item.targetCount}×" +
-                            if (item.reference.isNotBlank()) " · ${item.reference}" else "",
+                    val meta = buildString {
+                        append("${DhikrTranslations.ui("field_count", lang, "Count")} ${item.targetCount}×")
+                        if (!assignedPeriodLabel.isNullOrBlank()) append(" · $assignedPeriodLabel")
+                        if (item.reference.isNotBlank()) append(" · ${item.reference}")
+                    }
+                    AutoSizeText(
+                        text = meta,
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.accent,
+                        minFontSize = 8.sp,
                     )
                 }
+                if (onToggleStreak != null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (inStreak) palette.streakMorning.copy(alpha = 0.22f) else Color(0x1EFFFFFF),
+                        border = BorderStroke(
+                            1.dp,
+                            if (inStreak) palette.streakMorning.copy(alpha = 0.65f) else palette.cardBorder,
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onToggleStreak)
+                            .testTag("custom_card_streak_${item.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                contentDescription = if (inStreak) "Included in streak" else "Not in streak",
+                                tint = if (inStreak) palette.streakMorning else palette.mutedText,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            AutoSizeText(
+                                text = if (inStreak) {
+                                    DhikrTranslations.ui("in_streak_label", lang, "Streak")
+                                } else {
+                                    DhikrTranslations.ui("off_label", lang, "Off")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (inStreak) palette.streakMorning else palette.secondaryText,
+                                minFontSize = 7.5.sp,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!lang.hidesTranslationAndTransliteration && item.translation.isNotBlank()) {
+                Text(
+                    text = item.translation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.secondaryText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 IconButton(onClick = onToggleBookmark) {
                     Icon(
                         imageVector = if (item.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -471,21 +562,15 @@ fun CustomDhikrSummaryCard(
                         tint = if (isPinned) palette.streakBedtime else palette.secondaryText,
                     )
                 }
-                IconButton(onClick = onEdit) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Edit dhikr", tint = palette.secondaryText)
+                IconButton(
+                    onClick = onEdit,
+                    modifier = Modifier.testTag("custom_card_edit_${item.id}"),
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = "Edit dhikr", tint = palette.accent)
                 }
                 IconButton(onClick = onDelete) {
                     Icon(Icons.Rounded.Delete, contentDescription = "Delete dhikr", tint = palette.mutedText)
                 }
-            }
-            if (!lang.hidesTranslationAndTransliteration && item.translation.isNotBlank()) {
-                Text(
-                    text = item.translation,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.secondaryText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }
@@ -520,17 +605,17 @@ private fun PinnedDhikrSummaryCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.titleFor(item.id, lang, item.title),
                         style = MaterialTheme.typography.titleLarge,
                         color = palette.primaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        minFontSize = 11.sp,
                     )
-                    Text(
+                    AutoSizeText(
                         text = "$sourceLabel · ${item.targetCount}× · ${DhikrTranslations.ui("pinned_to_widget", lang, "Pinned to widget")}",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.accent,
+                        minFontSize = 8.sp,
                     )
                 }
                 IconButton(onClick = onToggleBookmark) {

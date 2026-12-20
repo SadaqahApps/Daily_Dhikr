@@ -17,7 +17,10 @@ sealed interface AppRoute {
     data class FolderDetail(val folderId: Long) : AppRoute
     data class ManageDhikr(val initialCategory: DhikrCategory = DhikrCategory.MORNING) : AppRoute
     data object Settings : AppRoute
+    data object LanguageSettings : AppRoute
+    data object ThemeSettings : AppRoute
     data object CustomTheme : AppRoute
+    data class DuaPictureStudio(val dhikrId: String) : AppRoute
     data object Legal : AppRoute
     data object About : AppRoute
 }

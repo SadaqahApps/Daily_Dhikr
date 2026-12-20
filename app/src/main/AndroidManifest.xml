@@ -64,6 +64,19 @@
         </receiver>
 
         <receiver
+            android:name=".widgets.DhikrReminderWidgetSmallProvider"
+            android:exported="true"
+            android:label="@string/widget_reminder_small_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.ACTION_REFRESH_REMINDER_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dhikr_reminder_small_info" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.CustomDuaWidgetProvider"
             android:exported="true"
             android:label="@string/widget_custom_dua_name">
@@ -76,6 +89,36 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_custom_dua_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.CustomDuaWidgetSmallProvider"
+            android:exported="true"
+            android:label="@string/widget_custom_dua_small_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.ACTION_REFRESH_CUSTOM_WIDGET" />
+                <action android:name="com.example.ACTION_NEXT_CUSTOM_WIDGET_DUA" />
+                <action android:name="com.example.ACTION_ROTATE_CUSTOM_WIDGET_DUA" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_custom_dua_small_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.CustomDuaWidgetLargeProvider"
+            android:exported="true"
+            android:label="@string/widget_custom_dua_large_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.ACTION_REFRESH_CUSTOM_WIDGET" />
+                <action android:name="com.example.ACTION_NEXT_CUSTOM_WIDGET_DUA" />
+                <action android:name="com.example.ACTION_ROTATE_CUSTOM_WIDGET_DUA" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_custom_dua_large_info" />
         </receiver>
 
         <provider

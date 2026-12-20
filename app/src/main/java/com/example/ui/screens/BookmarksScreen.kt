@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.ArabicFont
@@ -109,15 +110,19 @@ fun BookmarksScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("bookmarks_title", lang, "Bookmarked Dhikrs"),
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryText,
+                        maxLines = 1,
+                        minFontSize = 14.sp,
                     )
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.uiFormat("bookmarks_saved_fmt", lang, "{0} saved · pin for widget", allBookmarked.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedText,
+                        maxLines = 1,
+                        minFontSize = 9.sp,
                     )
                 }
             }
@@ -143,7 +148,14 @@ fun BookmarksScreen(
                     FilterChip(
                         selected = selected,
                         onClick = { selectedFilter = cat },
-                        label = { Text(label) },
+                        label = {
+                            AutoSizeText(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                minFontSize = 9.sp,
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = palette.cardBg,
                             labelColor = palette.secondaryText,
@@ -178,18 +190,22 @@ fun BookmarksScreen(
                             modifier = Modifier.size(38.dp),
                         )
                         Spacer(Modifier.height(10.dp))
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.ui("bookmarks_empty_title", lang, "No bookmarked dhikrs yet"),
                             style = MaterialTheme.typography.titleLarge,
                             color = palette.primaryText,
                             textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            minFontSize = 13.sp,
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.ui("bookmarks_empty_body", lang, "Tap the bookmark icon on any dhikr to save it here."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                             textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            minFontSize = 10.sp,
                         )
                     }
                 }
@@ -218,10 +234,12 @@ fun BookmarksScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.titleFor(item.id, lang, item.title),
                                     style = MaterialTheme.typography.titleLarge,
                                     color = palette.primaryText,
+                                    maxLines = 2,
+                                    minFontSize = 12.sp,
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Surface(
@@ -229,10 +247,12 @@ fun BookmarksScreen(
                                     color = Color(0x24FFFFFF),
                                 ) {
                                     val catLabel = DhikrTranslations.ui("cat_${item.category.id}", lang, item.category.shortTitle)
-                                    Text(
+                                    AutoSizeText(
                                         text = "$catLabel · ${item.targetCount}×",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = palette.accent,
+                                        maxLines = 1,
+                                        minFontSize = 8.sp,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                                     )
                                 }

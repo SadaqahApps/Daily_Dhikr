@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -140,19 +142,19 @@ fun PlayAllSessionBar(
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.uiFormat("play_all_label", lang, "Play All · {0}", catLabel),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.primaryText,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        minFontSize = 9.5.sp,
                     )
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.uiFormat("recordings_count", lang, "{0} recordings · {1}", playableCount, OpenDuaConstants.RECITER_NAME),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.secondaryText,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        minFontSize = 8.sp,
                     )
                 }
                 Surface(
@@ -160,20 +162,22 @@ fun PlayAllSessionBar(
                     color = palette.accent.copy(alpha = 0.2f),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.GraphicEq,
                             contentDescription = null,
                             tint = palette.accent,
-                            modifier = Modifier.size(13.dp),
+                            modifier = Modifier.size(12.dp),
                         )
-                        Text(
+                        AutoSizeText(
                             text = "OpenDua",
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.accent,
+                            maxLines = 1,
+                            minFontSize = 7.5.sp,
                         )
                     }
                 }
@@ -185,7 +189,7 @@ fun PlayAllSessionBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.uiFormat(
                                 "play_all_label",
                                 lang,
@@ -195,13 +199,14 @@ fun PlayAllSessionBar(
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.accent,
                             maxLines = 1,
+                            minFontSize = 8.5.sp,
                         )
-                        Text(
+                        AutoSizeText(
                             text = audioState.currentDhikrTitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.primaryText,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            minFontSize = 8.5.sp,
                         )
                     }
                     IconButton(
@@ -358,11 +363,12 @@ fun InlineDhikrAudioBar(
                         .background(palette.cardBorder),
                 )
 
-                Text(
+                AutoSizeText(
                     text = timeLabel,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                     color = palette.primaryText,
                     maxLines = 1,
+                    minFontSize = 9.sp,
                 )
 
                 // Offline download icon
@@ -524,8 +530,8 @@ fun FloatingAudioOverlay(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            ReciterInitialsAvatar(sizeDp = 40, isPlaying = isPlaying)
-                            Spacer(Modifier.width(10.dp))
+                            ReciterInitialsAvatar(sizeDp = 38, isPlaying = isPlaying)
+                            Spacer(Modifier.width(8.dp))
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -534,20 +540,50 @@ fun FloatingAudioOverlay(
                                     .padding(vertical = 2.dp)
                                     .testTag("audio_mini_expand_target"),
                             ) {
-                                Text(
+                                AutoSizeText(
                                     text = displayTitle,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.primaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = 2,
+                                    minFontSize = 9.sp,
                                 )
-                                Text(
-                                    text = OpenDuaConstants.RECITER_NAME,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    AutoSizeText(
+                                        text = OpenDuaConstants.RECITER_NAME,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.secondaryText,
+                                        maxLines = 1,
+                                        minFontSize = 8.sp,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = palette.accent.copy(alpha = 0.2f),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(1.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.KeyboardArrowUp,
+                                                contentDescription = "Expand audio controls",
+                                                tint = palette.accent,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            AutoSizeText(
+                                                text = DhikrTranslations.ui("audio_expand_hint", lang, "Adjust"),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = palette.accent,
+                                                maxLines = 1,
+                                                minFontSize = 7.sp,
+                                            )
+                                        }
+                                    }
+                                }
                             }
 
                             Box(
@@ -608,6 +644,7 @@ fun FloatingAudioOverlay(
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                     ) {
+                        val isNarrowExpanded = maxWidth < 360.dp
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             // Inline options menu card (matching screenshot 3)
                             AnimatedVisibility(visible = showOptionsMenu) {
@@ -632,16 +669,24 @@ fun FloatingAudioOverlay(
                                         ) {
                                             Icon(Icons.Rounded.Schedule, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(12.dp))
-                                            Text(
+                                            AutoSizeText(
                                                 text = DhikrTranslations.ui("sleep_timer_label", lang, "Sleep timer"),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = palette.primaryText,
+                                                maxLines = 1,
+                                                minFontSize = 11.sp,
                                                 modifier = Modifier.weight(1f),
                                             )
                                             val timerText = audioState.sleepTimerRemainingSec?.let { sec ->
                                                 "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
                                             } ?: DhikrTranslations.ui("off_label", lang, "Off")
-                                            Text(timerText, style = MaterialTheme.typography.labelMedium, color = palette.accent)
+                                            AutoSizeText(
+                                                text = timerText,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = palette.accent,
+                                                maxLines = 1,
+                                                minFontSize = 9.sp,
+                                            )
                                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.secondaryText)
                                         }
 
@@ -670,10 +715,12 @@ fun FloatingAudioOverlay(
                                                             modifier = Modifier.padding(vertical = 8.dp),
                                                             contentAlignment = Alignment.Center,
                                                         ) {
-                                                            Text(
-                                                                text = if (mins == null) "Off" else "${mins}m",
+                                                            AutoSizeText(
+                                                                text = if (mins == null) DhikrTranslations.ui("off_label", lang, "Off") else "${mins}m",
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = if (active) palette.onAccent else palette.primaryText,
+                                                                maxLines = 1,
+                                                                minFontSize = 8.sp,
                                                             )
                                                         }
                                                     }
@@ -694,15 +741,19 @@ fun FloatingAudioOverlay(
                                             Icon(Icons.Rounded.Repeat, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(12.dp))
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(
+                                                AutoSizeText(
                                                     text = DhikrTranslations.ui("repeat_full_count_title", lang, "Repeat to full count"),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = palette.primaryText,
+                                                    maxLines = 2,
+                                                    minFontSize = 11.sp,
                                                 )
-                                                Text(
+                                                AutoSizeText(
                                                     text = DhikrTranslations.ui("repeat_full_count_sub", lang, "Plays 10x and 100x adhkar their full number of times"),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = palette.mutedText,
+                                                    maxLines = 3,
+                                                    minFontSize = 9.sp,
                                                 )
                                             }
                                             Checkbox(
@@ -725,15 +776,19 @@ fun FloatingAudioOverlay(
                                             Icon(Icons.Rounded.PlaylistAddCheck, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(20.dp))
                                             Spacer(Modifier.width(12.dp))
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(
+                                                AutoSizeText(
                                                     text = DhikrTranslations.ui("count_toward_streak_title", lang, "Count toward my streak"),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = palette.primaryText,
+                                                    maxLines = 2,
+                                                    minFontSize = 11.sp,
                                                 )
-                                                Text(
+                                                AutoSizeText(
                                                     text = DhikrTranslations.ui("count_toward_streak_sub", lang, "Mark a card done when its audio finishes"),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = palette.mutedText,
+                                                    maxLines = 3,
+                                                    minFontSize = 9.sp,
                                                 )
                                             }
                                             Checkbox(
@@ -757,84 +812,132 @@ fun FloatingAudioOverlay(
                                 contentPadding = PaddingValues(16.dp),
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    // Top row: Avatar, Title/Reciter, Speed, Options (...), Down minimize
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        ReciterInitialsAvatar(sizeDp = 44, isPlaying = isPlaying)
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = displayTitle,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = palette.primaryText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                text = OpenDuaConstants.RECITER_NAME,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = palette.secondaryText,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-
-                                        // Speed pill dropdown
-                                        Box {
-                                            Surface(
-                                                onClick = { showSpeedMenu = true },
-                                                shape = RoundedCornerShape(50),
-                                                color = Color(0x28FFFFFF),
-                                                border = BorderStroke(0.8.dp, palette.cardBorder),
-                                                modifier = Modifier.testTag("audio_speed_button"),
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
+                                    // Top row: Avatar, Title/Reciter, and controls (stacked cleanly on narrow foldables so title is never crushed)
+                                    val controlsRow: @Composable () -> Unit = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Box {
+                                                Surface(
+                                                    onClick = { showSpeedMenu = true },
+                                                    shape = RoundedCornerShape(50),
+                                                    color = Color(0x28FFFFFF),
+                                                    border = BorderStroke(0.8.dp, palette.cardBorder),
+                                                    modifier = Modifier.testTag("audio_speed_button"),
                                                 ) {
-                                                    Text(
-                                                        text = if (audioState.playbackSpeed == 1.0f) "1x" else "${audioState.playbackSpeed}x",
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                        color = palette.primaryText,
-                                                    )
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                                                        contentDescription = "Playback speed",
-                                                        tint = palette.primaryText,
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        AutoSizeText(
+                                                            text = if (audioState.playbackSpeed == 1.0f) "1x" else "${audioState.playbackSpeed}x",
+                                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = palette.primaryText,
+                                                            maxLines = 1,
+                                                            minFontSize = 9.sp,
+                                                        )
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                                                            contentDescription = "Playback speed",
+                                                            tint = palette.primaryText,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                    }
+                                                }
+                                                DropdownMenu(
+                                                    expanded = showSpeedMenu,
+                                                    onDismissRequest = { showSpeedMenu = false },
+                                                ) {
+                                                    SpeedOptions.forEach { spd ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(if (spd == 1.0f) "1x" else "${spd}x") },
+                                                            onClick = {
+                                                                onSetSpeed(spd)
+                                                                showSpeedMenu = false
+                                                            },
+                                                        )
+                                                    }
                                                 }
                                             }
-                                            DropdownMenu(
-                                                expanded = showSpeedMenu,
-                                                onDismissRequest = { showSpeedMenu = false },
+
+                                            IconButton(
+                                                onClick = { showOptionsMenu = !showOptionsMenu },
+                                                modifier = Modifier.testTag("audio_more_options_button"),
                                             ) {
-                                                SpeedOptions.forEach { spd ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(if (spd == 1.0f) "1x" else "${spd}x") },
-                                                        onClick = {
-                                                            onSetSpeed(spd)
-                                                            showSpeedMenu = false
-                                                        },
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Tune,
+                                                    contentDescription = "Audio options",
+                                                    tint = if (showOptionsMenu) palette.accent else palette.primaryText,
+                                                )
+                                            }
+
+                                            IconButton(
+                                                onClick = { onSetUiMode(AudioPlayerUiMode.MINIMIZED_AVATAR) },
+                                                modifier = Modifier.testTag("audio_expanded_minimize"),
+                                            ) {
+                                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize player", tint = palette.primaryText)
+                                            }
+                                        }
+                                    }
+
+                                    if (isNarrowExpanded) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                ReciterInitialsAvatar(sizeDp = 40, isPlaying = isPlaying)
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    AutoSizeText(
+                                                        text = displayTitle,
+                                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                        color = palette.primaryText,
+                                                        maxLines = 2,
+                                                        minFontSize = 10.sp,
+                                                    )
+                                                    AutoSizeText(
+                                                        text = OpenDuaConstants.RECITER_NAME,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = palette.secondaryText,
+                                                        maxLines = 1,
+                                                        minFontSize = 8.sp,
                                                     )
                                                 }
                                             }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                controlsRow()
+                                            }
                                         }
-
-                                        IconButton(
-                                            onClick = { showOptionsMenu = !showOptionsMenu },
-                                            modifier = Modifier.testTag("audio_more_options_button"),
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Icon(Icons.Rounded.MoreHoriz, contentDescription = "Audio options", tint = palette.primaryText)
-                                        }
-
-                                        IconButton(
-                                            onClick = { onSetUiMode(AudioPlayerUiMode.MINIMIZED_AVATAR) },
-                                            modifier = Modifier.testTag("audio_expanded_minimize"),
-                                        ) {
-                                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize player", tint = palette.primaryText)
+                                            ReciterInitialsAvatar(sizeDp = 44, isPlaying = isPlaying)
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                AutoSizeText(
+                                                    text = displayTitle,
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = palette.primaryText,
+                                                    maxLines = 2,
+                                                    minFontSize = 10.sp,
+                                                )
+                                                AutoSizeText(
+                                                    text = OpenDuaConstants.RECITER_NAME,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = palette.secondaryText,
+                                                    maxLines = 1,
+                                                    minFontSize = 8.sp,
+                                                )
+                                            }
+                                            controlsRow()
                                         }
                                     }
 
@@ -855,15 +958,19 @@ fun FloatingAudioOverlay(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
-                                            Text(
+                                            AutoSizeText(
                                                 text = OpenDuaAudioRepository.formatDurationMs(audioState.positionMs),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = palette.secondaryText,
+                                                maxLines = 1,
+                                                minFontSize = 8.5.sp,
                                             )
-                                            Text(
+                                            AutoSizeText(
                                                 text = OpenDuaAudioRepository.formatDurationMs(audioState.durationMs),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = palette.secondaryText,
+                                                maxLines = 1,
+                                                minFontSize = 8.5.sp,
                                             )
                                         }
                                     }

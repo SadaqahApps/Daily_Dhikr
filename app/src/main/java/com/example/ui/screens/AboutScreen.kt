@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.data.model.AppLanguage
 import com.example.data.translations.DhikrTranslations
@@ -164,10 +165,13 @@ fun AboutScreen(
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("about", language, "About"),
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryText,
+                        maxLines = 1,
+                        minFontSize = 14.sp,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -202,16 +206,20 @@ fun AboutScreen(
                             )
                         }
 
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.ui("app_name", language, "Daily Dhikr"),
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.primaryText,
+                            maxLines = 1,
+                            minFontSize = 15.sp,
                         )
 
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.uiFormat("version_fmt", language, "Version {0}", BuildConfig.VERSION_NAME),
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.mutedText,
+                            maxLines = 1,
+                            minFontSize = 9.sp,
                         )
 
                         Surface(
@@ -230,10 +238,12 @@ fun AboutScreen(
                                     tint = palette.accent,
                                     modifier = Modifier.size(16.dp),
                                 )
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.ui("free_badge", language, "Completely Free — 100%"),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = palette.primaryText,
+                                    maxLines = 1,
+                                    minFontSize = 9.sp,
                                 )
                             }
                         }
@@ -272,10 +282,12 @@ fun AboutScreen(
                                 tint = palette.accent,
                                 modifier = Modifier.size(22.dp),
                             )
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.ui("contact_title", language, "Questions, Mistakes or Suggestions"),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.primaryText,
+                                maxLines = 2,
+                                minFontSize = 11.sp,
                             )
                         }
 
@@ -295,11 +307,13 @@ fun AboutScreen(
                             border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
+                            AutoSizeText(
                                 text = CONTACT_EMAIL,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.accent,
                                 textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                minFontSize = 9.5.sp,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             )
                         }
@@ -380,10 +394,12 @@ fun AboutScreen(
                                 tint = palette.accent,
                                 modifier = Modifier.size(22.dp),
                             )
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.ui("github_title", language, "GitHub & Source Code"),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.primaryText,
+                                maxLines = 2,
+                                minFontSize = 11.sp,
                             )
                         }
 
@@ -403,11 +419,13 @@ fun AboutScreen(
                             border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
+                            AutoSizeText(
                                 text = GITHUB_URL,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.accent,
                                 textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                minFontSize = 9.sp,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                             )
                         }
@@ -498,12 +516,14 @@ fun AboutScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.ui("legal_row_title", language, "Legal, Sources & Privacy"),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.primaryText,
+                                maxLines = 1,
+                                minFontSize = 11.sp,
                             )
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.ui(
                                     "legal_row_sub",
                                     language,
@@ -511,6 +531,8 @@ fun AboutScreen(
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.mutedText,
+                                maxLines = 2,
+                                minFontSize = 9.sp,
                             )
                         }
                         Icon(

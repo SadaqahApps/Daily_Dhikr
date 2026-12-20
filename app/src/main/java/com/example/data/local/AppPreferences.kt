@@ -50,12 +50,15 @@ class AppPreferences(context: Context) {
         val disabledSet = prefs.getStringSet(KEY_DISABLED_DHIKR_IDS, emptySet())?.toSet() ?: emptySet()
         val periodMapRaw = prefs.getString(KEY_CUSTOM_DHIKR_PERIODS, null)
         val periodMap = deserializeMap(periodMapRaw)
+        val orderMap = deserializeListMap(prefs.getString(KEY_DHIKR_ORDER_MAP, null))
+        val streakOverrides = deserializeBoolMap(prefs.getString(KEY_STREAK_INCLUDED_OVERRIDES, null))
         val fontPages = prefs.getStringSet(KEY_FONT_TARGET_PAGES, null)?.toSet()
             ?.takeIf { it.isNotEmpty() } ?: setOf(FontTargetPage.ALL.key)
         return AppSettings(
             arabicFontSizeSp = prefs.getFloat(KEY_ARABIC_SIZE, 27f),
             transliterationFontSizeSp = prefs.getFloat(KEY_TRANSLIT_SIZE, 15f),
             translationFontSizeSp = prefs.getFloat(KEY_TRANSLATION_SIZE, 15f),
+            wbwFontSizeSp = prefs.getFloat(KEY_WBW_SIZE, 12f).coerceIn(9f, 22f),
             showTranslation = prefs.getBoolean(KEY_SHOW_TRANSLATION, true),
             showTransliteration = prefs.getBoolean(KEY_SHOW_TRANSLIT, true),
             showWordByWord = prefs.getBoolean(KEY_SHOW_WBW, false),
@@ -77,6 +80,9 @@ class AppPreferences(context: Context) {
             widgetRotationHours = prefs.getInt(KEY_WIDGET_ROTATION_HOURS, 0),
             disabledDhikrIds = disabledSet,
             customDhikrPeriodMap = periodMap,
+            dhikrOrderMap = orderMap,
+            streakIncludedOverrides = streakOverrides,
+            morningTahlilTargetCount = if (prefs.getInt(KEY_MORNING_TAHLIL_COUNT, 10) == 100) 100 else 10,
             hijriDateCorrectionDays = prefs.getInt(KEY_HIJRI_CORRECTION, 0).coerceIn(-3, 3),
             customBgMorningPath = prefs.getString(KEY_CUSTOM_BG_MORNING, null)?.takeIf { it.isNotBlank() },
             customBgEveningPath = prefs.getString(KEY_CUSTOM_BG_EVENING, null)?.takeIf { it.isNotBlank() },
@@ -89,6 +95,7 @@ class AppPreferences(context: Context) {
             customWbwColorHex = readOptionalLong(KEY_CUSTOM_WBW_HEX),
             selectedFontKey = prefs.getString(KEY_SELECTED_FONT, AppFontOption.DEFAULT.key) ?: AppFontOption.DEFAULT.key,
             fontTargetPages = fontPages,
+            seenTutorialFeatures = prefs.getStringSet(KEY_SEEN_TUTORIAL_FEATURES, emptySet())?.toSet() ?: emptySet(),
         )
     }
 
@@ -101,6 +108,7 @@ class AppPreferences(context: Context) {
             .putFloat(KEY_ARABIC_SIZE, updated.arabicFontSizeSp)
             .putFloat(KEY_TRANSLIT_SIZE, updated.transliterationFontSizeSp)
             .putFloat(KEY_TRANSLATION_SIZE, updated.translationFontSizeSp)
+            .putFloat(KEY_WBW_SIZE, updated.wbwFontSizeSp.coerceIn(9f, 22f))
             .putBoolean(KEY_SHOW_TRANSLATION, updated.showTranslation)
             .putBoolean(KEY_SHOW_TRANSLIT, updated.showTransliteration)
             .putBoolean(KEY_SHOW_WBW, updated.showWordByWord)
@@ -123,6 +131,9 @@ class AppPreferences(context: Context) {
             .putInt(KEY_WIDGET_ROTATION_HOURS, updated.widgetRotationHours.coerceAtLeast(0))
             .putStringSet(KEY_DISABLED_DHIKR_IDS, updated.disabledDhikrIds.toSet())
             .putString(KEY_CUSTOM_DHIKR_PERIODS, serializeMap(updated.customDhikrPeriodMap))
+            .putString(KEY_DHIKR_ORDER_MAP, serializeListMap(updated.dhikrOrderMap))
+            .putString(KEY_STREAK_INCLUDED_OVERRIDES, serializeBoolMap(updated.streakIncludedOverrides))
+            .putInt(KEY_MORNING_TAHLIL_COUNT, if (updated.morningTahlilTargetCount == 100) 100 else 10)
             .putInt(KEY_HIJRI_CORRECTION, updated.hijriDateCorrectionDays.coerceIn(-3, 3))
             .putString(KEY_CUSTOM_BG_MORNING, updated.customBgMorningPath)
             .putString(KEY_CUSTOM_BG_EVENING, updated.customBgEveningPath)
@@ -135,12 +146,15 @@ class AppPreferences(context: Context) {
             .putOptionalLong(KEY_CUSTOM_WBW_HEX, updated.customWbwColorHex)
             .putString(KEY_SELECTED_FONT, updated.selectedFontKey)
             .putStringSet(KEY_FONT_TARGET_PAGES, cleanPages)
+            .putStringSet(KEY_SEEN_TUTORIAL_FEATURES, updated.seenTutorialFeatures.toSet())
             .apply()
         _settings.value = updated.copy(
             pinnedWidgetDhikrIds = distinctPinned,
+            morningTahlilTargetCount = if (updated.morningTahlilTargetCount == 100) 100 else 10,
             hijriDateCorrectionDays = updated.hijriDateCorrectionDays.coerceIn(-3, 3),
             customContainerAlpha = clampedAlpha,
             fontTargetPages = cleanPages,
+            seenTutorialFeatures = updated.seenTutorialFeatures.toSet(),
         )
     }
 
@@ -287,6 +301,49 @@ class AppPreferences(context: Context) {
         return out
     }
 
+    private fun serializeListMap(map: Map<String, List<String>>): String {
+        return map.entries
+            .filter { it.key.isNotBlank() && it.value.isNotEmpty() }
+            .joinToString(";") { (k, list) ->
+                val clean = list.filter { it.isNotBlank() }.distinct().joinToString(",")
+                "$k|$clean"
+            }
+    }
+
+    private fun deserializeListMap(raw: String?): Map<String, List<String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val out = linkedMapOf<String, List<String>>()
+        raw.split(";").forEach { entry ->
+            val parts = entry.split("|")
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                val ids = parts[1].split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                if (ids.isNotEmpty()) out[parts[0]] = ids
+            }
+        }
+        return out
+    }
+
+    private fun serializeBoolMap(map: Map<String, Boolean>): String {
+        return map.entries
+            .filter { it.key.isNotBlank() }
+            .joinToString(";") { "${it.key}|${if (it.value) "1" else "0"}" }
+    }
+
+    private fun deserializeBoolMap(raw: String?): Map<String, Boolean> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val out = linkedMapOf<String, Boolean>()
+        raw.split(";").forEach { entry ->
+            val parts = entry.split("|")
+            if (parts.size == 2 && parts[0].isNotBlank()) {
+                when (parts[1]) {
+                    "1", "true" -> out[parts[0]] = true
+                    "0", "false" -> out[parts[0]] = false
+                }
+            }
+        }
+        return out
+    }
+
     private fun readOptionalLong(key: String): Long? =
         if (prefs.contains(key)) prefs.getLong(key, 0L) else null
 
@@ -300,9 +357,11 @@ class AppPreferences(context: Context) {
         private const val KEY_ARABIC_SIZE = "arabic_font_size"
         private const val KEY_TRANSLIT_SIZE = "translit_font_size"
         private const val KEY_TRANSLATION_SIZE = "translation_font_size"
+        private const val KEY_WBW_SIZE = "wbw_font_size"
         private const val KEY_SHOW_TRANSLATION = "show_translation"
         private const val KEY_SHOW_TRANSLIT = "show_transliteration"
         private const val KEY_SHOW_WBW = "show_word_by_word"
+        private const val KEY_SEEN_TUTORIAL_FEATURES = "seen_tutorial_features"
         private const val KEY_HAPTIC = "haptic_feedback"
         private const val KEY_APPEARANCE_MODE = "appearance_mode"
         private const val KEY_COLOR_THEME = "color_theme"
@@ -322,6 +381,9 @@ class AppPreferences(context: Context) {
         private const val KEY_WIDGET_ROTATION_HOURS = "widget_rotation_hours"
         private const val KEY_DISABLED_DHIKR_IDS = "disabled_dhikr_ids"
         private const val KEY_CUSTOM_DHIKR_PERIODS = "custom_dhikr_periods"
+        private const val KEY_DHIKR_ORDER_MAP = "dhikr_order_map"
+        private const val KEY_STREAK_INCLUDED_OVERRIDES = "streak_included_overrides"
+        private const val KEY_MORNING_TAHLIL_COUNT = "morning_tahlil_target_count"
         private const val KEY_HIJRI_CORRECTION = "hijri_date_correction_days"
         private const val KEY_CUSTOM_BG_MORNING = "custom_bg_morning_path"
         private const val KEY_CUSTOM_BG_EVENING = "custom_bg_evening_path"

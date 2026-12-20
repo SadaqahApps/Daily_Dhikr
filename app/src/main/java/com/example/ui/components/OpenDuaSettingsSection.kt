@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
 import com.example.data.model.DhikrCategory
 import com.example.data.opendua.CollectionDownloadState
@@ -81,10 +82,12 @@ fun OpenDuaSettingsSection(
                     tint = palette.accent,
                     modifier = Modifier.size(20.dp),
                 )
-                Text(
+                AutoSizeText(
                     text = DhikrTranslations.ui("opendua_section_title", lang, "OpenDua Audio & Offline Cache"),
                     style = MaterialTheme.typography.titleLarge,
                     color = palette.primaryText,
+                    maxLines = 2,
+                    minFontSize = 12.sp,
                 )
             }
 
@@ -101,12 +104,14 @@ fun OpenDuaSettingsSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.ui("offline_library_title", lang, "Offline Audio Library"),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.primaryText,
+                                maxLines = 1,
+                                minFontSize = 11.sp,
                             )
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.uiFormat(
                                     "offline_library_sub",
                                     lang,
@@ -115,7 +120,52 @@ fun OpenDuaSettingsSection(
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.mutedText,
+                                maxLines = 3,
+                                minFontSize = 9.sp,
                             )
+                        }
+                    }
+
+                    // Concise note explaining default 1× playback & expand arrow controls
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.accent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.75.dp, palette.accent.copy(alpha = 0.35f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(18.dp).padding(top = 1.dp),
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                AutoSizeText(
+                                    text = DhikrTranslations.ui(
+                                        "audio_playback_help_title",
+                                        lang,
+                                        "Playback & Repeat Controls",
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.primaryText,
+                                    maxLines = 1,
+                                    minFontSize = 9.5.sp,
+                                )
+                                Text(
+                                    text = DhikrTranslations.ui(
+                                        "audio_playback_help_body",
+                                        lang,
+                                        "Recordings play 1× by default. While playing, tap the expand arrow (^) on the bottom audio bar to adjust speed, repeat to the full count (10×, 33×, or 100×), set a sleep timer, or count listening toward your streak.",
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.secondaryText,
+                                )
+                            }
                         }
                     }
 
@@ -144,7 +194,7 @@ fun OpenDuaSettingsSection(
                                             lang,
                                             collectionDownloadState.category.shortTitle,
                                         )
-                                        Text(
+                                        AutoSizeText(
                                             text = DhikrTranslations.uiFormat(
                                                 "downloading_fmt",
                                                 lang,
@@ -155,12 +205,15 @@ fun OpenDuaSettingsSection(
                                             ),
                                             style = MaterialTheme.typography.labelLarge,
                                             color = palette.primaryText,
+                                            maxLines = 1,
+                                            minFontSize = 9.sp,
                                         )
-                                        Text(
+                                        AutoSizeText(
                                             text = collectionDownloadState.currentTitle,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.secondaryText,
                                             maxLines = 1,
+                                            minFontSize = 8.sp,
                                         )
                                     }
                                     IconButton(onClick = onCancelDownload) {
@@ -215,15 +268,19 @@ fun OpenDuaSettingsSection(
                                     DhikrCategory.AFTER_SALAH -> DhikrTranslations.ui("after_salah_title", lang, category.displayTitle)
                                     else -> DhikrTranslations.ui("cat_${category.id}", lang, category.displayTitle)
                                 }
-                                Text(
+                                AutoSizeText(
                                     text = catTitle,
                                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                                     color = palette.primaryText,
+                                    maxLines = 1,
+                                    minFontSize = 11.sp,
                                 )
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.uiFormat("cached_count_fmt", lang, "{0} of {1} recordings cached", cachedCount, totalCount),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isFullyCached) palette.accent else palette.mutedText,
+                                    maxLines = 2,
+                                    minFontSize = 8.5.sp,
                                 )
                             }
 
@@ -319,10 +376,12 @@ fun OpenDuaSettingsSection(
                     tint = palette.accent,
                     modifier = Modifier.size(20.dp),
                 )
-                Text(
+                AutoSizeText(
                     text = DhikrTranslations.ui("audio_attr_title", lang, "Audio Attribution & Licence"),
                     style = MaterialTheme.typography.titleLarge,
                     color = palette.primaryText,
+                    maxLines = 2,
+                    minFontSize = 12.sp,
                 )
             }
 
@@ -357,12 +416,14 @@ fun OpenDuaSettingsSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
+                        AutoSizeText(
                             text = OpenDuaConstants.LICENCE_URL,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 textDecoration = TextDecoration.Underline,
                             ),
                             color = palette.accent,
+                            maxLines = 1,
+                            minFontSize = 8.5.sp,
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))

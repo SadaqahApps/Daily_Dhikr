@@ -49,8 +49,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
 import com.example.data.translations.DhikrTranslations
+import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 
@@ -220,10 +222,13 @@ fun LegalScreen(
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("legal_row_title", language, "Legal, Sources & Privacy"),
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryText,
+                        maxLines = 2,
+                        minFontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -259,10 +264,12 @@ fun LegalScreen(
                                     tint = palette.accent,
                                     modifier = Modifier.size(16.dp),
                                 )
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.ui("legal_zero_data", language, "Zero Data Collection"),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.primaryText,
+                                    maxLines = 1,
+                                    minFontSize = 9.sp,
                                 )
                             }
                         }
@@ -595,10 +602,13 @@ private fun LegalSectionHeader(title: String, icon: ImageVector) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
-        Text(
+        AutoSizeText(
             text = title,
             style = MaterialTheme.typography.titleLarge,
             color = palette.primaryText,
+            maxLines = 2,
+            minFontSize = 12.sp,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -618,10 +628,12 @@ private fun LegalLinkRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
+        AutoSizeText(
             text = label,
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
             color = palette.accent,
+            maxLines = 1,
+            minFontSize = 8.5.sp,
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))

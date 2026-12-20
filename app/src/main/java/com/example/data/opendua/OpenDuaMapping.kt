@@ -13,11 +13,9 @@ import com.example.data.model.DhikrItem
 object OpenDuaMapping {
 
     private val threeQulsNote = "Combined recitation of Surahs Al-Ikhlas, Al-Falaq & An-Nas"
-    private val salahTasbihNote = "Combined recitation of SubhanAllah, Alhamdulillah, Allahu Akbar & Tahlil"
-    private val bedtimeTasbihNote = "Combined recitation of Tasbih of Fatimah (SubhanAllah, Alhamdulillah, Allahu Akbar)"
 
     private val map: Map<String, OpenDuaEntryRef> = mapOf(
-        // ── Morning Adhkar (chapter-000027, 22 entries) ──────────────────────
+        // ── Morning Adhkar (chapter-000027, 21 entries) ──────────────────────
         "m_ayat_kursi" to OpenDuaEntryRef("entry-000075"),
         "m_three_quls" to OpenDuaEntryRef(
             entryId = "entry-000076",
@@ -41,7 +39,6 @@ object OpenDuaMapping {
         "m_bismillah_la_yadurru" to OpenDuaEntryRef("entry-000086"),
         "m_subhanallah_wabihamdihi" to OpenDuaEntryRef("entry-000091"),
         "m_la_ilaha_10" to OpenDuaEntryRef("entry-000092"),
-        "m_la_ilaha_100" to OpenDuaEntryRef("entry-000093"),
         "m_istighfar_100" to OpenDuaEntryRef("entry-000096"),
         "m_salawat_10" to OpenDuaEntryRef("entry-000098"),
 
@@ -81,47 +78,27 @@ object OpenDuaMapping {
             combinedNote = threeQulsNote,
         ),
         "b_bismika_amutu" to OpenDuaEntryRef("entry-000105"),
-        "b_tasbih_fatimah" to OpenDuaEntryRef(
-            entryId = "entry-000106",
-            isCombinedRecording = true,
-            combinedNote = bedtimeTasbihNote,
-        ),
+        // Separate standalone Muhammad Jumah recordings verified from OpenDua v2 (instead of combined entry-000106)
+        "b_tasbih_fatimah" to OpenDuaEntryRef(entryId = "entry-000240"), // OD-240.mp3 (2s): سُبْحَانَ اللَّهِ
         "b_tahmid_fatimah" to OpenDuaEntryRef(
-            entryId = "entry-000106",
-            isCombinedRecording = true,
-            combinedNote = bedtimeTasbihNote,
+            entryId = "entry-000264",
+            preferredRecordingId = "recording-000247", // OD-264-1.mp3 (3s): الْحَمْدُ لِلَّهِ
         ),
-        "b_takbir_fatimah" to OpenDuaEntryRef(
-            entryId = "entry-000106",
-            isCombinedRecording = true,
-            combinedNote = bedtimeTasbihNote,
-        ),
+        "b_takbir_fatimah" to OpenDuaEntryRef(entryId = "entry-000241"), // OD-241.mp3 (2s): اللَّهُ أَكْبَرُ
         "b_qini_adhabaka" to OpenDuaEntryRef("entry-000104"),
         "b_alhamdulillah_atamana" to OpenDuaEntryRef("entry-000108"),
 
         // ── After Salah (chapter-000025) ─────────────────────────────────────
         "s_istighfar_salam" to OpenDuaEntryRef("entry-000066"),
         "s_tahlil_la_mania" to OpenDuaEntryRef("entry-000067"),
-        "s_subhanallah_33" to OpenDuaEntryRef(
-            entryId = "entry-000069",
-            isCombinedRecording = true,
-            combinedNote = salahTasbihNote,
-        ),
+        // Separate standalone Muhammad Jumah recordings verified from OpenDua v2 (instead of combined entry-000069)
+        "s_subhanallah_33" to OpenDuaEntryRef(entryId = "entry-000240"), // OD-240.mp3 (2s): سُبْحَانَ اللَّهِ
         "s_alhamdulillah_33" to OpenDuaEntryRef(
-            entryId = "entry-000069",
-            isCombinedRecording = true,
-            combinedNote = salahTasbihNote,
+            entryId = "entry-000264",
+            preferredRecordingId = "recording-000247", // OD-264-1.mp3 (3s): الْحَمْدُ لِلَّهِ
         ),
-        "s_allahu_akbar_33" to OpenDuaEntryRef(
-            entryId = "entry-000069",
-            isCombinedRecording = true,
-            combinedNote = salahTasbihNote,
-        ),
-        "s_complete_100" to OpenDuaEntryRef(
-            entryId = "entry-000069",
-            isCombinedRecording = true,
-            combinedNote = salahTasbihNote,
-        ),
+        "s_allahu_akbar_33" to OpenDuaEntryRef(entryId = "entry-000241"), // OD-241.mp3 (2s): اللَّهُ أَكْبَرُ
+        "s_complete_100" to OpenDuaEntryRef(entryId = "entry-000092"), // OD-092.mp3 (18s): لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ...
         "s_ayat_kursi" to OpenDuaEntryRef("entry-000071"),
         // Note: s_ainni_ala_dhikrika has no corresponding entry in OpenDua chapter-000025.
     )

@@ -7,10 +7,15 @@ data class OpenDuaEntryRef(
     val preferredVariationId: String = "standard",
     val isCombinedRecording: Boolean = false,
     val combinedNote: String? = null,
+    val preferredRecordingId: String? = null,
 ) {
     /** Stable cache key deduplicating shared recordings (e.g., Three Quls or morning/evening). */
     val storageKey: String
-        get() = "${entryId}_${preferredVariationId}"
+        get() = if (preferredRecordingId.isNullOrBlank()) {
+            "${entryId}_${preferredVariationId}"
+        } else {
+            "${entryId}_${preferredVariationId}_${preferredRecordingId}"
+        }
 }
 
 data class ResolvedRecording(
@@ -64,7 +69,7 @@ data class AudioPlaybackState(
     val errorMessage: String? = null,
     val uiMode: AudioPlayerUiMode = AudioPlayerUiMode.HIDDEN,
     val playbackSpeed: Float = 1.0f,
-    val repeatToFullCount: Boolean = true,
+    val repeatToFullCount: Boolean = false,
     val countTowardStreak: Boolean = false,
     val sleepTimerRemainingSec: Int? = null,
 ) {

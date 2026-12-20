@@ -1,8 +1,11 @@
 <resources>
     <string name="app_name">Daily Dhikr</string>
-    <string name="widget_reminder_name">Dhikr Reminder</string>
+    <string name="widget_reminder_name">Dhikr Reminder (Medium 4×2)</string>
+    <string name="widget_reminder_small_name">Dhikr Reminder (Compact 2×2)</string>
     <string name="widget_reminder_description">Shows your current Morning, Evening, or Bedtime dhikr progress and opens it in one tap.</string>
-    <string name="widget_custom_dua_name">Custom Dua &amp; Dhikr</string>
+    <string name="widget_custom_dua_name">Custom Dua &amp; Dhikr (Medium 4×2)</string>
+    <string name="widget_custom_dua_small_name">Custom Dua &amp; Dhikr (Compact 2×2)</string>
+    <string name="widget_custom_dua_large_name">Custom Dua &amp; Dhikr (Large 4×3)</string>
     <string name="widget_custom_dua_description">Pin any bookmarked or custom folder dua directly to your home screen.</string>
     <string name="notification_channel_name">Dhikr Reminders</string>
     <string name="notification_channel_desc">Gentle daily reminders for Morning, Evening, and Bedtime adhkar.</string>

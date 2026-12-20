@@ -350,10 +350,13 @@ fun AchievementsScreen(
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("achievements", lang, "Achievements"),
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryText,
+                        maxLines = 1,
+                        minFontSize = 14.sp,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -420,12 +423,16 @@ fun AchievementsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
+                            AutoSizeText(
                                 text = DhikrTranslations.ui(section.titleKey, lang, section.fallbackTitle),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.primaryText,
+                                maxLines = 1,
+                                minFontSize = 12.sp,
+                                modifier = Modifier.weight(1f),
                             )
-                            Text(
+                            Spacer(Modifier.width(8.dp))
+                            AutoSizeText(
                                 text = "$sectionUnlocked/${sectionBadges.size}",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (sectionUnlocked == sectionBadges.size && sectionBadges.isNotEmpty()) {
@@ -433,6 +440,8 @@ fun AchievementsScreen(
                                 } else {
                                     palette.mutedText
                                 },
+                                maxLines = 1,
+                                minFontSize = 10.sp,
                             )
                         }
 
@@ -533,7 +542,7 @@ private fun HadithLatticeQuoteCard(lang: AppLanguage) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
+            AutoSizeText(
                 text = DhikrTranslations.ui(
                     "ach_quote",
                     lang,
@@ -546,12 +555,16 @@ private fun HadithLatticeQuoteCard(lang: AppLanguage) {
                 ),
                 color = palette.primaryText,
                 textAlign = TextAlign.Center,
+                maxLines = 4,
+                minFontSize = 11.sp,
             )
-            Text(
+            AutoSizeText(
                 text = DhikrTranslations.ui("ach_quote_source", lang, "Bukhari, Muslim"),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = Color(0xFFE9CFA0),
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                minFontSize = 9.sp,
             )
         }
     }
@@ -569,16 +582,21 @@ private fun AchievementStatColumn(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
+        AutoSizeText(
             text = value,
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = palette.primaryText,
+            maxLines = 1,
+            minFontSize = 14.sp,
+            textAlign = TextAlign.Center,
         )
-        Text(
+        AutoSizeText(
             text = label,
             style = MaterialTheme.typography.bodySmall.copy(lineHeight = 16.sp),
             color = palette.mutedText,
             textAlign = TextAlign.Center,
+            maxLines = 2,
+            minFontSize = 8.sp,
         )
     }
 }
@@ -641,10 +659,13 @@ private fun AchievementBadgeCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text(
+                AutoSizeText(
                     text = "${badge.clampedCurrent}/${badge.target}",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                     color = if (badge.unlocked) badge.accentTint else palette.mutedText,
+                    maxLines = 1,
+                    minFontSize = 8.sp,
+                    textAlign = TextAlign.Center,
                 )
                 Box(
                     modifier = Modifier
@@ -792,11 +813,13 @@ private fun BadgeDetailDialog(
                     accentColor = badge.accentTint,
                     size = 76.dp,
                 )
-                Text(
+                AutoSizeText(
                     text = badge.title,
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     color = palette.primaryText,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    minFontSize = 14.sp,
                 )
             }
         },
@@ -825,7 +848,7 @@ private fun BadgeDetailDialog(
                             tint = if (badge.unlocked) badge.accentTint else palette.mutedText,
                             modifier = Modifier.size(14.dp),
                         )
-                        Text(
+                        AutoSizeText(
                             text = if (badge.unlocked) {
                                 DhikrTranslations.ui("ach_unlocked", lang, "Unlocked")
                             } else {
@@ -833,15 +856,19 @@ private fun BadgeDetailDialog(
                             },
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = if (badge.unlocked) badge.accentTint else palette.secondaryText,
+                            maxLines = 1,
+                            minFontSize = 8.5.sp,
                         )
                     }
                 }
 
-                Text(
+                AutoSizeText(
                     text = badge.description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.secondaryText,
                     textAlign = TextAlign.Center,
+                    maxLines = 4,
+                    minFontSize = 10.sp,
                 )
 
                 HorizontalDivider(color = palette.divider)
@@ -849,16 +876,21 @@ private fun BadgeDetailDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("ach_progress", lang, "Progress"),
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.mutedText,
+                        maxLines = 1,
+                        minFontSize = 9.sp,
                     )
-                    Text(
+                    AutoSizeText(
                         text = "${badge.clampedCurrent} / ${badge.target}",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.primaryText,
+                        maxLines = 1,
+                        minFontSize = 9.sp,
                     )
                 }
 

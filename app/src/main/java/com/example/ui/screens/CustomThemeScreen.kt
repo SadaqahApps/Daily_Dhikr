@@ -227,12 +227,12 @@ fun CustomThemeScreen(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.ui("custom_theme_title", lang, "Custom Colors & Backgrounds"),
                             style = MaterialTheme.typography.headlineSmall,
                             color = palette.headerText,
                             maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            minFontSize = 13.sp,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -286,10 +286,12 @@ fun CustomThemeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(Icons.Rounded.Image, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.ui("custom_bg_section", lang, "Background Pictures"),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.headerText,
+                                    maxLines = 1,
+                                    minFontSize = 11.sp,
                                 )
                             }
 
@@ -352,10 +354,12 @@ fun CustomThemeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(Icons.Rounded.ColorLens, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.ui("container_colors_section", lang, "Containers & Text"),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.headerText,
+                                    maxLines = 1,
+                                    minFontSize = 11.sp,
                                 )
                             }
 
@@ -370,16 +374,23 @@ fun CustomThemeScreen(
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
+                                    AutoSizeText(
                                         text = DhikrTranslations.ui("container_opacity_label", lang, "Container opacity"),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = palette.primaryText,
+                                        maxLines = 1,
+                                        minFontSize = 10.sp,
+                                        modifier = Modifier.weight(1f),
                                     )
-                                    Text(
+                                    Spacer(Modifier.width(8.dp))
+                                    AutoSizeText(
                                         text = "${(settings.customContainerAlpha * 100).toInt()}%",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = palette.accent,
+                                        maxLines = 1,
+                                        minFontSize = 9.sp,
                                     )
                                 }
                                 Slider(
@@ -416,10 +427,12 @@ fun CustomThemeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(Icons.Rounded.FontDownload, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.ui("font_choice_title", lang, "Font Style (5 Choices)"),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.headerText,
+                                    maxLines = 1,
+                                    minFontSize = 11.sp,
                                 )
                             }
 
@@ -440,13 +453,15 @@ fun CustomThemeScreen(
                                         ),
                                         modifier = Modifier.testTag("font_option_${fontOpt.key}"),
                                     ) {
-                                        Text(
+                                        AutoSizeText(
                                             text = fontOpt.label,
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontFamily = fontFamilyFor(fontOpt),
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                             ),
                                             color = if (selected) palette.onAccent else palette.primaryText,
+                                            maxLines = 1,
+                                            minFontSize = 9.sp,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                         )
                                     }
@@ -501,12 +516,12 @@ fun CustomThemeScreen(
                                                 uncheckedColor = palette.secondaryText,
                                             ),
                                         )
-                                        Text(
+                                        AutoSizeText(
                                             text = DhikrTranslations.ui("font_page_${page.key}", lang, page.label),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = palette.primaryText,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            minFontSize = 10.sp,
                                         )
                                     }
                                 }
@@ -538,10 +553,12 @@ fun CustomThemeScreen(
                             ) {
                                 Icon(Icons.Rounded.Tune, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(10.dp))
-                                Text(
+                                AutoSizeText(
                                     text = DhikrTranslations.ui("more_choices_title", lang, "More choices"),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.headerText,
+                                    maxLines = 1,
+                                    minFontSize = 11.sp,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Icon(
@@ -691,12 +708,12 @@ private fun BgPickerTile(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                Text(
+                AutoSizeText(
                     text = label,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = Color.White,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    minFontSize = 8.5.sp,
                 )
             }
             if (hasCustom) {
@@ -799,11 +816,12 @@ private fun ColorSwatchPickerRow(
                             )
                         }
                     }
-                    Text(
+                    AutoSizeText(
                         text = name,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = if (selected) palette.accent else palette.secondaryText,
                         maxLines = 1,
+                        minFontSize = 7.5.sp,
                     )
                 }
             }

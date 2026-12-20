@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.repository.DhikrRepository
@@ -71,9 +72,12 @@ fun FolderDetailScreen(
         benefits: String,
         reference: String,
         targetCount: Int,
+        assignedCategory: DhikrCategory?,
+        includeInStreak: Boolean,
     ) -> Unit,
     onDeleteCustomDhikr: (Long) -> Unit,
     onToggleBookmark: (String) -> Unit,
+    onToggleDhikrStreakIncluded: (DhikrItem) -> Unit,
     onPinToWidget: (DhikrItem) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -134,16 +138,18 @@ fun FolderDetailScreen(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
+                    AutoSizeText(
                         text = folder?.name ?: DhikrTranslations.ui("collections_title", lang, "Collection"),
                         style = MaterialTheme.typography.headlineSmall,
                         color = palette.primaryText,
+                        minFontSize = 12.sp,
                     )
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.uiFormat("items_count_fmt", lang, "{0} items", folderItems.size) +
                             if (!folder?.description.isNullOrBlank()) " · ${folder?.description}" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedText,
+                        minFontSize = 8.sp,
                     )
                 }
             }
@@ -222,9 +228,14 @@ fun FolderDetailScreen(
             }
         } else {
             items(folderItems, key = { it.id }) { item ->
+                val assignedCat = state.settings.customDhikrPeriodMap[item.id]?.let { catId ->
+                    DhikrCategory.entries.firstOrNull { it.id == catId }
+                }
                 CustomDhikrSummaryCard(
                     item = item,
                     isPinned = state.settings.pinnedWidgetDhikrIds.contains(item.id),
+                    inStreak = state.settings.isDhikrIncludedInStreak(item),
+                    assignedPeriodLabel = assignedCat?.let { DhikrTranslations.ui("cat_${it.id}", lang, it.shortTitle) },
                     onClick = {
                         onOpenReader(
                             AppRoute.Reader(
@@ -235,6 +246,7 @@ fun FolderDetailScreen(
                         )
                     },
                     onToggleBookmark = { onToggleBookmark(item.id) },
+                    onToggleStreak = if (assignedCat != null) ({ onToggleDhikrStreakIncluded(item) }) else null,
                     onPin = { onPinToWidget(item) },
                     onEdit = { editingItem = item; showEditor = true },
                     onDelete = {
@@ -248,15 +260,24 @@ fun FolderDetailScreen(
     }
 
     if (showEditor) {
+        val currentEdit = editingItem
+        val initCat = currentEdit?.let { item ->
+            state.settings.customDhikrPeriodMap[item.id]?.let { catId ->
+                DhikrCategory.entries.firstOrNull { it.id == catId }
+            }
+        }
+        val initStreak = currentEdit?.let { state.settings.isDhikrIncludedInStreak(it) } ?: false
         CustomDhikrEditorDialog(
             folders = state.folders,
             defaultFolderId = folderId,
-            initial = editingItem,
+            initial = currentEdit,
+            initialAssignedCategory = initCat,
+            initialIncludeInStreak = initStreak,
             lang = lang,
             onDismiss = { showEditor = false },
-            onSave = { selectedFolderId, title, arabic, translit, translat, benefits, ref, count ->
-                val rawId = editingItem?.id?.removePrefix(DhikrRepository.CUSTOM_PREFIX)?.toLongOrNull()
-                onSaveCustomDhikr(rawId, selectedFolderId, title, arabic, translit, translat, benefits, ref, count)
+            onSave = { selectedFolderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
+                val rawId = currentEdit?.id?.removePrefix(DhikrRepository.CUSTOM_PREFIX)?.toLongOrNull()
+                onSaveCustomDhikr(rawId, selectedFolderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak)
                 showEditor = false
             },
         )

@@ -242,15 +242,14 @@ private fun HomeTopBar(
                         tint = palette.accent,
                         modifier = Modifier.size(if (isCompact) 14.dp else 16.dp),
                     )
-                    Text(
+                    AutoSizeText(
                         text = "$formattedDate · $formattedTime",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = if (isCompact) 12.sp else 14.sp,
                         ),
                         color = palette.primaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        minFontSize = 8.5.sp,
                     )
                 }
             }
@@ -339,7 +338,7 @@ private fun HeroNowCard(
                             tint = Color.White,
                             modifier = Modifier.size(14.dp),
                         )
-                        Text(
+                        AutoSizeText(
                             text = when (period) {
                                 DhikrPeriod.MORNING -> DhikrTranslations.ui("now_morning", lang, period.badgeLabel)
                                 DhikrPeriod.EVENING -> DhikrTranslations.ui("now_evening", lang, period.badgeLabel)
@@ -348,12 +347,13 @@ private fun HeroNowCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
                             fontWeight = FontWeight.SemiBold,
+                            minFontSize = 8.sp,
                         )
                     }
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(
+            AutoSizeText(
                 text = if (period == DhikrPeriod.MORNING) {
                     formattedHijri
                 } else {
@@ -361,6 +361,8 @@ private fun HeroNowCard(
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xE8FFFFFF),
+                maxLines = 2,
+                minFontSize = 8.sp,
                 modifier = Modifier.testTag("hero_hijri_date"),
             )
 
@@ -368,7 +370,7 @@ private fun HeroNowCard(
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val isNarrowHero = maxWidth < 300.dp
-                val ringSize = if (isNarrowHero) 70.dp else 94.dp
+                val ringSize = if (isNarrowHero) 72.dp else 94.dp
                 val gap = if (isNarrowHero) 12.dp else 18.dp
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -382,61 +384,66 @@ private fun HeroNowCard(
                         trackColor = Color(0x42FFFFFF),
                         progressColor = ringAccent,
                     ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (allDone) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = "Completed",
-                                tint = ringAccent,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        } else {
-                            Text(
-                                text = "$completed",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        ) {
+                            if (allDone) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = "Completed",
+                                    tint = ringAccent,
+                                    modifier = Modifier.size(if (isNarrowHero) 22.dp else 28.dp),
+                                )
+                            } else {
+                                AutoSizeText(
+                                    text = "$completed",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    minFontSize = 11.sp,
+                                )
+                            }
+                            AutoSizeText(
+                                text = DhikrTranslations.uiFormat("of_total", lang, "of {0}", total),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xE6FFFFFF),
+                                minFontSize = 7.5.sp,
                             )
                         }
-                        Text(
-                            text = DhikrTranslations.uiFormat("of_total", lang, "of {0}", total),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xE6FFFFFF),
+                    }
+
+                    val heroTitle = when (period) {
+                        DhikrPeriod.MORNING -> DhikrTranslations.ui("morning_title", lang, period.title)
+                        DhikrPeriod.EVENING -> DhikrTranslations.ui("evening_title", lang, period.title)
+                        DhikrPeriod.BEDTIME -> DhikrTranslations.ui("bedtime_title", lang, period.title)
+                    }
+                    val heroSubtitle = when (period) {
+                        DhikrPeriod.MORNING -> DhikrTranslations.ui("morning_subtitle", lang, period.shortSubtitle)
+                        DhikrPeriod.EVENING -> DhikrTranslations.ui("evening_subtitle", lang, period.shortSubtitle)
+                        DhikrPeriod.BEDTIME -> DhikrTranslations.ui("bedtime_subtitle", lang, period.shortSubtitle)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        AutoSizeText(
+                            text = heroTitle,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = if (isNarrowHero) 22.sp else 28.sp,
+                                lineHeight = if (isNarrowHero) 27.sp else 33.sp,
+                            ),
+                            color = Color.White,
+                            maxLines = 2,
+                            minFontSize = 13.sp,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        AutoSizeText(
+                            text = heroSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xEBFFFFFF),
+                            maxLines = 2,
+                            minFontSize = 9.sp,
                         )
                     }
                 }
-
-                val heroTitle = when (period) {
-                    DhikrPeriod.MORNING -> DhikrTranslations.ui("morning_title", lang, period.title)
-                    DhikrPeriod.EVENING -> DhikrTranslations.ui("evening_title", lang, period.title)
-                    DhikrPeriod.BEDTIME -> DhikrTranslations.ui("bedtime_title", lang, period.title)
-                }
-                val heroSubtitle = when (period) {
-                    DhikrPeriod.MORNING -> DhikrTranslations.ui("morning_subtitle", lang, period.shortSubtitle)
-                    DhikrPeriod.EVENING -> DhikrTranslations.ui("evening_subtitle", lang, period.shortSubtitle)
-                    DhikrPeriod.BEDTIME -> DhikrTranslations.ui("bedtime_subtitle", lang, period.shortSubtitle)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = heroTitle,
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontSize = if (isNarrowHero) 22.sp else 28.sp,
-                            lineHeight = if (isNarrowHero) 27.sp else 33.sp,
-                        ),
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = heroSubtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xEBFFFFFF),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
             }
 
             Spacer(Modifier.height(20.dp))
@@ -533,39 +540,39 @@ private fun CompanionDhikrCard(
             Spacer(Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                AutoSizeText(
                     text = titleText,
                     style = MaterialTheme.typography.titleLarge,
                     color = palette.primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    minFontSize = 11.sp,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(
+                AutoSizeText(
                     text = subtitleText,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.mutedText,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    minFontSize = 8.5.sp,
                 )
             }
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
 
-            Text(
+            AutoSizeText(
                 text = "$completed/$total",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = palette.secondaryText,
+                minFontSize = 8.5.sp,
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             CircularProgressRing(
                 progress = progress,
-                size = 30.dp,
+                size = 28.dp,
                 strokeWidth = 3.dp,
                 trackColor = Color(0x38FFFFFF),
                 progressColor = iconTint,
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
@@ -607,10 +614,11 @@ private fun YourWeekStreakSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            AutoSizeText(
                 text = DhikrTranslations.ui("your_week", lang, "Your week"),
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.primaryText,
+                minFontSize = 14.sp,
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .clickable(onClick = onOpenHistory)
@@ -625,13 +633,13 @@ private fun YourWeekStreakSection(
                 modifier = Modifier.testTag("streak_summary_pill"),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.LocalFireDepartment,
@@ -639,15 +647,16 @@ private fun YourWeekStreakSection(
                             tint = palette.streakMorning,
                             modifier = Modifier.size(16.dp),
                         )
-                        Text(
+                        AutoSizeText(
                             text = "${state.streakStats.currentStreakDays}d",
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.primaryText,
+                            minFontSize = 8.5.sp,
                         )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.EmojiEvents,
@@ -655,10 +664,11 @@ private fun YourWeekStreakSection(
                             tint = palette.streakEvening,
                             modifier = Modifier.size(16.dp),
                         )
-                        Text(
+                        AutoSizeText(
                             text = "${state.streakStats.totalPerfectDays}",
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.primaryText,
+                            minFontSize = 8.5.sp,
                         )
                     }
                 }
@@ -671,7 +681,7 @@ private fun YourWeekStreakSection(
                 .testTag("your_week_card"),
             shape = RoundedCornerShape(22.dp),
             onClick = onOpenHistory,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
         ) {
             Column {
                 Row(
@@ -685,17 +695,18 @@ private fun YourWeekStreakSection(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(if (isToday) palette.todayHighlight else Color.Transparent)
-                                .padding(vertical = 8.dp),
+                                .padding(horizontal = 1.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
+                            AutoSizeText(
                                 text = label,
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
                                 ),
                                 color = if (isToday) palette.primaryText else palette.secondaryText,
-                                maxLines = 1,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                minFontSize = 7.sp,
                             )
                             StreakDot(filled = record.morningDone, color = palette.streakMorning)
                             StreakDot(filled = record.eveningDone, color = palette.streakEvening)
@@ -708,14 +719,14 @@ private fun YourWeekStreakSection(
                 HorizontalDivider(color = palette.divider)
                 Spacer(Modifier.height(12.dp))
 
-                // 3-dot legend + "History" cue
+                // 3-dot legend + "History" cue (adapts spacing cleanly for Fold 3)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f),
                     ) {
@@ -724,17 +735,18 @@ private fun YourWeekStreakSection(
                         LegendDot(color = palette.streakBedtime, label = DhikrTranslations.ui("cat_bedtime", lang, "Bedtime"))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
+                        AutoSizeText(
                             text = DhikrTranslations.ui("history", lang, "History"),
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.accent,
                             fontWeight = FontWeight.SemiBold,
+                            minFontSize = 7.5.sp,
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = "Open streak history",
                             tint = palette.accent,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                     }
                 }
@@ -744,10 +756,12 @@ private fun YourWeekStreakSection(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     StreakDot(filled = false, color = palette.mutedText, sizeDp = 9f)
-                    Text(
+                    AutoSizeText(
                         text = DhikrTranslations.ui("streak_note", lang, "Not done · After salah is not counted in streaks"),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.mutedText,
+                        maxLines = 2,
+                        minFontSize = 8.sp,
                     )
                 }
             }
@@ -778,14 +792,14 @@ private fun LegendDot(color: Color, label: String) {
     val palette = LocalDhikrPalette.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        StreakDot(filled = true, color = color, sizeDp = 8.5f)
-        Text(
+        StreakDot(filled = true, color = color, sizeDp = 8f)
+        AutoSizeText(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = palette.secondaryText,
-            maxLines = 1,
+            minFontSize = 7.sp,
         )
     }
 }
@@ -806,10 +820,11 @@ private fun MoreDhikrSection(
     val palette = LocalDhikrPalette.current
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
+        AutoSizeText(
             text = DhikrTranslations.ui("more_dhikr", lang, "More dhikr"),
             style = MaterialTheme.typography.headlineMedium,
             color = palette.primaryText,
+            minFontSize = 14.sp,
         )
 
         GlassCard(
@@ -914,17 +929,18 @@ private fun MoreRow(
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
+            AutoSizeText(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.primaryText,
+                minFontSize = 11.sp,
             )
-            Text(
+            AutoSizeText(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.mutedText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
+                minFontSize = 8.sp,
             )
         }
         Icon(

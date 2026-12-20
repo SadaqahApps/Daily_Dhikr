@@ -42,7 +42,22 @@ class OpenDuaAudioPlayer(
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private enum class NativeState {
+        IDLE,
+        PREPARING,
+        PREPARED,
+        STARTED,
+        PAUSED,
+        COMPLETED,
+        ERROR,
+        RELEASED,
+    }
+
     private var mediaPlayer: MediaPlayer? = null
+    private var nativeState: NativeState = NativeState.RELEASED
+    private var pendingStartAfterSeek: Boolean = false
+    private var playbackToken: Long = 0L
+
     private var progressJob: Job? = null
     private var loadJob: Job? = null
     private var sleepTimerJob: Job? = null
@@ -125,19 +140,43 @@ class OpenDuaAudioPlayer(
 
     fun pause() {
         val mp = mediaPlayer ?: return
-        if (runCatching { mp.isPlaying }.getOrDefault(false)) {
-            runCatching { mp.pause() }
-            progressJob?.cancel()
-            _state.value = _state.value.copy(
-                status = AudioPlaybackStatus.PAUSED,
-                positionMs = runCatching { mp.currentPosition }.getOrDefault(_state.value.positionMs),
-            )
-        }
+        if (nativeState != NativeState.STARTED) return
+        val positionBeforePause = runCatching { mp.currentPosition }.getOrDefault(_state.value.positionMs)
+        pendingStartAfterSeek = false
+        runCatching { mp.pause() }
+            .onSuccess {
+                nativeState = NativeState.PAUSED
+                progressJob?.cancel()
+                val pos = runCatching { mp.currentPosition }.getOrDefault(positionBeforePause)
+                _state.value = _state.value.copy(
+                    status = AudioPlaybackStatus.PAUSED,
+                    positionMs = pos,
+                )
+            }
+            .onFailure {
+                progressJob?.cancel()
+                releaseMediaPlayer()
+                abandonAudioFocus()
+                _state.value = _state.value.copy(
+                    status = AudioPlaybackStatus.ERROR,
+                    errorMessage = "Could not pause playback.",
+                )
+            }
     }
 
     fun resume() {
-        val mp = mediaPlayer ?: run {
+        val mp = mediaPlayer
+        if (mp == null || nativeState == NativeState.ERROR || nativeState == NativeState.RELEASED || nativeState == NativeState.IDLE) {
             activeItem?.let { togglePlayPause(it) }
+            return
+        }
+        if (nativeState == NativeState.PREPARING) return
+        if (nativeState == NativeState.STARTED) {
+            _state.value = _state.value.copy(
+                status = AudioPlaybackStatus.PLAYING,
+                errorMessage = null,
+            )
+            startProgressTicker()
             return
         }
         if (!requestAudioFocus()) {
@@ -147,24 +186,20 @@ class OpenDuaAudioPlayer(
             )
             return
         }
-        runCatching {
-            mp.start()
-            val speed = _state.value.playbackSpeed
-            if (speed != 1.0f) applySpeed(mp, speed)
+        if (startPreparedPlayer(mp)) {
+            _state.value = _state.value.copy(
+                status = AudioPlaybackStatus.PLAYING,
+                errorMessage = null,
+            )
+            startProgressTicker()
+        } else {
+            releaseMediaPlayer()
+            abandonAudioFocus()
+            _state.value = _state.value.copy(
+                status = AudioPlaybackStatus.ERROR,
+                errorMessage = "Could not resume playback.",
+            )
         }
-            .onSuccess {
-                _state.value = _state.value.copy(
-                    status = AudioPlaybackStatus.PLAYING,
-                    errorMessage = null,
-                )
-                startProgressTicker()
-            }
-            .onFailure {
-                _state.value = _state.value.copy(
-                    status = AudioPlaybackStatus.ERROR,
-                    errorMessage = "Could not resume playback.",
-                )
-            }
     }
 
     fun replay() {
@@ -172,21 +207,52 @@ class OpenDuaAudioPlayer(
         val current = _state.value
         val mp = mediaPlayer
         if (mp != null && current.status != AudioPlaybackStatus.ERROR && current.status != AudioPlaybackStatus.LOADING) {
-            if (!requestAudioFocus()) return
-            runCatching {
-                mp.seekTo(0)
-                mp.start()
-                val speed = _state.value.playbackSpeed
-                if (speed != 1.0f) applySpeed(mp, speed)
-            }.onSuccess {
-                _state.value = current.copy(
-                    status = AudioPlaybackStatus.PLAYING,
-                    currentRepetition = 1,
-                    positionMs = 0,
-                    errorMessage = null,
-                )
-                startProgressTicker()
-                return
+            when (nativeState) {
+                NativeState.COMPLETED -> {
+                    if (!requestAudioFocus()) return
+                    // Per Android MediaPlayer state machine, start() from PlaybackCompleted
+                    // restarts cleanly from position 0 without racing an async seekTo(0).
+                    if (startPreparedPlayer(mp)) {
+                        _state.value = current.copy(
+                            status = AudioPlaybackStatus.PLAYING,
+                            currentRepetition = 1,
+                            positionMs = 0,
+                            errorMessage = null,
+                        )
+                        startProgressTicker()
+                        return
+                    }
+                }
+                NativeState.STARTED -> {
+                    if (!requestAudioFocus()) return
+                    pendingStartAfterSeek = false
+                    runCatching { mp.seekTo(0) }.onSuccess {
+                        _state.value = current.copy(
+                            status = AudioPlaybackStatus.PLAYING,
+                            currentRepetition = 1,
+                            positionMs = 0,
+                            errorMessage = null,
+                        )
+                        startProgressTicker()
+                        return
+                    }
+                }
+                NativeState.PAUSED, NativeState.PREPARED -> {
+                    if (!requestAudioFocus()) return
+                    pendingStartAfterSeek = true
+                    runCatching { mp.seekTo(0) }.onSuccess {
+                        _state.value = current.copy(
+                            status = AudioPlaybackStatus.PLAYING,
+                            currentRepetition = 1,
+                            positionMs = 0,
+                            errorMessage = null,
+                        )
+                        return
+                    }.onFailure {
+                        pendingStartAfterSeek = false
+                    }
+                }
+                else -> {}
             }
         }
         startItem(
@@ -199,6 +265,7 @@ class OpenDuaAudioPlayer(
     }
 
     fun stop() {
+        playbackToken++
         loadJob?.cancel()
         progressJob?.cancel()
         sleepTimerJob?.cancel()
@@ -223,9 +290,9 @@ class OpenDuaAudioPlayer(
         val clamped = speed.coerceIn(0.5f, 2.0f)
         _state.value = _state.value.copy(playbackSpeed = clamped)
         val mp = mediaPlayer ?: return
-        // Assigning playbackParams while paused can unexpectedly start MediaPlayer on Android.
-        // Only apply immediately if playing; resume() / onPreparedListener apply it otherwise.
-        if (runCatching { mp.isPlaying }.getOrDefault(false)) {
+        // Assigning playbackParams while paused or preparing can unexpectedly start or mismatch
+        // native MediaPlayer state on Android. Only apply immediately while started.
+        if (nativeState == NativeState.STARTED) {
             applySpeed(mp, clamped)
         }
     }
@@ -269,17 +336,49 @@ class OpenDuaAudioPlayer(
         }
     }
 
+    private fun startPreparedPlayer(mp: MediaPlayer): Boolean {
+        if (mp !== mediaPlayer) return false
+        if (nativeState != NativeState.PREPARED &&
+            nativeState != NativeState.PAUSED &&
+            nativeState != NativeState.COMPLETED &&
+            nativeState != NativeState.STARTED
+        ) {
+            return false
+        }
+        return runCatching {
+            mp.start()
+            nativeState = NativeState.STARTED
+            val speed = _state.value.playbackSpeed
+            if (speed != 1.0f) applySpeed(mp, speed)
+            true
+        }.getOrElse {
+            nativeState = NativeState.ERROR
+            false
+        }
+    }
+
     private fun applySpeed(mp: MediaPlayer, speed: Float) {
+        if (mp !== mediaPlayer || nativeState != NativeState.STARTED) return
         runCatching {
             val params = mp.playbackParams
-            params.speed = speed
-            mp.playbackParams = params
+            if (kotlin.math.abs(params.speed - speed) > 0.001f) {
+                params.speed = speed
+                mp.playbackParams = params
+            }
         }
     }
 
     fun seekTo(positionMs: Int) {
         val mp = mediaPlayer ?: return
+        if (nativeState != NativeState.PREPARED &&
+            nativeState != NativeState.STARTED &&
+            nativeState != NativeState.PAUSED &&
+            nativeState != NativeState.COMPLETED
+        ) {
+            return
+        }
         val clamped = positionMs.coerceIn(0, _state.value.durationMs.coerceAtLeast(0))
+        pendingStartAfterSeek = false
         runCatching { mp.seekTo(clamped) }
         _state.value = _state.value.copy(positionMs = clamped)
     }
@@ -336,6 +435,7 @@ class OpenDuaAudioPlayer(
             return
         }
 
+        val token = ++playbackToken
         loadJob?.cancel()
         progressJob?.cancel()
         releaseMediaPlayer()
@@ -371,6 +471,8 @@ class OpenDuaAudioPlayer(
 
         loadJob = scope.launch {
             val cachedFile = repository.getLocalFileIfCached(ref)
+            if (token != playbackToken || !isActive) return@launch
+
             val dataSource: String
             val fromCache: Boolean
 
@@ -379,6 +481,7 @@ class OpenDuaAudioPlayer(
                 fromCache = true
             } else {
                 val resolved = repository.resolveRecording(ref)
+                if (token != playbackToken || !isActive) return@launch
                 if (resolved.isFailure) {
                     _state.value = _state.value.copy(
                         status = AudioPlaybackStatus.ERROR,
@@ -391,6 +494,8 @@ class OpenDuaAudioPlayer(
                 fromCache = false
             }
 
+            if (token != playbackToken || !isActive) return@launch
+
             if (!requestAudioFocus()) {
                 _state.value = _state.value.copy(
                     status = AudioPlaybackStatus.ERROR,
@@ -399,75 +504,129 @@ class OpenDuaAudioPlayer(
                 return@launch
             }
 
+            var createdPlayer: MediaPlayer? = null
             try {
-                val mp = MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .build(),
-                    )
-                    setDataSource(dataSource)
-                    setOnPreparedListener { prepared ->
-                        val duration = runCatching { prepared.duration }.getOrDefault(0).coerceAtLeast(0)
+                val mp = MediaPlayer()
+                createdPlayer = mp
+                mediaPlayer = mp
+                nativeState = NativeState.IDLE
+                pendingStartAfterSeek = false
+
+                mp.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                mp.setOnSeekCompleteListener { seekedPlayer ->
+                    if (token != playbackToken || seekedPlayer !== mediaPlayer) return@setOnSeekCompleteListener
+                    if (pendingStartAfterSeek) {
+                        pendingStartAfterSeek = false
+                        if (startPreparedPlayer(seekedPlayer)) {
+                            _state.value = _state.value.copy(
+                                status = AudioPlaybackStatus.PLAYING,
+                                positionMs = 0,
+                                errorMessage = null,
+                            )
+                            startProgressTicker()
+                        } else {
+                            releaseMediaPlayer()
+                            abandonAudioFocus()
+                            _state.value = _state.value.copy(
+                                status = AudioPlaybackStatus.ERROR,
+                                errorMessage = "Audio playback failed. Please try again.",
+                            )
+                        }
+                    }
+                }
+                mp.setOnPreparedListener { prepared ->
+                    if (token != playbackToken || prepared !== mediaPlayer || nativeState != NativeState.PREPARING) {
+                        return@setOnPreparedListener
+                    }
+                    nativeState = NativeState.PREPARED
+                    val duration = runCatching { prepared.duration }.getOrDefault(0).coerceAtLeast(0)
+                    if (startPreparedPlayer(prepared)) {
                         _state.value = _state.value.copy(
                             status = AudioPlaybackStatus.PLAYING,
                             durationMs = duration,
                             isPlayingFromCache = fromCache,
                             errorMessage = null,
                         )
-                        runCatching {
-                            prepared.start()
-                            val speed = _state.value.playbackSpeed
-                            if (speed != 1.0f) applySpeed(prepared, speed)
-                        }
                         startProgressTicker()
-                    }
-                    setOnCompletionListener { completedPlayer ->
-                        handleTrackCompletion(completedPlayer)
-                    }
-                    setOnErrorListener { _, _, _ ->
-                        progressJob?.cancel()
+                    } else {
+                        releaseMediaPlayer()
                         abandonAudioFocus()
                         _state.value = _state.value.copy(
                             status = AudioPlaybackStatus.ERROR,
-                            errorMessage = if (fromCache) {
-                                "Cached audio could not be played. Try removing and re-downloading it."
-                            } else {
-                                "Could not stream this recording. Please check your internet connection."
-                            },
+                            errorMessage = "Audio playback failed. Please try again.",
                         )
-                        true
                     }
-                    prepareAsync()
                 }
-                mediaPlayer = mp
+                mp.setOnCompletionListener { completedPlayer ->
+                    if (token != playbackToken || completedPlayer !== mediaPlayer) return@setOnCompletionListener
+                    handleTrackCompletion(completedPlayer)
+                }
+                mp.setOnErrorListener { errorPlayer, _, _ ->
+                    if (token != playbackToken || errorPlayer !== mediaPlayer) return@setOnErrorListener true
+                    nativeState = NativeState.ERROR
+                    pendingStartAfterSeek = false
+                    progressJob?.cancel()
+                    releaseMediaPlayer()
+                    abandonAudioFocus()
+                    _state.value = _state.value.copy(
+                        status = AudioPlaybackStatus.ERROR,
+                        errorMessage = if (fromCache) {
+                            "Cached audio could not be played. Try removing and re-downloading it."
+                        } else {
+                            "Could not stream this recording. Please check your internet connection."
+                        },
+                    )
+                    true
+                }
+
+                mp.setDataSource(dataSource)
+                nativeState = NativeState.PREPARING
+                mp.prepareAsync()
             } catch (e: Exception) {
+                if (createdPlayer != null && createdPlayer === mediaPlayer) {
+                    releaseMediaPlayer()
+                } else {
+                    createdPlayer?.let { runCatching { it.release() } }
+                }
                 abandonAudioFocus()
-                _state.value = _state.value.copy(
-                    status = AudioPlaybackStatus.ERROR,
-                    errorMessage = "Audio playback failed. Please try again.",
-                )
+                if (token == playbackToken) {
+                    _state.value = _state.value.copy(
+                        status = AudioPlaybackStatus.ERROR,
+                        errorMessage = "Audio playback failed. Please try again.",
+                    )
+                }
             }
         }
     }
 
     private fun handleTrackCompletion(mp: MediaPlayer) {
+        if (mp !== mediaPlayer || nativeState == NativeState.RELEASED || nativeState == NativeState.ERROR) {
+            return
+        }
+        nativeState = NativeState.COMPLETED
+        pendingStartAfterSeek = false
+
         val current = _state.value
         if (current.currentRepetition < current.targetRepetitions) {
-            // Respect the app's repetition count by replaying seamlessly until target reached.
+            // In PlaybackCompleted, calling start() directly restarts cleanly from position 0
+            // without triggering an async seekTo(0) + start() native state mismatch.
             val nextRep = current.currentRepetition + 1
-            _state.value = current.copy(
-                currentRepetition = nextRep,
-                positionMs = 0,
-                status = AudioPlaybackStatus.PLAYING,
-            )
-            runCatching {
-                mp.seekTo(0)
-                mp.start()
-                val speed = _state.value.playbackSpeed
-                if (speed != 1.0f) applySpeed(mp, speed)
-            }.onFailure {
+            if (startPreparedPlayer(mp)) {
+                _state.value = current.copy(
+                    currentRepetition = nextRep,
+                    positionMs = 0,
+                    status = AudioPlaybackStatus.PLAYING,
+                )
+                startProgressTicker()
+            } else {
+                progressJob?.cancel()
+                releaseMediaPlayer()
+                abandonAudioFocus()
                 _state.value = _state.value.copy(
                     status = AudioPlaybackStatus.ERROR,
                     errorMessage = "Failed to repeat recitation.",
@@ -507,8 +666,8 @@ class OpenDuaAudioPlayer(
         progressJob = scope.launch {
             while (isActive) {
                 val mp = mediaPlayer
-                if (mp != null && runCatching { mp.isPlaying }.getOrDefault(false)) {
-                    val pos = runCatching { mp.currentPosition }.getOrDefault(0)
+                if (mp != null && nativeState == NativeState.STARTED) {
+                    val pos = runCatching { mp.currentPosition }.getOrDefault(_state.value.positionMs)
                     val dur = runCatching { mp.duration }.getOrDefault(_state.value.durationMs).coerceAtLeast(0)
                     _state.value = _state.value.copy(positionMs = pos, durationMs = dur)
                 }
@@ -552,14 +711,19 @@ class OpenDuaAudioPlayer(
     }
 
     private fun releaseMediaPlayer() {
-        mediaPlayer?.let { mp ->
-            runCatching {
-                if (mp.isPlaying) mp.stop()
-                mp.reset()
-                mp.release()
-            }
-        }
+        val mp = mediaPlayer ?: return
         mediaPlayer = null
+        nativeState = NativeState.RELEASED
+        pendingStartAfterSeek = false
+        runCatching {
+            mp.setOnPreparedListener(null)
+            mp.setOnCompletionListener(null)
+            mp.setOnErrorListener(null)
+            mp.setOnSeekCompleteListener(null)
+        }
+        // Release directly without calling isPlaying/stop()/reset(), which can trigger
+        // MediaPlayerNative internal/external state mismatch when tearing down from PREPARING or ERROR.
+        runCatching { mp.release() }
     }
 
     fun release() {
