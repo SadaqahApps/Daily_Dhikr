@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,7 +106,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val ContainerColorSwatches = listOf(
+private val DayContainerColorSwatches = listOf(
+    null to "Theme",
+    0xFFF7F3EA to "Ivory",
+    0xFFF2E8D5 to "Sand",
+    0xFFE5EFE4 to "Sage",
+    0xFFE6EEF6 to "Mist",
+    0xFFF5E9EE to "Blush",
+    0xFF1A2A22 to "Forest",
+    0xFF10132A to "Midnight",
+)
+
+private val NightContainerColorSwatches = listOf(
     null to "Theme",
     0xFF10132A to "Midnight",
     0xFF142219 to "Forest",
@@ -116,7 +128,19 @@ private val ContainerColorSwatches = listOf(
     0xFF000000 to "Black",
 )
 
-private val TextColorSwatches = listOf(
+private val DayTextColorSwatches = listOf(
+    null to "Default",
+    0xFF142018 to "Forest",
+    0xFF1E242B to "Charcoal",
+    0xFF3A2418 to "Espresso",
+    0xFF142A4A to "Navy",
+    0xFF0E4D54 to "Deep Teal",
+    0xFF5E1D2F to "Burgundy",
+    0xFF3F1D5C to "Plum",
+    0xFFFDFEFF to "White",
+)
+
+private val NightTextColorSwatches = listOf(
     null to "Default",
     0xFFFDFEFF to "White",
     0xFFFFF4DC to "Cream",
@@ -143,6 +167,8 @@ fun CustomThemeScreen(
     val lang = settings.selectedLanguage
     val scope = rememberCoroutineScope()
     var moreExpanded by remember { mutableStateOf(false) }
+    val activeContainerSwatches = if (palette.isDay) DayContainerColorSwatches else NightContainerColorSwatches
+    val activeTextSwatches = if (palette.isLightContainer) DayTextColorSwatches else NightTextColorSwatches
 
     val morningPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -255,16 +281,22 @@ fun CustomThemeScreen(
                                 style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ArabicFont),
                                 color = palette.primaryText,
                             )
-                            Text(
-                                text = "Subḥānallāhi wa biḥamdihi",
-                                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                                color = palette.translitText,
-                            )
-                            Text(
-                                text = "Glory and praise be to Allah",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.wbwText,
-                            )
+                            if (!lang.hidesTranslationAndTransliteration) {
+                                Text(
+                                    text = "Subhanallahi wa bihamdih",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                                    color = palette.translitText,
+                                )
+                                Text(
+                                    text = DhikrTranslations.translationFor(
+                                        "m_subhanallah_wabihamdihi",
+                                        lang,
+                                        "Glory and praise be to Allah",
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.wbwText,
+                                )
+                            }
                             Text(
                                 text = "${DhikrTranslations.ui("container_opacity_label", lang, "Container opacity")}: ${(settings.customContainerAlpha * 100).toInt()}%",
                                 style = MaterialTheme.typography.labelSmall,
@@ -365,7 +397,7 @@ fun CustomThemeScreen(
 
                             ColorSwatchPickerRow(
                                 title = DhikrTranslations.ui("container_color_label", lang, "Container color"),
-                                swatches = ContainerColorSwatches,
+                                swatches = activeContainerSwatches,
                                 selectedHex = settings.customContainerColorHex,
                                 onSelect = { hex -> onUpdateSettings { it.copy(customContainerColorHex = hex) } },
                             )
@@ -407,7 +439,7 @@ fun CustomThemeScreen(
 
                             ColorSwatchPickerRow(
                                 title = DhikrTranslations.ui("primary_text_color_label", lang, "Text color"),
-                                swatches = TextColorSwatches,
+                                swatches = activeTextSwatches,
                                 selectedHex = settings.customPrimaryTextHex,
                                 onSelect = { hex -> onUpdateSettings { it.copy(customPrimaryTextHex = hex) } },
                             )
@@ -446,7 +478,7 @@ fun CustomThemeScreen(
                                     Surface(
                                         onClick = { onUpdateSettings { it.copy(selectedFontKey = fontOpt.key) } },
                                         shape = RoundedCornerShape(14.dp),
-                                        color = if (selected) palette.accent else Color(0x20FFFFFF),
+                                        color = if (selected) palette.accent else palette.subtleChipBg,
                                         border = BorderStroke(
                                             width = if (selected) 1.5.dp else 0.8.dp,
                                             color = if (selected) palette.accent else palette.cardBorder,
@@ -582,25 +614,25 @@ fun CustomThemeScreen(
 
                                     ColorSwatchPickerRow(
                                         title = DhikrTranslations.ui("secondary_text_color_label", lang, "Secondary text color"),
-                                        swatches = TextColorSwatches,
+                                        swatches = activeTextSwatches,
                                         selectedHex = settings.customSecondaryTextHex,
                                         onSelect = { hex -> onUpdateSettings { it.copy(customSecondaryTextHex = hex) } },
                                     )
                                     ColorSwatchPickerRow(
                                         title = DhikrTranslations.ui("header_color_label", lang, "Header color"),
-                                        swatches = TextColorSwatches,
+                                        swatches = activeTextSwatches,
                                         selectedHex = settings.customHeaderColorHex,
                                         onSelect = { hex -> onUpdateSettings { it.copy(customHeaderColorHex = hex) } },
                                     )
                                     ColorSwatchPickerRow(
                                         title = DhikrTranslations.ui("translit_color_label", lang, "Transliteration color"),
-                                        swatches = TextColorSwatches,
+                                        swatches = activeTextSwatches,
                                         selectedHex = settings.customTranslitColorHex,
                                         onSelect = { hex -> onUpdateSettings { it.copy(customTranslitColorHex = hex) } },
                                     )
                                     ColorSwatchPickerRow(
                                         title = DhikrTranslations.ui("wbw_color_label", lang, "Word-by-word color"),
-                                        swatches = TextColorSwatches,
+                                        swatches = activeTextSwatches,
                                         selectedHex = settings.customWbwColorHex,
                                         onSelect = { hex -> onUpdateSettings { it.copy(customWbwColorHex = hex) } },
                                     )
@@ -698,7 +730,7 @@ private fun BgPickerTile(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.28f)),
+                    .background(Color.Black.copy(alpha = 0.44f)),
             )
             Row(
                 modifier = Modifier
@@ -795,23 +827,24 @@ private fun ColorSwatchPickerRow(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(if (hex != null) Color(hex) else Color(0x40FFFFFF))
+                            .background(if (hex != null) Color(hex) else palette.subtleChipBg)
                             .border(
                                 width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) palette.accent else Color(0x66FFFFFF),
+                                color = if (selected) palette.accent else if (palette.isLightContainer) Color(0x44142018) else Color(0x66FFFFFF),
                                 shape = CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (selected) {
+                            val checkTint = when {
+                                hex != null -> if (Color(hex).luminance() > 0.45f) Color(0xFF0E1420) else Color.White
+                                palette.isLightContainer -> Color(0xFF0E1420)
+                                else -> Color.White
+                            }
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = "$name selected",
-                                tint = if (hex == 0xFFFDFEFF || hex == 0xFFFFF4DC || hex == 0xFFCFE8FF || hex == 0xFFC9F2DC || hex == 0xFFFFD8A8 || hex == 0xFFFBD1E3 || hex == 0xFFD8D2FF) {
-                                    Color(0xFF0E1420)
-                                } else {
-                                    Color.White
-                                },
+                                tint = checkTint,
                                 modifier = Modifier.size(16.dp),
                             )
                         }

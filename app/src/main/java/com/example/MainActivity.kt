@@ -15,23 +15,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.DhikrCategory
 import com.example.data.model.FontTargetPage
+import com.example.data.model.HisnulCategory
 import com.example.data.opendua.AudioPlayerUiMode
 import com.example.data.translations.DhikrTranslations
 import com.example.notifications.NotificationHelper
 import com.example.ui.components.AtmosphericBackground
-import com.example.ui.components.FeatureTutorialDialog
 import com.example.ui.components.FloatingAudioOverlay
-import com.example.ui.components.TutorialFeature
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.AboutScreen
@@ -46,16 +48,27 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LanguageSettingsScreen
 import com.example.ui.screens.LegalScreen
 import com.example.ui.screens.ManageDhikrScreen
+import com.example.ui.screens.MoreAdhkarScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StreakHistoryScreen
 import com.example.ui.screens.ThemeSettingsScreen
 import com.example.ui.theme.DailyDhikrTheme
+import com.example.ui.tour.GuidedTourOverlay
+import com.example.ui.tour.LocalTourRegistry
+import com.example.ui.tour.TourTargetRegistry
 import com.example.ui.viewmodel.DhikrViewModel
 import com.example.widgets.CustomDuaWidgetProvider
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: DhikrViewModel by viewModels()
+    private val viewModel: DhikrViewModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return DhikrViewModel(application) as T
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +85,15 @@ class MainActivity : ComponentActivity() {
             val audioCacheSizeBytes by viewModel.audioCacheSizeBytes.collectAsStateWithLifecycle()
             val collectionDownloadState by viewModel.collectionDownloadState.collectAsStateWithLifecycle()
             val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
+            val tourState by viewModel.guidedTourState.collectAsStateWithLifecycle()
+            val tourRegistry = remember { TourTargetRegistry() }
             val snackbarHostState = remember { SnackbarHostState() }
+
+            LaunchedEffect(route) {
+                if (route is AppRoute.Home) {
+                    viewModel.maybeAutoStartGuidedTour()
+                }
+            }
 
             LaunchedEffect(state.statusMessage) {
                 val msg = state.statusMessage ?: return@LaunchedEffect
@@ -90,7 +111,12 @@ class MainActivity : ComponentActivity() {
                 is AppRoute.About,
                 is AppRoute.Legal,
                 -> FontTargetPage.SETTINGS
-                is AppRoute.Bookmarks, is AppRoute.Collections, is AppRoute.FolderDetail, is AppRoute.ManageDhikr -> FontTargetPage.COLLECTIONS
+                is AppRoute.Bookmarks,
+                is AppRoute.Collections,
+                is AppRoute.FolderDetail,
+                is AppRoute.ManageDhikr,
+                is AppRoute.MoreAdhkar,
+                -> FontTargetPage.COLLECTIONS
                 is AppRoute.StreakHistory, is AppRoute.Achievements -> FontTargetPage.PROGRESS
             }
 
@@ -106,7 +132,8 @@ class MainActivity : ComponentActivity() {
                     customMorningPath = state.settings.customBgMorningPath,
                     customEveningPath = state.settings.customBgEveningPath,
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalTourRegistry provides tourRegistry) {
+                        Box(modifier = Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
@@ -114,9 +141,11 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxWidth()
                                 .align(Alignment.TopCenter),
                         ) {
+                        val activeTourTarget = tourState.currentStep?.id
                         when (val current = route) {
                             is AppRoute.Home -> HomeScreen(
                                 state = state,
+                                activeTourTarget = activeTourTarget,
                                 onNavigate = { viewModel.navigateTo(it) },
                             )
 
@@ -126,8 +155,10 @@ class MainActivity : ComponentActivity() {
                                 audioState = audioState,
                                 cachedAudioKeys = cachedAudioKeys,
                                 activeAudioDownloads = activeAudioDownloads,
+                                activeTourTarget = activeTourTarget,
                                 onBack = { viewModel.navigateBack() },
                                 onIncrement = { viewModel.incrementDhikrCount(it) },
+                                onMarkComplete = { viewModel.markDhikrComplete(it) },
                                 onResetSingle = { viewModel.resetDhikrCount(it) },
                                 onResetSession = { viewModel.resetCategoryProgress(it) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
@@ -161,6 +192,23 @@ class MainActivity : ComponentActivity() {
                                 onDownloadOrDeleteAudio = { viewModel.toggleDownloadSingleAudio(it) },
                                 onOpenPictureStudio = { item ->
                                     viewModel.navigateTo(AppRoute.DuaPictureStudio(item.id))
+                                },
+                            )
+
+                            is AppRoute.MoreAdhkar -> MoreAdhkarScreen(
+                                language = state.settings.selectedLanguage,
+                                onBack = { viewModel.navigateBack() },
+                                onOpenCategory = { hisnulCat ->
+                                    if (hisnulCat == HisnulCategory.SALAH_DUAS) {
+                                        viewModel.navigateTo(AppRoute.Reader(category = DhikrCategory.AFTER_SALAH))
+                                    } else {
+                                        viewModel.navigateTo(
+                                            AppRoute.Reader(
+                                                category = DhikrCategory.CUSTOM,
+                                                hisnulCategoryId = hisnulCat.id,
+                                            )
+                                        )
+                                    }
                                 },
                             )
 
@@ -242,6 +290,7 @@ class MainActivity : ComponentActivity() {
                             is AppRoute.ManageDhikr -> ManageDhikrScreen(
                                 initialCategory = current.initialCategory,
                                 state = state,
+                                activeTourTarget = activeTourTarget,
                                 onBack = { viewModel.navigateBack() },
                                 onToggleDhikrEnabled = { viewModel.toggleDhikrEnabled(it) },
                                 onToggleDhikrStreakIncluded = { viewModel.toggleDhikrStreakIncluded(it) },
@@ -267,6 +316,13 @@ class MainActivity : ComponentActivity() {
                                 onSetMorningTahlilTarget = { count ->
                                     viewModel.updateSettings {
                                         it.copy(morningTahlilTargetCount = if (count == 100) 100 else 10)
+                                    }
+                                },
+                                onSetDhikrCounterMode = { dhikrId, oneTap ->
+                                    viewModel.updateSettings { currentSettings ->
+                                        val nextIds = currentSettings.oneTapCompleteDhikrIds.toMutableSet()
+                                        if (oneTap) nextIds.add(dhikrId) else nextIds.remove(dhikrId)
+                                        currentSettings.copy(oneTapCompleteDhikrIds = nextIds)
                                     }
                                 },
                             )
@@ -295,6 +351,7 @@ class MainActivity : ComponentActivity() {
                                 onShowUpdateDialog = { viewModel.showUpdateDialog() },
                                 onDownloadUpdate = { viewModel.downloadUpdate(it) },
                                 onInstallUpdate = { viewModel.installDownloadedUpdate() },
+                                onReplayGuidedTour = { viewModel.replayGuidedTour() },
                                 onShowMessage = { viewModel.showMessage(it) },
                             )
 
@@ -352,16 +409,25 @@ class MainActivity : ComponentActivity() {
                         }
                         }
 
-                        val playAllCategory = when (val current = route) {
-                            is AppRoute.Reader -> if (current.category == DhikrCategory.EVENING) DhikrCategory.EVENING else DhikrCategory.MORNING
-                            else -> if (state.isDayBackground) DhikrCategory.MORNING else DhikrCategory.EVENING
+                        val currentReader = route as? AppRoute.Reader
+                        val hisnulOpenCat = currentReader?.hisnulCategoryId?.let { HisnulCategory.byId(it) }
+                        val playAllCategory = when {
+                            hisnulOpenCat != null -> DhikrCategory.CUSTOM
+                            currentReader != null && currentReader.category != DhikrCategory.CUSTOM -> currentReader.category
+                            state.isDayBackground -> DhikrCategory.MORNING
+                            else -> DhikrCategory.EVENING
                         }
                         val lang = state.settings.selectedLanguage
+                        val playAllCatLabel = if (hisnulOpenCat != null) {
+                            DhikrTranslations.ui(hisnulOpenCat.titleKey, lang, hisnulOpenCat.defaultTitle)
+                        } else {
+                            DhikrTranslations.ui("cat_${playAllCategory.id}", lang, playAllCategory.shortTitle)
+                        }
                         val playAllBtnLabel = DhikrTranslations.uiFormat(
                             "play_all_label",
                             lang,
                             "Play All · {0}",
-                            DhikrTranslations.ui("cat_${playAllCategory.id}", lang, playAllCategory.shortTitle),
+                            playAllCatLabel,
                         )
                         val overlayAlignment = if (audioState.uiMode == AudioPlayerUiMode.MINIMIZED_AVATAR) {
                             Alignment.BottomEnd
@@ -384,7 +450,11 @@ class MainActivity : ComponentActivity() {
                             onSetCountTowardStreak = { viewModel.setAudioCountTowardStreak(it) },
                             onSetSleepTimer = { viewModel.setAudioSleepTimer(it) },
                             onPlayAllCurrentSession = {
-                                val list = state.activeItemsFor(playAllCategory)
+                                val list = if (currentReader != null && currentReader.hisnulCategoryId != null) {
+                                    state.itemsForReader(currentReader)
+                                } else {
+                                    state.activeItemsFor(playAllCategory)
+                                }
                                 viewModel.startPlayAll(playAllCategory, list)
                                 viewModel.setAudioUiMode(AudioPlayerUiMode.MINI_BAR)
                             },
@@ -412,15 +482,15 @@ class MainActivity : ComponentActivity() {
                             onDismissLater = { viewModel.dismissUpdateDialogLater() },
                         )
 
-                        val unseenTutorialFeatures = remember(state.settings.seenTutorialFeatures) {
-                            TutorialFeature.unseenFor(state.settings.seenTutorialFeatures)
-                        }
-                        if (unseenTutorialFeatures.isNotEmpty() && !updateState.showUpdateDialog) {
-                            FeatureTutorialDialog(
-                                features = unseenTutorialFeatures,
-                                lang = lang,
-                                onFinish = { seenKeys -> viewModel.markTutorialFeaturesSeen(seenKeys) },
-                            )
+                        GuidedTourOverlay(
+                            tourState = tourState,
+                            registry = tourRegistry,
+                            lang = lang,
+                            onNext = { viewModel.nextTourStep() },
+                            onPrevious = { viewModel.previousTourStep() },
+                            onSkip = { viewModel.skipGuidedTour() },
+                            onFinish = { viewModel.finishGuidedTour() },
+                        )
                         }
                     }
                 }

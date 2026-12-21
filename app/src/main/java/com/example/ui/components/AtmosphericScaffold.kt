@@ -96,7 +96,7 @@ fun AtmosphericBackground(
                     Brush.verticalGradient(
                         colors = listOf(
                             palette.scrimTop,
-                            Color.Transparent,
+                            if (isDay) Color(0x1CFFFBF2) else Color.Transparent,
                             palette.scrimBottom,
                         )
                     )

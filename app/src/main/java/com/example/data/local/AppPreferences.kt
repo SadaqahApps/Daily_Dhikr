@@ -96,6 +96,8 @@ class AppPreferences(context: Context) {
             selectedFontKey = prefs.getString(KEY_SELECTED_FONT, AppFontOption.DEFAULT.key) ?: AppFontOption.DEFAULT.key,
             fontTargetPages = fontPages,
             seenTutorialFeatures = prefs.getStringSet(KEY_SEEN_TUTORIAL_FEATURES, emptySet())?.toSet() ?: emptySet(),
+            guidedTourCompletedVersion = prefs.getString(KEY_GUIDED_TOUR_COMPLETED_VERSION, null)?.takeIf { it.isNotBlank() },
+            oneTapCompleteDhikrIds = prefs.getStringSet(KEY_ONE_TAP_COMPLETE_DHIKR_IDS, emptySet())?.toSet() ?: emptySet(),
         )
     }
 
@@ -147,6 +149,12 @@ class AppPreferences(context: Context) {
             .putString(KEY_SELECTED_FONT, updated.selectedFontKey)
             .putStringSet(KEY_FONT_TARGET_PAGES, cleanPages)
             .putStringSet(KEY_SEEN_TUTORIAL_FEATURES, updated.seenTutorialFeatures.toSet())
+            .apply {
+                val ver = updated.guidedTourCompletedVersion?.takeIf { it.isNotBlank() }
+                if (ver == null) remove(KEY_GUIDED_TOUR_COMPLETED_VERSION)
+                else putString(KEY_GUIDED_TOUR_COMPLETED_VERSION, ver)
+            }
+            .putStringSet(KEY_ONE_TAP_COMPLETE_DHIKR_IDS, updated.oneTapCompleteDhikrIds.toSet())
             .apply()
         _settings.value = updated.copy(
             pinnedWidgetDhikrIds = distinctPinned,
@@ -155,6 +163,8 @@ class AppPreferences(context: Context) {
             customContainerAlpha = clampedAlpha,
             fontTargetPages = cleanPages,
             seenTutorialFeatures = updated.seenTutorialFeatures.toSet(),
+            guidedTourCompletedVersion = updated.guidedTourCompletedVersion?.takeIf { it.isNotBlank() },
+            oneTapCompleteDhikrIds = updated.oneTapCompleteDhikrIds.toSet(),
         )
     }
 
@@ -228,6 +238,21 @@ class AppPreferences(context: Context) {
             .putString("$KEY_WIDGET_IDS_PREFIX$appWidgetId", current.pinnedWidgetDhikrIds.joinToString(","))
             .putInt("$KEY_WIDGET_ROT_PREFIX$appWidgetId", current.widgetRotationHours)
             .apply()
+    }
+
+    // ── Guided Tour Completion (Versioned Feature-Set Tracking) ──────────────
+
+    fun getGuidedTourCompletedVersion(): String? =
+        prefs.getString(KEY_GUIDED_TOUR_COMPLETED_VERSION, null)?.takeIf { it.isNotBlank() }
+
+    fun shouldAutoShowGuidedTour(): Boolean =
+        getGuidedTourCompletedVersion() != CURRENT_GUIDED_TOUR_VERSION
+
+    fun markGuidedTourCompleted(version: String = CURRENT_GUIDED_TOUR_VERSION) {
+        update { cur ->
+            if (cur.guidedTourCompletedVersion == version) cur
+            else cur.copy(guidedTourCompletedVersion = version)
+        }
     }
 
     // ── In-App Update Check Cache ─────────────────────────────────────────────
@@ -362,6 +387,9 @@ class AppPreferences(context: Context) {
         private const val KEY_SHOW_TRANSLIT = "show_transliteration"
         private const val KEY_SHOW_WBW = "show_word_by_word"
         private const val KEY_SEEN_TUTORIAL_FEATURES = "seen_tutorial_features"
+        private const val KEY_GUIDED_TOUR_COMPLETED_VERSION = "guided_tour_completed_version"
+        const val CURRENT_GUIDED_TOUR_VERSION = "1.1.0"
+        private const val KEY_ONE_TAP_COMPLETE_DHIKR_IDS = "one_tap_complete_dhikr_ids"
         private const val KEY_HAPTIC = "haptic_feedback"
         private const val KEY_APPEARANCE_MODE = "appearance_mode"
         private const val KEY_COLOR_THEME = "color_theme"

@@ -98,12 +98,18 @@ object DhikrTranslations {
         // After Salah
         "s_istighfar_salam" to "istighfar_salam",
         "s_tahlil_la_mania" to "tahlil_la_mania",
+        "s_tahlil_mukhlishin" to "tahlil_mukhlishin",
         "s_subhanallah_33" to "subhanallah_only",
         "s_alhamdulillah_33" to "alhamdulillah_only",
         "s_allahu_akbar_33" to "allahu_akbar_only",
         "s_complete_100" to "tahlil_full",
+        "s_three_quls_1" to "three_quls_once",
+        "s_three_quls_3" to "three_quls_three",
+        "s_tahlil_yuhyi_yumit_10" to "tahlil_yuhyi_yumit",
+        "s_ajirni_minan_nar_7" to "ajirni_minan_nar",
         "s_ainni_ala_dhikrika" to "ainni_ala_dhikrika",
-    )
+        "s_ilman_nafian_fajr" to "ilman_nafian_fajr",
+    ) + com.example.data.model.BuiltInHisnul.allItems.associate { it.id to it.id }
 
     private fun packFor(language: AppLanguage): LanguagePack? {
         if (language == AppLanguage.ENGLISH) return null

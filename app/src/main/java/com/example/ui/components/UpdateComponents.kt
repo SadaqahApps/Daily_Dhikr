@@ -234,7 +234,7 @@ fun UpdateAvailableDialog(
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp, max = 180.dp),
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0x1EFFFFFF),
+                            color = palette.subtleChipBg,
                             border = BorderStroke(0.75.dp, palette.cardBorder),
                         ) {
                             Text(
@@ -317,7 +317,7 @@ fun UpdateAvailableDialog(
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(50)),
                             color = palette.accent,
-                            trackColor = Color(0x33FFFFFF),
+                            trackColor = palette.trackColor,
                         )
                     }
                 }
@@ -656,14 +656,14 @@ fun AppUpdatesSettingsSection(
                         Icon(
                             imageVector = Icons.Rounded.ErrorOutline,
                             contentDescription = null,
-                            tint = Color(0xFFFFB4AB),
+                            tint = palette.errorIcon,
                             modifier = Modifier.size(16.dp),
                         )
                     }
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (status is UpdateStatus.Error) Color(0xFFFFDAD6) else palette.mutedText,
+                        color = if (status is UpdateStatus.Error) palette.errorText else palette.mutedText,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -676,7 +676,7 @@ fun AppUpdatesSettingsSection(
                             .height(5.dp)
                             .clip(RoundedCornerShape(50)),
                         color = palette.accent,
-                        trackColor = Color(0x33FFFFFF),
+                        trackColor = palette.trackColor,
                     )
                 }
 

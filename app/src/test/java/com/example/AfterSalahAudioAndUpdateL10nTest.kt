@@ -288,19 +288,7 @@ class AfterSalahAudioAndUpdateL10nTest {
     }
 
     @Test
-    fun `versioned tutorial filters unseen features and all 14 languages translate new keys`() {
-        val all = com.example.ui.components.TutorialFeature.unseenFor(emptySet())
-        assertEquals(3, all.size)
-
-        val partial = com.example.ui.components.TutorialFeature.unseenFor(
-            setOf("reader_scroll", "audio_player")
-        )
-        assertEquals(listOf(com.example.ui.components.TutorialFeature.MANAGE_DHIKR), partial)
-
-        val none = com.example.ui.components.TutorialFeature.unseenFor(
-            com.example.ui.components.TutorialFeature.allKeys
-        )
-        assertTrue(none.isEmpty())
+    fun `realistic frame assets and studio keys are complete and old quick tour keys are removed`() {
 
         // Verify all 21 generated realistic frame drawable assets exist cleanly
         val drawables = listOf(
@@ -333,16 +321,6 @@ class AfterSalahAudioAndUpdateL10nTest {
         DhikrTranslations.init(context)
 
         val newKeys = mapOf(
-            "tut_badge" to "Quick Tour",
-            "tut_skip" to "Skip",
-            "tut_next" to "Next",
-            "tut_got_it" to "Got it",
-            "tut_reader_title" to "Swipe, Count & Virtues",
-            "tut_reader_body" to "Swipe left or right between cards.",
-            "tut_audio_title" to "Audio Player Controls",
-            "tut_audio_body" to "Recordings play 1× by default.",
-            "tut_manage_title" to "Manage Your Dhikr",
-            "tut_manage_body" to "Reorder cards, hide or show items.",
             "counter_of_fmt" to "of {0}",
             "benefits_btn_short" to "Benefits & Virtues",
             "close_btn" to "Close",
@@ -372,6 +350,333 @@ class AfterSalahAudioAndUpdateL10nTest {
                     assertNotEquals("Untranslated fallback for ${lang.code}.$key", fallback, translated)
                 }
             }
+            for (removedKey in listOf(
+                "tut_badge", "tut_skip", "tut_next", "tut_got_it",
+                "tut_reader_title", "tut_reader_body",
+                "tut_audio_title", "tut_audio_body",
+                "tut_manage_title", "tut_manage_body",
+                "tut_drag_dots_hint", "tut_tap_adjust_hint",
+                "tut_reorder_hint", "tut_swipe_hint",
+            )) {
+                assertEquals(
+                    "Obsolete quick tour key $removedKey should be removed from ${lang.code}",
+                    "__ABSENT__",
+                    DhikrTranslations.ui(removedKey, lang, "__ABSENT__"),
+                )
+            }
         }
+    }
+
+    @Test
+    fun `hisnul muslim categories and visual tour and license link keys are translated`() {
+        val categories = com.example.data.model.HisnulCategory.entries
+        assertEquals(22, categories.size)
+        assertEquals(22, categories.map { it.id }.toSet().size)
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        DhikrTranslations.init(context)
+
+        val keys = mutableMapOf(
+            "more_adhkar_title" to "More Adhkar",
+            "more_adhkar_subtitle" to "Travel, Umrah, Hajj, Wellness & more",
+            "hisnul_header_sub" to "Hisnul Muslim categories",
+            "hisnul_coming_soon" to "Coming soon",
+            "hisnul_empty_title" to "Ready for adhkar",
+            "hisnul_empty_body" to "No adhkar have been added to this category yet. Authentic supplications from Hisnul Muslim will appear here soon.",
+            "link_offline_copied_fmt" to "Offline — link copied: {0}",
+            "link_copied_fallback_fmt" to "Link copied: {0}",
+            "legal_licences_offline_note" to "Licences link to their official pages. When offline, tapping copies the link for later.",
+            "legal_cc_by_label" to "Creative Commons Attribution 4.0 (CC BY 4.0)",
+            "legal_apache_label" to "Apache License 2.0",
+            "legal_ofl_label" to "SIL Open Font License 1.1",
+        )
+        categories.forEach { cat ->
+            keys[cat.titleKey] = cat.defaultTitle
+        }
+
+        val allowedCognates = setOf(
+            "fr.legal_cc_by_label",
+            "fr.hisnul_ramadan",
+            "de.hisnul_ramadan",
+            "ha.hisnul_ramadan",
+            "pl.hisnul_ramadan",
+            "fr.hisnul_nature",
+            "es.hisnul_ruqyah",
+            "de.hisnul_ruqyah",
+        )
+        for (lang in AppLanguage.entries.filter { it != AppLanguage.ENGLISH }) {
+            for ((key, fallback) in keys) {
+                val translated = DhikrTranslations.ui(key, lang, fallback)
+                assertFalse("Blank translation for ${lang.code}.$key", translated.isBlank())
+                if ("${lang.code}.$key" !in allowedCognates) {
+                    assertNotEquals("Fallback returned for ${lang.code}.$key", fallback, translated)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `salah tabs hisnul collections opendua mappings and new ui keys are complete`() {
+        val salah = com.example.data.model.BuiltInAfterSalah
+        val fajr = salah.itemsFor(com.example.data.model.SalahPrayer.FAJR)
+        val dhuhr = salah.itemsFor(com.example.data.model.SalahPrayer.DHUHR)
+        val asr = salah.itemsFor(com.example.data.model.SalahPrayer.ASR)
+        val maghrib = salah.itemsFor(com.example.data.model.SalahPrayer.MAGHRIB)
+        val isha = salah.itemsFor(com.example.data.model.SalahPrayer.ISHA)
+
+        assertEquals(13, fajr.size)
+        assertEquals(10, dhuhr.size)
+        assertEquals(10, asr.size)
+        assertEquals(12, maghrib.size)
+        assertEquals(10, isha.size)
+
+        val tasbihIds = listOf(
+            "s_subhanallah_33",
+            "s_alhamdulillah_33",
+            "s_allahu_akbar_33",
+            "s_complete_100",
+        )
+        listOf(fajr, dhuhr, asr, maghrib, isha).forEach { list ->
+            val ids = list.map { it.id }
+            assertTrue("Missing separated tasbih", ids.containsAll(tasbihIds))
+        }
+        assertTrue(fajr.any { it.id == "s_ilman_nafian_fajr" })
+        assertTrue(dhuhr.none { it.id == "s_ilman_nafian_fajr" })
+        assertTrue(maghrib.none { it.id == "s_ilman_nafian_fajr" })
+
+        assertEquals("entry-000068", OpenDuaMapping.refFor("s_tahlil_mukhlishin")?.entryId)
+        assertEquals("entry-000070", OpenDuaMapping.refFor("s_three_quls_1")?.entryId)
+        assertEquals("entry-000070", OpenDuaMapping.refFor("s_three_quls_3")?.entryId)
+        assertEquals("entry-000072", OpenDuaMapping.refFor("s_tahlil_yuhyi_yumit_10")?.entryId)
+        assertEquals("entry-000073", OpenDuaMapping.refFor("s_ilman_nafian_fajr")?.entryId)
+        assertEquals(null, OpenDuaMapping.refFor("s_ajirni_minan_nar_7"))
+
+        val nonSalahCats = com.example.data.model.HisnulCategory.entries
+            .filter { it != com.example.data.model.HisnulCategory.SALAH_DUAS }
+        assertEquals(21, nonSalahCats.size)
+        var totalNonSalah = 0
+        nonSalahCats.forEach { cat ->
+            val catItems = com.example.data.model.BuiltInHisnul.byCategory(cat)
+            assertTrue("Category ${cat.id} should be non-empty", catItems.isNotEmpty())
+            assertTrue(
+                "Category ${cat.id} items must use DhikrCategory.CUSTOM",
+                catItems.all { it.category == DhikrCategory.CUSTOM },
+            )
+            totalNonSalah += catItems.size
+        }
+        assertEquals(202, totalNonSalah)
+
+        val allBuiltIns = com.example.data.model.BuiltInDhikrs.all
+        assertEquals(267, allBuiltIns.size)
+        assertEquals(267, allBuiltIns.map { it.id }.toSet().size)
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        DhikrTranslations.init(context)
+
+        val newUiKeys = mapOf(
+            "hisnul_count_fmt" to "{0} duas",
+            "salah_fajr" to "Fajr",
+            "salah_dhuhr" to "Dhuhr",
+            "salah_asr" to "Asr",
+            "salah_maghrib" to "Maghrib",
+            "salah_isha" to "Isha",
+            "default_order_restored" to "Default order restored",
+            "audio_err_no_session" to "Audio session unavailable. Please try again.",
+            "audio_err_no_recording" to "No recording found for this dhikr.",
+            "audio_err_offline" to "Connect to the internet to stream or download this recording.",
+            "audio_err_focus" to "Could not start playback because audio focus was unavailable.",
+            "audio_err_failed" to "Could not play this recording. Please try again.",
+        )
+
+        val allowedSalahCognates = setOf(
+            "fr.salah_fajr", "fr.salah_asr", "fr.salah_maghrib",
+            "es.salah_fajr", "es.salah_dhuhr", "es.salah_asr", "es.salah_maghrib", "es.salah_isha",
+            "de.salah_dhuhr", "de.salah_asr", "de.salah_maghrib",
+            "pl.salah_asr", "pl.salah_maghrib",
+        )
+
+        for (lang in AppLanguage.entries.filter { it != AppLanguage.ENGLISH }) {
+            allBuiltIns.forEach { item ->
+                assertTrue(
+                    "Blank title for ${item.id} in ${lang.code}",
+                    DhikrTranslations.titleFor(item.id, lang, item.title).isNotBlank(),
+                )
+                assertTrue(
+                    "Blank benefits for ${item.id} in ${lang.code}",
+                    DhikrTranslations.benefitsFor(item.id, lang, item.benefits).isNotBlank(),
+                )
+                if (!lang.hidesTranslationAndTransliteration) {
+                    assertTrue(
+                        "Blank translation for ${item.id} in ${lang.code}",
+                        DhikrTranslations.translationFor(item.id, lang, item.translation).isNotBlank(),
+                    )
+                }
+            }
+            for ((key, fallback) in newUiKeys) {
+                val translated = DhikrTranslations.ui(key, lang, fallback)
+                assertFalse("Blank translation for ${lang.code}.$key", translated.isBlank())
+                if ("${lang.code}.$key" !in allowedSalahCognates) {
+                    assertNotEquals(
+                        "Untranslated fallback for ${lang.code}.$key",
+                        fallback,
+                        translated,
+                    )
+                }
+            }
+            assertEquals(
+                "not_in_streak should be removed from ${lang.code}",
+                "__ABSENT__",
+                DhikrTranslations.ui("not_in_streak", lang, "__ABSENT__"),
+            )
+            val streakHistorySub = DhikrTranslations.ui("streak_history_sub", lang, "")
+            assertFalse(
+                "streak_history_sub should not have parenthetical salah exclusion in ${lang.code}: $streakHistorySub",
+                streakHistorySub.contains("(") || streakHistorySub.contains(")"),
+            )
+            val streakNote = DhikrTranslations.ui("streak_note", lang, "")
+            assertFalse(
+                "streak_note should not append salah exclusion note in ${lang.code}: $streakNote",
+                streakNote.contains("·"),
+            )
+        }
+
+        val highCountKeys = mapOf(
+            "counter_mode_tap" to "Tap counter",
+            "counter_mode_done" to "1-tap complete",
+            "complete_btn" to "Complete",
+        )
+        assertFalse(
+            "Default per-dhikr counter mode should be Tap counter",
+            com.example.data.model.AppSettings().isOneTapComplete("m_subhanallah_wabihamdihi"),
+        )
+        for (lang in AppLanguage.entries.filter { it != AppLanguage.ENGLISH }) {
+            for ((key, fallback) in highCountKeys) {
+                val translated = DhikrTranslations.ui(key, lang, fallback)
+                assertFalse("Blank translation for ${lang.code}.$key", translated.isBlank())
+                assertNotEquals("Untranslated fallback for ${lang.code}.$key", fallback, translated)
+            }
+            for (removedKey in listOf("high_count_mode_title", "master_total_adhkar_fmt")) {
+                assertEquals(
+                    "$removedKey should be removed from ${lang.code}",
+                    "__ABSENT__",
+                    DhikrTranslations.ui(removedKey, lang, "__ABSENT__"),
+                )
+            }
+        }
+
+        val tourKeys = mapOf(
+            "tour_skip" to "Skip",
+            "tour_next" to "Next",
+            "tour_back" to "Back",
+            "tour_finish" to "Done",
+            "tour_step_fmt" to "Step {0} of {1}",
+            "tour_hand_cd" to "Animated pointing hand indicator",
+            "tour_replay_title" to "Replay Guided Tour",
+            "tour_replay_subtitle" to "Interactive walkthrough of Daily Dhikr's key features",
+            "tour_stop_home_title" to "Start Your Daily Adhkar",
+            "tour_stop_home_body" to "Tap Start or choose Morning, Evening, or Bedtime below to begin your daily remembrances and build your streak.",
+            "tour_stop_counter_title" to "Count & Track Progress",
+            "tour_stop_counter_body" to "Tap the counter ring as you recite—completed cards advance automatically. Long adhkar can also use 1-tap complete.",
+            "tour_stop_dots_title" to "Fast-Scroll Dot Map",
+            "tour_stop_dots_body" to "Tap any dot or drag across the strip to jump quickly to any remembrance in your session.",
+            "tour_stop_audio_title" to "Recitation Audio & Mini Player",
+            "tour_stop_audio_body" to "Stream or save recitations offline, or use Play All above. While playing, tap Adjust on the mini player for speed, repeat, and sleep timer, or ↓ to minimize it.",
+            "tour_stop_manage_title" to "Manage Daily Adhkar",
+            "tour_stop_manage_body" to "Toggle items on or off, reorder with ↑/↓ arrows, set Morning Tahlil to 10× or 100×, and choose Tap counter or 1-tap complete for finger counting.",
+            "tour_stop_collections_title" to "Bookmarks & Collections",
+            "tour_stop_collections_body" to "Open your saved bookmarks anytime and organize custom folders or pinned widget duas right here.",
+        )
+        for (lang in AppLanguage.entries.filter { it != AppLanguage.ENGLISH }) {
+            for ((key, fallback) in tourKeys) {
+                val translated = DhikrTranslations.ui(key, lang, fallback)
+                assertFalse("Blank translation for ${lang.code}.$key", translated.isBlank())
+                assertNotEquals("Untranslated fallback for ${lang.code}.$key", fallback, translated)
+            }
+        }
+    }
+
+    @Test
+    fun `daytime palette maintains readable contrast across all presets and cross mode custom colors`() {
+        fun composeLum(c: androidx.compose.ui.graphics.Color): Double =
+            androidx.core.graphics.ColorUtils.calculateLuminance(
+                android.graphics.Color.rgb(
+                    (c.red * 255).toInt(),
+                    (c.green * 255).toInt(),
+                    (c.blue * 255).toInt(),
+                ),
+            )
+        fun ratio(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Double {
+            val l1 = maxOf(composeLum(a), composeLum(b))
+            val l2 = minOf(composeLum(a), composeLum(b))
+            return (l1 + 0.05) / (l2 + 0.05)
+        }
+
+        // 1. All 12 daytime presets meet readable contrast on their frosted card surface
+        for (theme in com.example.data.model.ColorTheme.entries) {
+            val p = com.example.ui.theme.dhikrPaletteFor(
+                period = com.example.data.model.DhikrPeriod.MORNING,
+                isDay = true,
+                colorTheme = theme,
+            )
+            assertTrue("Expected light card for day $theme", p.isLightContainer)
+            assertTrue("Low primary contrast for day $theme", ratio(p.primaryText, p.cardBg) >= 10.0)
+            assertTrue("Low secondary contrast for day $theme", ratio(p.secondaryText, p.cardBg) >= 7.0)
+            assertTrue("Low muted contrast for day $theme", ratio(p.mutedText, p.cardBg) >= 5.5)
+            assertTrue("Low accent contrast for day $theme", ratio(p.accent, p.cardBg) >= 5.0)
+        }
+
+        // 2. Reduced opacity stays readable on daytime light cards without altering stored preference
+        val lowAlphaSettings = com.example.data.model.AppSettings(customContainerAlpha = 0.25f)
+        val lowAlphaPalette = com.example.ui.theme.dhikrPaletteFor(
+            period = com.example.data.model.DhikrPeriod.MORNING,
+            isDay = true,
+            colorTheme = com.example.data.model.ColorTheme.AMBER,
+            settings = lowAlphaSettings,
+        )
+        assertTrue("Expected readable day opacity floor >= 0.54f (got ${lowAlphaPalette.cardBg.alpha})", lowAlphaPalette.cardBg.alpha >= 0.54f)
+        assertEquals(0.25f, lowAlphaPalette.containerAlpha, 0.001f)
+
+        // 3. Dark custom container during daytime lifts dark preset accent so it stays readable
+        val darkDaySettings = com.example.data.model.AppSettings(customContainerColorHex = 0xFF10132A)
+        for (theme in com.example.data.model.ColorTheme.entries) {
+            val p = com.example.ui.theme.dhikrPaletteFor(
+                period = com.example.data.model.DhikrPeriod.MORNING,
+                isDay = true,
+                colorTheme = theme,
+                settings = darkDaySettings,
+            )
+            assertFalse(p.isLightContainer)
+            assertTrue(
+                "Accent too dark on dark day container for $theme: ${ratio(p.accent, p.cardBg)}",
+                ratio(p.accent, p.cardBg) >= 4.0,
+            )
+        }
+
+        // 4. White custom text saved for night falls back cleanly on daytime light cards (and dark text on night cards)
+        val whiteTextSettings = com.example.data.model.AppSettings(
+            customPrimaryTextHex = 0xFFFDFEFF,
+            customSecondaryTextHex = 0xFFFFF4DC,
+        )
+        val guardedDay = com.example.ui.theme.dhikrPaletteFor(
+            period = com.example.data.model.DhikrPeriod.MORNING,
+            isDay = true,
+            colorTheme = com.example.data.model.ColorTheme.DEFAULT,
+            settings = whiteTextSettings,
+        )
+        assertTrue(ratio(guardedDay.primaryText, guardedDay.cardBg) >= 10.0)
+        assertTrue(ratio(guardedDay.secondaryText, guardedDay.cardBg) >= 7.0)
+
+        val darkTextSettings = com.example.data.model.AppSettings(
+            customPrimaryTextHex = 0xFF142018,
+            customSecondaryTextHex = 0xFF1E242B,
+        )
+        val guardedNight = com.example.ui.theme.dhikrPaletteFor(
+            period = com.example.data.model.DhikrPeriod.EVENING,
+            isDay = false,
+            colorTheme = com.example.data.model.ColorTheme.DEFAULT,
+            settings = darkTextSettings,
+        )
+        assertTrue(ratio(guardedNight.primaryText, guardedNight.cardBg) >= 10.0)
+        assertTrue(ratio(guardedNight.secondaryText, guardedNight.cardBg) >= 7.0)
     }
 }

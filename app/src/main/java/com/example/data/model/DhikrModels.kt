@@ -236,6 +236,8 @@ data class AppSettings(
     val selectedFontKey: String = AppFontOption.DEFAULT.key,
     val fontTargetPages: Set<String> = setOf(FontTargetPage.ALL.key),
     val seenTutorialFeatures: Set<String> = emptySet(),
+    val guidedTourCompletedVersion: String? = null,
+    val oneTapCompleteDhikrIds: Set<String> = emptySet(),
 ) {
     val pinnedWidgetDhikrId: String?
         get() = pinnedWidgetDhikrIds.firstOrNull()
@@ -273,4 +275,7 @@ data class AppSettings(
         }
         return item.category.includedInStreak
     }
+
+    /** Whether [dhikrId] uses 1-tap complete mode instead of the default tap counter. */
+    fun isOneTapComplete(dhikrId: String): Boolean = oneTapCompleteDhikrIds.contains(dhikrId)
 }

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
@@ -72,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -93,6 +95,7 @@ import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.theme.accentForTheme
 import com.example.ui.viewmodel.MainUiState
 import com.example.update.GitHubReleaseInfo
 import com.example.update.UpdateStatus
@@ -133,6 +136,7 @@ fun SettingsScreen(
     onShowUpdateDialog: () -> Unit = {},
     onDownloadUpdate: (GitHubReleaseInfo) -> Unit = {},
     onInstallUpdate: () -> Unit = {},
+    onReplayGuidedTour: () -> Unit = {},
     onShowMessage: (String) -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -323,6 +327,21 @@ fun SettingsScreen(
                 ),
                 testTag = "settings_opendua_audio_card",
                 onClick = { activePopup = ActiveSettingsPopup.OPENDUA },
+            )
+        }
+
+        // Replay Guided Tour
+        item {
+            SettingsMenuCard(
+                icon = Icons.Rounded.TouchApp,
+                title = DhikrTranslations.ui("tour_replay_title", lang, "Replay Guided Tour"),
+                subtitle = DhikrTranslations.ui(
+                    "tour_replay_subtitle",
+                    lang,
+                    "Interactive walkthrough of Daily Dhikr's key features",
+                ),
+                testTag = "settings_replay_tour_card",
+                onClick = onReplayGuidedTour,
             )
         }
 
@@ -695,7 +714,7 @@ internal fun SettingSwitchRow(
                 checkedThumbColor = palette.onAccent,
                 checkedTrackColor = palette.accent,
                 disabledUncheckedThumbColor = palette.mutedText.copy(alpha = 0.5f),
-                disabledUncheckedTrackColor = Color(0x20FFFFFF),
+                disabledUncheckedTrackColor = palette.subtleChipBg,
             ),
         )
     }
@@ -805,17 +824,17 @@ internal fun ThemePreviewCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalDhikrPalette.current
-    val dayTint = if (theme == ColorTheme.DEFAULT) Color(0xFF86B889) else Color(theme.swatchHex)
-    val nightTint = if (theme == ColorTheme.DEFAULT) Color(0xFF7B7CF5) else Color(theme.swatchHex)
-    val badgeColor = if (theme == ColorTheme.DEFAULT) Color(0xFF86B889) else Color(theme.swatchHex)
+    val dayTint = accentForTheme(theme, isDay = true)
+    val nightTint = accentForTheme(theme, isDay = false)
+    val badgeColor = if (palette.isLightContainer) dayTint else nightTint
 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = if (selected) badgeColor.copy(alpha = 0.22f) else Color(0x8012151C),
+        color = if (selected) badgeColor.copy(alpha = if (palette.isLightContainer) 0.16f else 0.22f) else palette.cardBg,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) badgeColor else Color(0x38FFFFFF),
+            color = if (selected) badgeColor else palette.cardBorder,
         ),
         modifier = modifier.testTag("color_theme_${theme.name.lowercase()}"),
     ) {
@@ -889,7 +908,7 @@ internal fun ThemePreviewCard(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "${theme.label} selected",
-                            tint = Color(0xFF0E1420),
+                            tint = if (badgeColor.luminance() > 0.45f) Color(0xFF0E1420) else Color.White,
                             modifier = Modifier.size(12.dp),
                         )
                     }
@@ -902,7 +921,7 @@ internal fun ThemePreviewCard(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     fontSize = 11.sp,
                 ),
-                color = if (selected) badgeColor else palette.secondaryText,
+                color = if (selected) palette.primaryText else palette.secondaryText,
                 maxLines = 1,
                 minFontSize = 7.5.sp,
                 textAlign = TextAlign.Center,

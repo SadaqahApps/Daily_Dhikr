@@ -9,7 +9,9 @@ sealed interface AppRoute {
         val initialDhikrId: String? = null,
         val folderId: Long? = null,
         val bookmarksOnly: Boolean = false,
+        val hisnulCategoryId: String? = null,
     ) : AppRoute
+    data object MoreAdhkar : AppRoute
     data object StreakHistory : AppRoute
     data object Achievements : AppRoute
     data object Bookmarks : AppRoute

@@ -496,7 +496,7 @@ fun CustomDhikrSummaryCard(
                 if (onToggleStreak != null) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (inStreak) palette.streakMorning.copy(alpha = 0.22f) else Color(0x1EFFFFFF),
+                        color = if (inStreak) palette.streakMorning.copy(alpha = 0.22f) else palette.subtleChipBg,
                         border = BorderStroke(
                             1.dp,
                             if (inStreak) palette.streakMorning.copy(alpha = 0.65f) else palette.cardBorder,

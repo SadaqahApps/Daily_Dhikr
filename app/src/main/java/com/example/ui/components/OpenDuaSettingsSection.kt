@@ -231,7 +231,7 @@ fun OpenDuaSettingsSection(
                                         .height(5.dp)
                                         .clip(RoundedCornerShape(50)),
                                     color = palette.accent,
-                                    trackColor = Color.White.copy(alpha = 0.25f),
+                                    trackColor = palette.trackColor,
                                 )
                             }
                         }
@@ -408,8 +408,14 @@ fun OpenDuaSettingsSection(
                             .clip(RoundedCornerShape(12.dp))
                             .background(palette.accent.copy(alpha = 0.14f))
                             .clickable {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(OpenDuaConstants.LICENCE_URL))
-                                runCatching { context.startActivity(intent) }
+                                com.example.ui.screens.openExternalLinkSafely(
+                                    context = context,
+                                    url = OpenDuaConstants.LICENCE_URL,
+                                    language = lang,
+                                    onShowMessage = { msg ->
+                                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                    },
+                                )
                             }
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                             .testTag("settings_audio_licence_link"),
@@ -436,8 +442,14 @@ fun OpenDuaSettingsSection(
                     }
                     TextButton(
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://opendua.org/developers"))
-                            runCatching { context.startActivity(intent) }
+                            com.example.ui.screens.openExternalLinkSafely(
+                                context = context,
+                                url = "https://opendua.org/developers",
+                                language = lang,
+                                onShowMessage = { msg ->
+                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                            )
                         },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                     ) {

@@ -11,6 +11,7 @@ import com.example.data.local.ProgressEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.AppearanceMode
 import com.example.data.model.BuiltInDhikrs
+import com.example.data.model.BuiltInHisnul
 import com.example.data.model.CustomFolder
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
@@ -28,6 +29,8 @@ import com.example.notifications.NotificationHelper
 import com.example.notifications.ReminderScheduler
 import com.example.BuildConfig
 import com.example.ui.navigation.AppRoute
+import com.example.ui.tour.GuidedTourState
+import com.example.ui.tour.GuidedTourSteps
 import com.example.update.ApkDownloadEvent
 import com.example.update.ApkUpdateDownloader
 import com.example.update.GitHubReleaseInfo
@@ -52,97 +55,6 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
 
-data class MainUiState(
-    val currentPeriod: DhikrPeriod = TimeSchedule.currentPeriod(),
-    val todayDateKey: String = TimeSchedule.todayDateKey(),
-    val settings: AppSettings = AppSettings(),
-    val progressByDhikrId: Map<String, ProgressEntity> = emptyMap(),
-    val bookmarkIds: Set<String> = emptySet(),
-    val folders: List<CustomFolder> = emptyList(),
-    val customDhikrs: List<DhikrItem> = emptyList(),
-    val streakRecords: Map<String, StreakDay> = emptyMap(),
-    val streakStats: StreakStats = StreakStats(),
-    val totalCompletedDhikrs: Int = 0,
-    val sessionCompletedBanner: DhikrCategory? = null,
-    val statusMessage: String? = null,
-) {
-    val isDayBackground: Boolean
-        get() = TimeSchedule.isDayBackground(settings.appearanceMode, currentPeriod)
-
-    private fun applyUserTargetCount(item: DhikrItem): DhikrItem {
-        return if (item.id == "m_la_ilaha_10") {
-            item.copy(targetCount = if (settings.morningTahlilTargetCount == 100) 100 else 10)
-        } else {
-            item
-        }
-    }
-
-    fun allManageableItemsFor(category: DhikrCategory): List<DhikrItem> {
-        val builtIns = BuiltInDhikrs.byCategory(category)
-        val assignedCustoms = if (category == DhikrCategory.MORNING || category == DhikrCategory.EVENING || category == DhikrCategory.BEDTIME) {
-            customDhikrs
-                .filter { settings.customDhikrPeriodMap[it.id] == category.id }
-                .map { it.copy(category = category) }
-        } else {
-            emptyList()
-        }
-        val combined = when (category) {
-            DhikrCategory.CUSTOM -> settings.orderedItems(category.id, customDhikrs)
-            else -> settings.orderedItems(category.id, builtIns + assignedCustoms)
-        }
-        return combined.map { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(it.id)) }
-    }
-
-    fun activeItemsFor(category: DhikrCategory): List<DhikrItem> {
-        return allManageableItemsFor(category).filter { !settings.disabledDhikrIds.contains(it.id) }
-    }
-
-    fun completedCountFor(category: DhikrCategory): Int {
-        val items = activeItemsFor(category)
-        return items.count { progressByDhikrId[it.id]?.completed == true }
-    }
-
-    fun totalCountFor(category: DhikrCategory): Int = activeItemsFor(category).size
-
-    fun currentCountFor(item: DhikrItem): Int = progressByDhikrId[item.id]?.currentCount ?: 0
-
-    fun isCompleted(item: DhikrItem): Boolean = progressByDhikrId[item.id]?.completed == true
-
-    fun bookmarkedDhikrs(): List<DhikrItem> {
-        val builtIn = BuiltInDhikrs.all
-            .filter { bookmarkIds.contains(it.id) }
-            .map { applyUserTargetCount(it).copy(isBookmarked = true) }
-        val custom = customDhikrs
-            .filter { bookmarkIds.contains(it.id) }
-            .map { it.copy(isBookmarked = true) }
-        return builtIn + custom
-    }
-
-    fun pinnedDhikrs(): List<DhikrItem> {
-        if (settings.pinnedWidgetDhikrIds.isEmpty()) return emptyList()
-        val customMap = customDhikrs.associateBy { it.id }
-        return settings.pinnedWidgetDhikrIds.mapNotNull { id ->
-            val found = BuiltInDhikrs.byId(id) ?: customMap[id]
-            found?.let { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(id)) }
-        }
-    }
-
-    fun itemsForReader(route: AppRoute.Reader): List<DhikrItem> {
-        val raw = when {
-            route.bookmarksOnly -> bookmarkedDhikrs()
-            route.folderId != null -> settings.orderedItems(
-                DhikrCategory.CUSTOM.id,
-                customDhikrs.filter { it.folderId == route.folderId },
-            )
-            route.category == DhikrCategory.CUSTOM -> settings.orderedItems(
-                DhikrCategory.CUSTOM.id,
-                customDhikrs,
-            )
-            else -> activeItemsFor(route.category)
-        }
-        return raw.map { it.copy(isBookmarked = bookmarkIds.contains(it.id)) }
-    }
-}
 
 class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -168,22 +80,14 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     val audioCacheSizeBytes: StateFlow<Long> = audioRepository.cacheSizeBytes
     val collectionDownloadState: StateFlow<CollectionDownloadState?> = audioRepository.collectionDownloadState
 
-    private val updateChecker = GitHubUpdateChecker()
-    private val apkDownloader = ApkUpdateDownloader(appContext)
-    private var updateDownloadJob: Job? = null
-    private var activeUpdateDownloadId: Long = -1L
 
-    private val _updateUiState = MutableStateFlow(
-        UpdateUiState(
-            currentVersion = BuildConfig.VERSION_NAME,
-            currentVersionCode = BuildConfig.VERSION_CODE,
-            lastCheckEpochMs = preferences.getLastUpdateCheckMs(),
-            lastCheckSummary = preferences.getLastUpdateSummary(),
-            downloadedApkPath = preferences.getDownloadedApkPath(),
-            downloadedApkVersion = preferences.getDownloadedApkVersion(),
-        ),
+    private val updateController = AppUpdateController(
+        appContext = appContext,
+        preferences = preferences,
+        scope = viewModelScope,
+        onStatusMessage = { msg -> _statusMessage.value = msg },
     )
-    val updateUiState: StateFlow<UpdateUiState> = _updateUiState.asStateFlow()
+    val updateUiState: StateFlow<UpdateUiState> = updateController.state
 
     private val _currentPeriod = MutableStateFlow(TimeSchedule.currentPeriod())
     private val _todayKey = MutableStateFlow(TimeSchedule.todayDateKey())
@@ -198,6 +102,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    private val _guidedTourState = MutableStateFlow(GuidedTourState())
+    val guidedTourState: StateFlow<GuidedTourState> = _guidedTourState.asStateFlow()
+    private var preTourBackStack: List<AppRoute> = listOf(AppRoute.Home)
+    private var autoTourEvaluatedThisSession = false
+    private var openedFromExternalIntent = false
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val todayProgressFlow = _todayKey.flatMapLatest { dateKey ->
@@ -263,8 +173,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     init {
         DhikrTranslations.init(appContext)
         startClockObserver()
-        cleanupInstalledOrStaleApk()
-        checkForUpdates(manual = false)
+        updateController.cleanupInstalledOrStaleApk()
+        updateController.checkForUpdates(manual = false)
     }
 
     private fun startClockObserver() {
@@ -548,7 +458,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         DhikrReminderWidgetProvider.updateAll(appContext)
-        _statusMessage.value = "Default order restored"
+        val lang = preferences.current().selectedLanguage
+        _statusMessage.value = DhikrTranslations.ui("default_order_restored", lang, "Default order restored")
     }
 
     fun pinDhikrToWidget(dhikr: DhikrItem) {
@@ -595,13 +506,6 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         CustomDuaWidgetProvider.updateAll(appContext)
     }
 
-    fun markTutorialFeaturesSeen(featureKeys: Collection<String>) {
-        if (featureKeys.isEmpty()) return
-        preferences.update { cur ->
-            cur.copy(seenTutorialFeatures = cur.seenTutorialFeatures + featureKeys)
-        }
-    }
-
     fun sendTestNotification() {
         NotificationHelper.showReminder(
             appContext,
@@ -614,16 +518,102 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     fun openFromIntentCategory(categoryId: String?) {
         if (categoryId.isNullOrBlank()) return
         val category = DhikrCategory.entries.firstOrNull { it.id == categoryId } ?: return
+        openedFromExternalIntent = true
         navigateTo(AppRoute.Reader(category = category))
     }
 
     fun openFromIntentDhikrId(dhikrId: String?) {
         if (dhikrId.isNullOrBlank()) return
+        openedFromExternalIntent = true
         val builtIn = BuiltInDhikrs.byId(dhikrId)
         if (builtIn != null) {
-            navigateTo(AppRoute.Reader(category = builtIn.category, initialDhikrId = builtIn.id))
+            val hisnulCat = BuiltInHisnul.hisnulCategoryForDhikrId(builtIn.id)
+            navigateTo(
+                AppRoute.Reader(
+                    category = builtIn.category,
+                    initialDhikrId = builtIn.id,
+                    hisnulCategoryId = hisnulCat?.id,
+                ),
+            )
         } else {
             navigateTo(AppRoute.Reader(category = DhikrCategory.CUSTOM, initialDhikrId = dhikrId))
+        }
+    }
+
+    // ── Animated Interactive Guided Tour (v1.1.0) ────────────────────────────
+
+    fun maybeAutoStartGuidedTour() {
+        if (autoTourEvaluatedThisSession || openedFromExternalIntent) return
+        autoTourEvaluatedThisSession = true
+        if (_guidedTourState.value.isActive) return
+        if (!preferences.shouldAutoShowGuidedTour()) return
+        preTourBackStack = listOf(AppRoute.Home)
+        _guidedTourState.value = GuidedTourState(
+            isActive = true,
+            stepIndex = 0,
+            isManualReplay = false,
+            steps = GuidedTourSteps,
+        )
+        navigateToTourStep(0)
+    }
+
+    fun replayGuidedTour() {
+        // Never resets or clears guidedTourCompletedVersion automatic tracking
+        preTourBackStack = _backStack.value.ifEmpty { listOf(AppRoute.Home) }
+        _guidedTourState.value = GuidedTourState(
+            isActive = true,
+            stepIndex = 0,
+            isManualReplay = true,
+            steps = GuidedTourSteps,
+        )
+        navigateToTourStep(0)
+    }
+
+    fun nextTourStep() {
+        val current = _guidedTourState.value
+        if (!current.isActive) return
+        val nextIdx = current.stepIndex + 1
+        if (nextIdx >= current.steps.size) {
+            finishGuidedTour()
+        } else {
+            _guidedTourState.value = current.copy(stepIndex = nextIdx)
+            navigateToTourStep(nextIdx)
+        }
+    }
+
+    fun previousTourStep() {
+        val current = _guidedTourState.value
+        if (!current.isActive) return
+        val prevIdx = (current.stepIndex - 1).coerceAtLeast(0)
+        if (prevIdx != current.stepIndex) {
+            _guidedTourState.value = current.copy(stepIndex = prevIdx)
+            navigateToTourStep(prevIdx)
+        }
+    }
+
+    fun skipGuidedTour() {
+        endGuidedTour()
+    }
+
+    fun finishGuidedTour() {
+        endGuidedTour()
+    }
+
+    private fun endGuidedTour() {
+        val wasManual = _guidedTourState.value.isManualReplay
+        _guidedTourState.value = GuidedTourState(isActive = false, stepIndex = 0, isManualReplay = false)
+        _backStack.value = preTourBackStack.ifEmpty { listOf(AppRoute.Home) }
+        if (!wasManual) {
+            preferences.markGuidedTourCompleted()
+        }
+    }
+
+    private fun navigateToTourStep(index: Int) {
+        val step = _guidedTourState.value.steps.getOrNull(index) ?: return
+        _backStack.value = if (step.route == AppRoute.Home) {
+            listOf(AppRoute.Home)
+        } else {
+            listOf(AppRoute.Home, step.route)
         }
     }
 
@@ -778,371 +768,28 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ── GitHub In-App Update Checker ──────────────────────────────────────────
 
-    private fun cleanupInstalledOrStaleApk() {
-        val savedPath = preferences.getDownloadedApkPath() ?: return
-        val savedVer = preferences.getDownloadedApkVersion() ?: ""
-        val file = File(savedPath)
-        val stillNewer = UpdateParserAndComparator.isNewerVersion(BuildConfig.VERSION_NAME, savedVer)
-        if (!file.exists() || !stillNewer) {
-            apkDownloader.cleanupOldApks(keepPath = null)
-            preferences.clearDownloadedApk()
-            _updateUiState.value = _updateUiState.value.copy(
-                downloadedApkPath = null,
-                downloadedApkVersion = null,
-            )
-        } else {
-            val cachedRelease = GitHubReleaseInfo(
-                tagName = "v$savedVer",
-                versionName = savedVer,
-                releaseTitle = "Version $savedVer",
-                releaseNotes = "",
-                htmlUrl = UpdateConstants.GITHUB_REPO_URL,
-                isDraft = false,
-                isPrerelease = false,
-                apkAssetName = file.name,
-                apkDownloadUrl = null,
-                apkSizeBytes = file.length(),
-            )
-            _updateUiState.value = _updateUiState.value.copy(
-                status = UpdateStatus.ReadyToInstall(
-                    release = cachedRelease,
-                    apkFilePath = savedPath,
-                    waitingForInstallPermission = false,
-                ),
-            )
-        }
-    }
+    // ── GitHub In-App Update Checker (delegated to AppUpdateController) ───────
 
-    fun checkForUpdates(manual: Boolean) {
-        val cur = _updateUiState.value
-        if (cur.status is UpdateStatus.Checking || cur.status is UpdateStatus.Downloading) return
+    fun checkForUpdates(manual: Boolean) = updateController.checkForUpdates(manual)
 
-        val now = System.currentTimeMillis()
-        if (!manual) {
-            val lastCheck = preferences.getLastUpdateCheckMs()
-            if (lastCheck > 0L && (now - lastCheck) < UpdateConstants.AUTO_CHECK_INTERVAL_MS) {
-                return
-            }
-        }
+    fun showUpdateDialog() = updateController.showUpdateDialog()
 
-        _updateUiState.value = cur.copy(
-            status = UpdateStatus.Checking,
-            showUpdateDialog = if (manual) cur.showUpdateDialog else false,
-        )
+    fun dismissUpdateDialogLater() = updateController.dismissUpdateDialogLater()
 
-        viewModelScope.launch {
-            when (val result = updateChecker.fetchLatestRelease()) {
-                is ReleaseFetchResult.Success -> {
-                    val release = result.release
-                    val installed = BuildConfig.VERSION_NAME
-                    val isNewer = UpdateParserAndComparator.evaluateRelease(installed, release)
-                    val summary = if (isNewer) {
-                        "Version ${release.versionName} is available."
-                    } else {
-                        "Up to date (v$installed)."
-                    }
-                    preferences.setUpdateCheckResult(
-                        epochMs = System.currentTimeMillis(),
-                        latestVersion = release.versionName,
-                        summary = summary,
-                    )
+    fun downloadUpdate(release: GitHubReleaseInfo) = updateController.downloadUpdate(release)
 
-                    if (isNewer) {
-                        val dismissed = preferences.getDismissedUpdateVersion()
-                        val alreadyDownloaded = preferences.getDownloadedApkVersion() == release.versionName &&
-                            preferences.getDownloadedApkPath()?.let { File(it).exists() } == true
-                        val nextStatus = if (alreadyDownloaded) {
-                            UpdateStatus.ReadyToInstall(
-                                release = release,
-                                apkFilePath = preferences.getDownloadedApkPath()!!,
-                                waitingForInstallPermission = false,
-                            )
-                        } else {
-                            UpdateStatus.UpdateAvailable(
-                                currentVersion = installed,
-                                release = release,
-                            )
-                        }
-                        val shouldShowDialog = manual || dismissed != release.versionName
-                        _updateUiState.value = _updateUiState.value.copy(
-                            status = nextStatus,
-                            lastCheckEpochMs = System.currentTimeMillis(),
-                            lastCheckSummary = summary,
-                            showUpdateDialog = shouldShowDialog,
-                        )
-                    } else {
-                        _updateUiState.value = _updateUiState.value.copy(
-                            status = UpdateStatus.UpToDate(
-                                currentVersion = installed,
-                                latestVersion = release.versionName,
-                            ),
-                            lastCheckEpochMs = System.currentTimeMillis(),
-                            lastCheckSummary = summary,
-                            showUpdateDialog = false,
-                        )
-                        if (manual) {
-                            val currentLang = preferences.current().selectedLanguage
-                            _statusMessage.value = DhikrTranslations.uiFormat(
-                                "update_uptodate_msg",
-                                currentLang,
-                                "You are on the latest version (v{0}).",
-                                installed,
-                            )
-                        }
-                    }
-                }
+    fun cancelUpdateDownload() = updateController.cancelUpdateDownload()
 
-                is ReleaseFetchResult.NoPublishedRelease -> {
-                    val installed = BuildConfig.VERSION_NAME
-                    val summary = "No published releases found yet (current: v$installed)."
-                    preferences.setUpdateCheckResult(
-                        epochMs = System.currentTimeMillis(),
-                        latestVersion = installed,
-                        summary = summary,
-                    )
-                    _updateUiState.value = _updateUiState.value.copy(
-                        status = UpdateStatus.UpToDate(
-                            currentVersion = installed,
-                            latestVersion = installed,
-                        ),
-                        lastCheckEpochMs = System.currentTimeMillis(),
-                        lastCheckSummary = summary,
-                        showUpdateDialog = false,
-                    )
-                    if (manual) {
-                        val currentLang = preferences.current().selectedLanguage
-                        _statusMessage.value = DhikrTranslations.uiFormat(
-                            "update_no_releases_msg",
-                            currentLang,
-                            "No published releases found yet (current: v{0}).",
-                            installed,
-                        )
-                    }
-                }
+    fun installDownloadedUpdate() = updateController.installDownloadedUpdate()
 
-                is ReleaseFetchResult.Failure -> {
-                    val currentLang = preferences.current().selectedLanguage
-                    _updateUiState.value = _updateUiState.value.copy(
-                        status = UpdateStatus.Error(
-                            message = result.message,
-                            isNetworkError = result.isNetworkError,
-                        ),
-                        showUpdateDialog = false,
-                    )
-                    if (manual) {
-                        _statusMessage.value = com.example.ui.components.localizeUpdateError(
-                            raw = result.message,
-                            isNetworkError = result.isNetworkError,
-                            lang = currentLang,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    fun openUnknownSourcesSettings() = updateController.openUnknownSourcesSettings()
 
-    fun showUpdateDialog() {
-        _updateUiState.value = _updateUiState.value.copy(showUpdateDialog = true)
-    }
-
-    fun dismissUpdateDialogLater() {
-        val status = _updateUiState.value.status
-        val versionToDismiss = when (status) {
-            is UpdateStatus.UpdateAvailable -> status.release.versionName
-            is UpdateStatus.ReadyToInstall -> status.release.versionName
-            else -> null
-        }
-        if (!versionToDismiss.isNullOrBlank()) {
-            preferences.setDismissedUpdateVersion(versionToDismiss)
-        }
-        _updateUiState.value = _updateUiState.value.copy(
-            showUpdateDialog = false,
-            pendingInstallAfterPermission = false,
-        )
-    }
-
-    fun downloadUpdate(release: GitHubReleaseInfo) {
-        updateDownloadJob?.cancel()
-        _updateUiState.value = _updateUiState.value.copy(
-            status = UpdateStatus.Downloading(
-                release = release,
-                progressPercent = 0,
-                bytesDownloaded = 0L,
-                totalBytes = release.apkSizeBytes,
-            ),
-            showUpdateDialog = true,
-        )
-
-        updateDownloadJob = viewModelScope.launch {
-            apkDownloader.downloadApk(release).collect { event ->
-                when (event) {
-                    is ApkDownloadEvent.Started -> {
-                        activeUpdateDownloadId = event.downloadId
-                        preferences.setActiveUpdateDownloadId(event.downloadId)
-                    }
-
-                    is ApkDownloadEvent.Progress -> {
-                        _updateUiState.value = _updateUiState.value.copy(
-                            status = UpdateStatus.Downloading(
-                                release = release,
-                                progressPercent = event.percent,
-                                bytesDownloaded = event.bytesDownloaded,
-                                totalBytes = event.totalBytes,
-                            ),
-                        )
-                    }
-
-                    is ApkDownloadEvent.Completed -> {
-                        activeUpdateDownloadId = -1L
-                        preferences.setActiveUpdateDownloadId(-1L)
-                        preferences.setDownloadedApk(release.versionName, event.apkFile.absolutePath)
-                        _updateUiState.value = _updateUiState.value.copy(
-                            status = UpdateStatus.ReadyToInstall(
-                                release = release,
-                                apkFilePath = event.apkFile.absolutePath,
-                                waitingForInstallPermission = false,
-                            ),
-                            downloadedApkPath = event.apkFile.absolutePath,
-                            downloadedApkVersion = release.versionName,
-                            showUpdateDialog = true,
-                        )
-                        val lang = preferences.current().selectedLanguage
-                        _statusMessage.value = DhikrTranslations.uiFormat(
-                            "update_ready_msg",
-                            lang,
-                            "Update v{0} downloaded and ready to install.",
-                            release.versionName,
-                        )
-                    }
-
-                    is ApkDownloadEvent.Failed -> {
-                        activeUpdateDownloadId = -1L
-                        preferences.setActiveUpdateDownloadId(-1L)
-                        _updateUiState.value = _updateUiState.value.copy(
-                            status = UpdateStatus.Error(
-                                message = event.message,
-                                isNetworkError = true,
-                            ),
-                            showUpdateDialog = false,
-                        )
-                        _statusMessage.value = event.message
-                    }
-                }
-            }
-        }
-    }
-
-    fun cancelUpdateDownload() {
-        updateDownloadJob?.cancel()
-        if (activeUpdateDownloadId > 0L) {
-            apkDownloader.cancelDownload(activeUpdateDownloadId)
-            activeUpdateDownloadId = -1L
-            preferences.setActiveUpdateDownloadId(-1L)
-        }
-        val currentStatus = _updateUiState.value.status
-        val restoredStatus = if (currentStatus is UpdateStatus.Downloading) {
-            UpdateStatus.UpdateAvailable(
-                currentVersion = BuildConfig.VERSION_NAME,
-                release = currentStatus.release,
-            )
-        } else {
-            UpdateStatus.Idle
-        }
-        _updateUiState.value = _updateUiState.value.copy(
-            status = restoredStatus,
-            showUpdateDialog = false,
-        )
-        val lang = preferences.current().selectedLanguage
-        _statusMessage.value = DhikrTranslations.ui(
-            "update_download_cancelled_msg",
-            lang,
-            "Update download cancelled.",
-        )
-    }
-
-    fun installDownloadedUpdate() {
-        val status = _updateUiState.value.status
-        val ready = status as? UpdateStatus.ReadyToInstall ?: return
-        val apkFile = File(ready.apkFilePath)
-        if (!apkFile.exists()) {
-            preferences.clearDownloadedApk()
-            val lang = preferences.current().selectedLanguage
-            _updateUiState.value = _updateUiState.value.copy(
-                status = UpdateStatus.Error(
-                    DhikrTranslations.ui(
-                        "update_apk_missing_msg",
-                        lang,
-                        "Downloaded APK file could not be found. Please download again.",
-                    ),
-                ),
-                downloadedApkPath = null,
-                downloadedApkVersion = null,
-            )
-            return
-        }
-
-        if (!ApkUpdateDownloader.canRequestPackageInstalls(appContext)) {
-            _updateUiState.value = _updateUiState.value.copy(
-                status = ready.copy(waitingForInstallPermission = true),
-                pendingInstallAfterPermission = true,
-                showUpdateDialog = true,
-            )
-            openUnknownSourcesSettings()
-            return
-        }
-
-        launchPackageInstaller(apkFile)
-    }
-
-    fun openUnknownSourcesSettings() {
-        val intent = ApkUpdateDownloader.createUnknownSourcesSettingsIntent(appContext)
-        runCatching {
-            appContext.startActivity(intent)
-        }.onFailure {
-            val lang = preferences.current().selectedLanguage
-            _statusMessage.value = DhikrTranslations.ui(
-                "update_settings_open_err",
-                lang,
-                "Could not open Install Unknown Apps settings.",
-            )
-        }
-    }
-
-    fun onResumeCheckPendingInstall() {
-        val cur = _updateUiState.value
-        if (!cur.pendingInstallAfterPermission) return
-        if (!ApkUpdateDownloader.canRequestPackageInstalls(appContext)) return
-
-        val ready = cur.status as? UpdateStatus.ReadyToInstall ?: return
-        val apkFile = File(ready.apkFilePath)
-        if (!apkFile.exists()) return
-
-        _updateUiState.value = cur.copy(
-            status = ready.copy(waitingForInstallPermission = false),
-            pendingInstallAfterPermission = false,
-        )
-        launchPackageInstaller(apkFile)
-    }
-
-    private fun launchPackageInstaller(apkFile: File) {
-        runCatching {
-            val installIntent = ApkUpdateDownloader.createInstallIntent(appContext, apkFile)
-            appContext.startActivity(installIntent)
-        }.onFailure {
-            val lang = preferences.current().selectedLanguage
-            _statusMessage.value = DhikrTranslations.ui(
-                "update_installer_open_err",
-                lang,
-                "Could not open Android's package installer.",
-            )
-        }
-    }
+    fun onResumeCheckPendingInstall() = updateController.onResumeCheckPendingInstall()
 
     override fun onCleared() {
         super.onCleared()
-        updateDownloadJob?.cancel()
+        updateController.cancelActiveDownload()
         audioPlayer.release()
     }
 }

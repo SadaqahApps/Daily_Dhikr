@@ -146,7 +146,7 @@ fun FolderEditorDialog(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) accent.copy(alpha = 0.30f) else Color(0x1EFFFFFF))
+                                .background(if (selected) accent.copy(alpha = 0.30f) else palette.subtleChipBg)
                                 .border(
                                     width = if (selected) 2.dp else 1.dp,
                                     color = if (selected) accent else palette.cardBorder,
@@ -487,7 +487,7 @@ fun CustomDhikrEditorDialog(
                                         if (cat == null) includeInStreak = false
                                     },
                                     shape = RoundedCornerShape(50),
-                                    color = if (selected) palette.accent else Color(0x20FFFFFF),
+                                    color = if (selected) palette.accent else palette.subtleChipBg,
                                     border = BorderStroke(
                                         1.dp,
                                         if (selected) palette.accent else palette.cardBorder,

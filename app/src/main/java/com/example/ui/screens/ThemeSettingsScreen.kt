@@ -146,7 +146,7 @@ fun ThemeSettingsScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (selected) palette.accent else Color(0x28FFFFFF),
+                                    containerColor = if (selected) palette.accent else palette.subtleChipBg,
                                     contentColor = if (selected) palette.onAccent else palette.primaryText,
                                 ),
                             ) {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,10 +33,11 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +79,8 @@ import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.ArabicFont
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 import com.example.ui.viewmodel.MainUiState
 
 private val MANAGEABLE_CATEGORIES = listOf(
@@ -89,12 +94,14 @@ private val MANAGEABLE_CATEGORIES = listOf(
 fun ManageDhikrScreen(
     initialCategory: DhikrCategory,
     state: MainUiState,
+    activeTourTarget: GuidedTourTargetId? = null,
     onBack: () -> Unit,
     onToggleDhikrEnabled: (String) -> Unit,
     onToggleDhikrStreakIncluded: (DhikrItem) -> Unit,
     onMoveDhikr: (DhikrCategory, String, Int) -> Unit,
     onResetCategoryOrder: (DhikrCategory) -> Unit,
     onSetMorningTahlilTarget: (Int) -> Unit = {},
+    onSetDhikrCounterMode: (dhikrId: String, oneTapComplete: Boolean) -> Unit = { _, _ -> },
     onSaveCustomDhikr: (
         existingId: Long?,
         folderId: Long?,
@@ -129,6 +136,27 @@ fun ManageDhikrScreen(
     val hiddenCount = items.size - enabledCount
     val hasCustomOrder = !state.settings.dhikrOrderMap[selectedCategory.id].isNullOrEmpty()
     val catLabel = DhikrTranslations.ui("cat_${selectedCategory.id}", lang, selectedCategory.shortTitle)
+    val listState = rememberLazyListState()
+    val tourTargetRowId = remember(items) {
+        items.firstOrNull { it.id == "m_la_ilaha_10" }?.id
+            ?: items.firstOrNull { it.targetCount >= 10 }?.id
+            ?: items.firstOrNull()?.id
+    }
+
+    LaunchedEffect(activeTourTarget) {
+        if (activeTourTarget == GuidedTourTargetId.MANAGE_DHIKR_CARD) {
+            selectedCategory = DhikrCategory.MORNING
+        }
+    }
+
+    LaunchedEffect(activeTourTarget, selectedCategory, tourTargetRowId, items.size) {
+        if (activeTourTarget == GuidedTourTargetId.MANAGE_DHIKR_CARD && tourTargetRowId != null) {
+            val targetIdx = items.indexOfFirst { it.id == tourTargetRowId }
+            if (targetIdx >= 0) {
+                listState.animateScrollToItem(targetIdx)
+            }
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -237,6 +265,7 @@ fun ManageDhikrScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -250,7 +279,6 @@ fun ManageDhikrScreen(
                 ) {
                     itemsIndexed(items, key = { _, it -> "${selectedCategory.id}_${it.id}" }) { index, item ->
                         val enabled = !state.settings.disabledDhikrIds.contains(item.id)
-                        val inStreak = state.settings.isDhikrIncludedInStreak(item)
                         val assignedCatId = state.settings.customDhikrPeriodMap[item.id]
                         val assignedLabel = assignedCatId?.let { id ->
                             DhikrCategory.entries.firstOrNull { it.id == id }?.let { c ->
@@ -262,6 +290,10 @@ fun ManageDhikrScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .alpha(if (enabled) 1f else 0.64f)
+                                .tourTarget(
+                                    id = GuidedTourTargetId.MANAGE_DHIKR_CARD,
+                                    enabled = item.id == tourTargetRowId,
+                                )
                                 .testTag("manage_dhikr_row_${item.id}"),
                             shape = RoundedCornerShape(18.dp),
                             contentPadding = PaddingValues(start = 12.dp, end = 10.dp, top = 12.dp, bottom = 6.dp),
@@ -278,7 +310,7 @@ fun ManageDhikrScreen(
                                             .clip(CircleShape)
                                             .background(
                                                 if (enabled) palette.accent.copy(alpha = 0.22f)
-                                                else Color(0x22FFFFFF)
+                                                else palette.subtleChipBg
                                             )
                                             .border(
                                                 1.dp,
@@ -396,7 +428,7 @@ fun ManageDhikrScreen(
                                             Surface(
                                                 onClick = { onSetMorningTahlilTarget(option) },
                                                 shape = RoundedCornerShape(50),
-                                                color = if (selected) palette.accent else Color(0x1EFFFFFF),
+                                                color = if (selected) palette.accent else palette.subtleChipBg,
                                                 border = BorderStroke(
                                                     1.dp,
                                                     if (selected) palette.accent else palette.cardBorder,
@@ -415,6 +447,61 @@ fun ManageDhikrScreen(
                                                     minFontSize = 9.sp,
                                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                                                 )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Individual 10+ count counter mode selector: Tap counter (default) vs 1-tap complete
+                                if (item.targetCount >= 10) {
+                                    val oneTapSelected = state.settings.isOneTapComplete(item.id)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        listOf(
+                                            Triple(false, Icons.Rounded.TouchApp, "counter_mode_tap" to "Tap counter"),
+                                            Triple(true, Icons.Rounded.DoneAll, "counter_mode_done" to "1-tap complete"),
+                                        ).forEach { (isOneTap, icon, labelPair) ->
+                                            val selected = oneTapSelected == isOneTap
+                                            val tagSuffix = if (isOneTap) "done" else "tap"
+                                            Surface(
+                                                onClick = { onSetDhikrCounterMode(item.id, isOneTap) },
+                                                shape = RoundedCornerShape(50),
+                                                color = if (selected) palette.accent else palette.subtleChipBg,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (selected) palette.accent else palette.cardBorder,
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("manage_counter_${tagSuffix}_${item.id}"),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                                                ) {
+                                                    Icon(
+                                                        imageVector = icon,
+                                                        contentDescription = null,
+                                                        tint = if (selected) palette.onAccent else palette.primaryText,
+                                                        modifier = Modifier.size(14.dp),
+                                                    )
+                                                    AutoSizeText(
+                                                        text = DhikrTranslations.ui(labelPair.first, lang, labelPair.second),
+                                                        style = MaterialTheme.typography.labelMedium.copy(
+                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                        ),
+                                                        color = if (selected) palette.onAccent else palette.primaryText,
+                                                        maxLines = 1,
+                                                        minFontSize = 8.5.sp,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -451,47 +538,6 @@ fun ManageDhikrScreen(
                                                 contentDescription = "Move down",
                                                 tint = if (index < items.lastIndex) palette.primaryText else palette.mutedText.copy(alpha = 0.3f),
                                                 modifier = Modifier.size(18.dp),
-                                            )
-                                        }
-                                    }
-
-                                    // Per-dhikr streak toggle pill
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = if (inStreak) palette.streakMorning.copy(alpha = 0.22f) else Color(0x1EFFFFFF),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (inStreak) palette.streakMorning.copy(alpha = 0.65f) else palette.cardBorder,
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f, fill = false)
-                                            .minimumInteractiveComponentSize()
-                                            .clip(RoundedCornerShape(50))
-                                            .clickable { onToggleDhikrStreakIncluded(item) }
-                                            .testTag("manage_streak_toggle_${item.id}"),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.LocalFireDepartment,
-                                                contentDescription = null,
-                                                tint = if (inStreak) palette.streakMorning else palette.mutedText,
-                                                modifier = Modifier.size(14.dp),
-                                            )
-                                            AutoSizeText(
-                                                text = if (inStreak) {
-                                                    DhikrTranslations.ui("in_streak_label", lang, "In streak")
-                                                } else {
-                                                    DhikrTranslations.ui("no_streak_label", lang, "No streak")
-                                                },
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (inStreak) FontWeight.SemiBold else FontWeight.Medium,
-                                                ),
-                                                color = if (inStreak) palette.streakMorning else palette.secondaryText,
-                                                minFontSize = 7.5.sp,
                                             )
                                         }
                                     }

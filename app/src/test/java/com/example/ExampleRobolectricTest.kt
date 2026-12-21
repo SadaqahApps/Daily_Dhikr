@@ -59,7 +59,7 @@ class ExampleRobolectricTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     DhikrTranslations.init(context)
     val builtIns = BuiltInDhikrs.all
-    assertEquals(59, builtIns.size)
+    assertEquals(267, builtIns.size)
     AppLanguage.entries.forEach { lang ->
       val moon = IslamicLunarCalendar.currentMoonInfo(lang, correctionDays = 0)
       assertTrue("Empty Hijri month for ${lang.code}", moon.hijriMonthName.isNotBlank())
@@ -70,10 +70,17 @@ class ExampleRobolectricTest {
       )
       if (!lang.hidesTranslationAndTransliteration) {
         builtIns.forEach { item ->
+          val translated = DhikrTranslations.translationFor(item.id, lang, item.translation)
           assertTrue(
             "Blank translation for ${item.id} in ${lang.code}",
-            DhikrTranslations.translationFor(item.id, lang, item.translation).isNotBlank(),
+            translated.isNotBlank(),
           )
+          if (lang != AppLanguage.ENGLISH && item.translation.isNotBlank()) {
+            assertFalse(
+              "Untranslated English translation fallback for ${item.id} in ${lang.code}",
+              translated == item.translation,
+            )
+          }
           item.wordByWord.filter { !it.isSectionBreak && it.meaning.isNotBlank() }.forEach { word ->
             assertTrue(
               "Blank WBW gloss for '${word.meaning}' in ${lang.code}",

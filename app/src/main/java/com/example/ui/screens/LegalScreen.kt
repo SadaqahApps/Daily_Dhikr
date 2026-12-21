@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -26,10 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Translate
@@ -60,8 +65,59 @@ private data class OpenSourceEntry(
     val name: String,
     val author: String,
     val licence: String,
+    val licenceUrl: String,
     val url: String,
 )
+
+private const val APACHE_2_URL = "https://www.apache.org/licenses/LICENSE-2.0"
+private const val SIL_OFL_URL = "https://scripts.sil.org/OFL"
+private const val CC_BY_4_URL = "https://creativecommons.org/licenses/by/4.0/"
+
+fun openExternalLinkSafely(
+    context: Context,
+    url: String,
+    language: AppLanguage,
+    onShowMessage: (String) -> Unit,
+) {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    val isOnline = cm?.activeNetwork?.let { network ->
+        val caps = cm.getNetworkCapabilities(network)
+        caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    } ?: false
+
+    fun copyToClipboard(message: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(url, url))
+        onShowMessage(message)
+    }
+
+    if (!isOnline) {
+        copyToClipboard(
+            DhikrTranslations.uiFormat(
+                "link_offline_copied_fmt",
+                language,
+                "Offline — link copied: {0}",
+                url,
+            ),
+        )
+        return
+    }
+
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        copyToClipboard(
+            DhikrTranslations.uiFormat(
+                "link_copied_fallback_fmt",
+                language,
+                "Link copied: {0}",
+                url,
+            ),
+        )
+    }
+}
 
 private data class PermissionEntry(
     val name: String,
@@ -85,19 +141,7 @@ fun LegalScreen(
     val context = LocalContext.current
 
     fun openUrl(url: String) {
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            onShowMessage(
-                DhikrTranslations.uiFormat(
-                    "link_open_error_fmt",
-                    language,
-                    "Could not open link: {0}",
-                    url,
-                ),
-            )
-        }
+        openExternalLinkSafely(context, url, language, onShowMessage)
     }
 
     val permissions = listOf(
@@ -140,54 +184,63 @@ fun LegalScreen(
             name = "AndroidX Core KTX, Activity & Lifecycle",
             author = "The Android Open Source Project",
             licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
             url = "https://source.android.com",
         ),
         OpenSourceEntry(
             name = "Jetpack Compose UI, Material 3 & Material Icons",
             author = "The Android Open Source Project",
             licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
             url = "https://developer.android.com/jetpack/compose",
         ),
         OpenSourceEntry(
             name = "AndroidX Room Persistence Library",
             author = "The Android Open Source Project",
             licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
             url = "https://developer.android.com/training/data-storage/room",
         ),
         OpenSourceEntry(
             name = "Kotlin Coroutines",
             author = "JetBrains s.r.o.",
             licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
             url = "https://github.com/Kotlin/kotlinx.coroutines",
         ),
         OpenSourceEntry(
             name = "OkHttp & Logging Interceptor",
             author = "Square, Inc.",
             licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
             url = "https://square.github.io/okhttp/",
         ),
         OpenSourceEntry(
             name = "Retrofit & Moshi",
             author = "Square, Inc.",
             licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
             url = "https://square.github.io/retrofit/",
         ),
         OpenSourceEntry(
             name = "Amiri Arabic Typeface",
             author = "Khaled Hosny & Contributors",
             licence = "SIL Open Font License 1.1",
+            licenceUrl = SIL_OFL_URL,
             url = "https://github.com/aliftype/amiri",
         ),
         OpenSourceEntry(
             name = "Lora Typeface",
             author = "Cyreal",
             licence = "SIL Open Font License 1.1",
+            licenceUrl = SIL_OFL_URL,
             url = "https://fonts.google.com/specimen/Lora",
         ),
         OpenSourceEntry(
             name = "Plus Jakarta Sans Typeface",
             author = "Tokotype",
             licence = "SIL Open Font License 1.1",
+            licenceUrl = SIL_OFL_URL,
             url = "https://fonts.google.com/specimen/Plus+Jakarta+Sans",
         ),
     )
@@ -392,6 +445,10 @@ fun LegalScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         LegalLinkRow(
+                            label = DhikrTranslations.ui("legal_cc_by_label", language, "Creative Commons Attribution 4.0 (CC BY 4.0)"),
+                            onClick = { openUrl(CC_BY_4_URL) },
+                        )
+                        LegalLinkRow(
                             label = "https://opendua.org/licence/audio",
                             onClick = { openUrl("https://opendua.org/licence/audio") },
                         )
@@ -407,7 +464,7 @@ fun LegalScreen(
             item {
                 LegalSectionHeader(
                     DhikrTranslations.ui("legal_sources_header", language, "Islamic Text & Hadith Sources"),
-                    Icons.Rounded.MenuBook,
+                    Icons.AutoMirrored.Rounded.MenuBook,
                 )
                 Spacer(Modifier.height(8.dp))
                 GlassCard(
@@ -539,6 +596,16 @@ fun LegalScreen(
                     contentPadding = PaddingValues(16.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = DhikrTranslations.ui(
+                                "legal_licences_offline_note",
+                                language,
+                                "Licences link to their official pages. When offline, tapping copies the link for later.",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.mutedText,
+                        )
+                        HorizontalDivider(color = palette.divider)
                         openSourceLibraries.forEachIndexed { index, lib ->
                             Column(
                                 modifier = Modifier
@@ -546,7 +613,7 @@ fun LegalScreen(
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { openUrl(lib.url) }
                                     .padding(vertical = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -566,11 +633,42 @@ fun LegalScreen(
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
-                                Text(
-                                    text = "${lib.author} · ${lib.licence}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.mutedText,
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = lib.author,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.mutedText,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Surface(
+                                        onClick = { openUrl(lib.licenceUrl) },
+                                        shape = RoundedCornerShape(50),
+                                        color = palette.accent.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(
+                                                text = lib.licence,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                                color = palette.accent,
+                                            )
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                                contentDescription = null,
+                                                tint = palette.accent,
+                                                modifier = Modifier.size(11.dp),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             if (index < openSourceLibraries.lastIndex) {
                                 HorizontalDivider(color = palette.divider)
@@ -578,14 +676,17 @@ fun LegalScreen(
                         }
 
                         HorizontalDivider(color = palette.divider)
-                        Text(
-                            text = DhikrTranslations.ui(
-                                "legal_opensource_footer",
-                                language,
-                                "Full Apache License 2.0 text: https://www.apache.org/licenses/LICENSE-2.0\nFull SIL Open Font License 1.1 text: https://scripts.sil.org/OFL",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.mutedText,
+                        LegalLinkRow(
+                            label = DhikrTranslations.ui("legal_apache_label", language, "Apache License 2.0"),
+                            onClick = { openUrl(APACHE_2_URL) },
+                        )
+                        LegalLinkRow(
+                            label = DhikrTranslations.ui("legal_ofl_label", language, "SIL Open Font License 1.1"),
+                            onClick = { openUrl(SIL_OFL_URL) },
+                        )
+                        LegalLinkRow(
+                            label = DhikrTranslations.ui("legal_cc_by_label", language, "Creative Commons Attribution 4.0 (CC BY 4.0)"),
+                            onClick = { openUrl(CC_BY_4_URL) },
                         )
                     }
                 }

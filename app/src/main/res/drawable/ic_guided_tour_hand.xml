@@ -1,0 +1,226 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="84dp"
+    android:height="98dp"
+    android:viewportWidth="120"
+    android:viewportHeight="140">
+
+    <!-- Soft ambient drop shadow beneath the pointing hand -->
+    <path
+        android:fillColor="#44070B14"
+        android:pathData="M34,13
+            C38.5,11 45,12.5 47.5,18.5
+            L55.5,41
+            C59,39.5 64,41 66.5,45.5
+            C70,44.5 75.5,46 78,51
+            C82.5,51.5 87.5,55 88.5,61.5
+            L90.5,82
+            C91,92 87,102 80,109
+            L83,121
+            C84,125 80.5,128.5 76,129.5
+            L54,134
+            C49.5,135 46.5,132 45.5,127.5
+            L43.5,116
+            C34,111 26.5,102 22.5,91.5
+            L15.5,73.5
+            C13.5,68 16.5,62 22,60.5
+            C26.5,59.5 31,61.5 34.5,65
+            L37,67.5
+            L28,24
+            C26.8,18.2 29.5,14.8 34,13 Z" />
+
+    <!-- Wrist cuff with 3D cylindrical gradient -->
+    <path
+        android:strokeColor="#FF2E1E15"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4"
+        android:pathData="M43,108 L79,101 L83,118 C83.8,121.8 81,125.2 76.8,126.1 L53.5,131 C49.2,131.8 45.8,129.2 45,125.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="84"
+                android:endY="124"
+                android:startX="43"
+                android:startY="112"
+                android:type="linear">
+                <item android:color="#FFF8F9FC" android:offset="0.0" />
+                <item android:color="#FFDDE4F0" android:offset="0.55" />
+                <item android:color="#FFAAB5C8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cuff button accent -->
+    <path
+        android:fillColor="#FF7E8BA3"
+        android:pathData="M71,114.5 A2.8,2.8 0 1,1 70.99,114.4 Z" />
+
+    <!-- Base palm, thumb & extended index finger silhouette with 3D skin gradient + contrast rim -->
+    <path
+        android:strokeColor="#FF2B1B12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.5"
+        android:pathData="M31,9.5
+            C36,8 42,10.5 44.5,17
+            L53.5,43.5
+            C57.5,41.5 63.5,42.5 66,47.5
+            C70,45.5 76,47 78.5,52.5
+            C83,52.5 88,56 89,62.5
+            L90.5,80.5
+            C91.2,93.5 84.5,105.5 74.5,110.5
+            L51.5,115
+            C39,115.5 27.5,106 22.5,93.5
+            L14,72
+            C11.8,66.2 15,60 20.8,58.6
+            C25.5,57.5 30,60 33.5,64.2
+            L37.5,69.5
+            L25.8,21
+            C24.5,15 26.8,10.8 31,9.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="91"
+                android:endY="98"
+                android:startX="18"
+                android:startY="18"
+                android:type="linear">
+                <item android:color="#FFFFE3C8" android:offset="0.0" />
+                <item android:color="#FFF7C8A0" android:offset="0.38" />
+                <item android:color="#FFE7A474" android:offset="0.72" />
+                <item android:color="#FFC98052" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft warm ambient shadow across the right side of the palm & curled fingers recess -->
+    <path
+        android:pathData="M53,45 C65,43 85,50 88,63 L89,80 C89,93 82,104 71,109 L56,112 C62,99 61,80 51,69 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="89"
+                android:endY="90"
+                android:startX="52"
+                android:startY="56"
+                android:type="linear">
+                <item android:color="#00C47949" android:offset="0.0" />
+                <item android:color="#48B5673B" android:offset="0.65" />
+                <item android:color="#729E522B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Specular ridge highlight along extended index finger & upper palm for 3D volume -->
+    <path
+        android:pathData="M31.5,16.5 C33.5,15.8 36,17 37.2,20.5 L47,55 C44,57 41.5,58 39.5,55.5 L30.2,22 C29.5,19 30,17 31.5,16.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="44"
+                android:endY="58"
+                android:startX="30"
+                android:startY="16"
+                android:type="linear">
+                <item android:color="#78FFF5EB" android:offset="0.0" />
+                <item android:color="#22FFF5EB" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Extended index fingernail with glossy crescent highlight -->
+    <path
+        android:strokeColor="#559C5C38"
+        android:strokeWidth="1.0"
+        android:pathData="M29,12.5 C31.8,10.5 36.2,11.2 38,14.8 C38.8,16.6 38.2,18.8 36.2,19.8 C33.5,20.8 30.2,20 29,17.8 C28.2,16 28.1,13.6 29,12.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="37"
+                android:endY="19"
+                android:startX="29"
+                android:startY="12"
+                android:type="linear">
+                <item android:color="#FFFFF9F4" android:offset="0.0" />
+                <item android:color="#FFF7DFCF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Thumb highlight volume on left side -->
+    <path
+        android:pathData="M18.5,63.5 C22.5,62 27,64.5 31,71.5 L37.5,82.5 C33.5,84.5 28.5,83.5 24,78.5 L18.5,70.5 C16.8,67.5 16.8,64.5 18.5,63.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="36"
+                android:endY="83"
+                android:startX="17"
+                android:startY="64"
+                android:type="linear">
+                <item android:color="#66FFF2E6" android:offset="0.0" />
+                <item android:color="#00FFF2E6" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Curled Middle Finger with 3D spherical shading -->
+    <path
+        android:strokeColor="#995D311A"
+        android:strokeWidth="1.6"
+        android:pathData="M53,46.5 C57.5,43 64.5,44.5 66.5,50.5 L68.5,61 C69.2,65.5 65.5,69.5 61,69.5 C56.5,69.5 53,66 52.5,61.5 L51,51.5 C50.5,49 51.5,47.5 53,46.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="68"
+                android:endY="68"
+                android:startX="52"
+                android:startY="46"
+                android:type="linear">
+                <item android:color="#FFFFDCB9" android:offset="0.0" />
+                <item android:color="#FFEBA878" android:offset="0.55" />
+                <item android:color="#FFC37A4B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Curled Ring Finger -->
+    <path
+        android:strokeColor="#995D311A"
+        android:strokeWidth="1.6"
+        android:pathData="M66.2,49.8 C70.5,47 76.8,48.8 78.2,54.2 L79.8,64.2 C80.3,68.4 76.8,72 72.5,72 C68.2,72 65.2,68.8 64.8,64.5 L63.5,54.8 C63.2,52.2 64.2,50.8 66.2,49.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="79"
+                android:endY="71"
+                android:startX="64"
+                android:startY="49"
+                android:type="linear">
+                <item android:color="#FFFBD1AA" android:offset="0.0" />
+                <item android:color="#FFE39E6D" android:offset="0.58" />
+                <item android:color="#FFBA7244" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Curled Pinky Finger -->
+    <path
+        android:strokeColor="#995D311A"
+        android:strokeWidth="1.6"
+        android:pathData="M78,55.5 C81.8,53.2 87,55.5 88,60.5 L89.2,69.5 C89.5,73.2 86.2,76.4 82.4,76.4 C78.5,76.4 76,73.5 75.8,69.5 L75,60.5 C74.8,58 76,56.5 78,55.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="89"
+                android:endY="76"
+                android:startX="75"
+                android:startY="55"
+                android:type="linear">
+                <item android:color="#FFF4C59B" android:offset="0.0" />
+                <item android:color="#FFD89160" android:offset="0.6" />
+                <item android:color="#FFB16A3E" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle knuckle & palm crease depth lines -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#589C5630"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.6"
+        android:pathData="M31.5,35 C35,34 38.5,33.5 41.5,34.5 M35,51 C39,49.8 43,49.5 46.5,50.5 M36.5,72 C41,77 44,84 44.5,93.5" />
+
+</vector>

@@ -244,7 +244,7 @@ fun BookmarksScreen(
                                 Spacer(Modifier.height(3.dp))
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = Color(0x24FFFFFF),
+                                    color = palette.subtleChipBg,
                                 ) {
                                     val catLabel = DhikrTranslations.ui("cat_${item.category.id}", lang, item.category.shortTitle)
                                     AutoSizeText(

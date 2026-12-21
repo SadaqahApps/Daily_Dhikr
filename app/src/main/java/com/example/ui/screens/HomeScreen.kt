@@ -21,11 +21,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -35,7 +37,6 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
@@ -79,6 +80,8 @@ import com.example.ui.components.RealisticMoonGraphic
 import com.example.ui.components.RealisticSunGraphic
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 import com.example.ui.viewmodel.MainUiState
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -89,6 +92,7 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     state: MainUiState,
+    activeTourTarget: GuidedTourTargetId? = null,
     onNavigate: (AppRoute) -> Unit,
 ) {
     val palette = LocalDhikrPalette.current
@@ -99,9 +103,20 @@ fun HomeScreen(
     }
 
     val lang = state.settings.selectedLanguage
+    val listState = rememberLazyListState()
+    val moreDhikrItemIndex = 1 + 1 + companionCategories.size + 1
+
+    LaunchedEffect(activeTourTarget) {
+        when (activeTourTarget) {
+            GuidedTourTargetId.HOME_START_DAILY -> listState.animateScrollToItem(0)
+            GuidedTourTargetId.HOME_COLLECTIONS -> listState.animateScrollToItem(moreDhikrItemIndex)
+            else -> Unit
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp)
@@ -160,9 +175,8 @@ fun HomeScreen(
                     folderCount = state.folders.size,
                     customCount = state.customDhikrs.size,
                     pinnedCount = state.settings.pinnedWidgetDhikrIds.size,
-                    hiddenCount = state.settings.disabledDhikrIds.size,
                     onAfterSalah = { onNavigate(AppRoute.Reader(DhikrCategory.AFTER_SALAH)) },
-                    onManageDhikr = { onNavigate(AppRoute.ManageDhikr(nowCategory)) },
+                    onMoreAdhkar = { onNavigate(AppRoute.MoreAdhkar) },
                     onBookmarks = { onNavigate(AppRoute.Bookmarks) },
                     onCollections = { onNavigate(AppRoute.Collections) },
                 )
@@ -453,6 +467,7 @@ private fun HeroNowCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
+                    .tourTarget(GuidedTourTargetId.HOME_START_DAILY)
                     .testTag("hero_start_button"),
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
@@ -569,7 +584,7 @@ private fun CompanionDhikrCard(
                 progress = progress,
                 size = 28.dp,
                 strokeWidth = 3.dp,
-                trackColor = Color(0x38FFFFFF),
+                trackColor = palette.trackColor,
                 progressColor = iconTint,
             )
             Spacer(Modifier.width(4.dp))
@@ -757,7 +772,7 @@ private fun YourWeekStreakSection(
                 ) {
                     StreakDot(filled = false, color = palette.mutedText, sizeDp = 9f)
                     AutoSizeText(
-                        text = DhikrTranslations.ui("streak_note", lang, "Not done · After salah is not counted in streaks"),
+                        text = DhikrTranslations.ui("streak_note", lang, "Not done"),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.mutedText,
                         maxLines = 2,
@@ -775,12 +790,13 @@ private fun StreakDot(
     color: Color,
     sizeDp: Float = 10.5f,
 ) {
+    val palette = LocalDhikrPalette.current
     Canvas(modifier = Modifier.size(sizeDp.dp)) {
         if (filled) {
             drawCircle(color = color)
         } else {
             drawCircle(
-                color = Color(0x99CBD5E1),
+                color = if (palette.isLightContainer) Color(0x884A5F52) else Color(0x99CBD5E1),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()),
             )
         }
@@ -811,9 +827,8 @@ private fun MoreDhikrSection(
     folderCount: Int,
     customCount: Int,
     pinnedCount: Int,
-    hiddenCount: Int,
     onAfterSalah: () -> Unit,
-    onManageDhikr: () -> Unit,
+    onMoreAdhkar: () -> Unit,
     onBookmarks: () -> Unit,
     onCollections: () -> Unit,
 ) {
@@ -835,61 +850,58 @@ private fun MoreDhikrSection(
                 MoreRow(
                     icon = Icons.Rounded.VolunteerActivism,
                     title = DhikrTranslations.ui("after_salah_title", lang, "After salah"),
-                    subtitle = DhikrTranslations.ui("after_salah_subtitle", lang, "Obligatory prayer adhkar · not in streak"),
+                    subtitle = DhikrTranslations.ui("after_salah_subtitle", lang, "After every obligatory prayer"),
                     testTag = "more_after_salah",
                     onClick = onAfterSalah,
                 )
                 HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
                 MoreRow(
-                    icon = Icons.Rounded.Tune,
-                    title = DhikrTranslations.ui("manage_dhikr_title", lang, "Manage dhikr lists"),
-                    subtitle = if (hiddenCount > 0) {
-                        DhikrTranslations.uiFormat(
-                            "manage_dhikr_hidden_subtitle",
-                            lang,
-                            "Morning, Evening & Before bed · {0} hidden",
-                            hiddenCount,
-                        )
-                    } else {
-                        DhikrTranslations.ui(
-                            "manage_dhikr_subtitle",
-                            lang,
-                            "Toggle items & add custom dhikrs to daily lists",
-                        )
-                    },
-                    iconTint = palette.streakEvening,
-                    testTag = "more_manage_dhikr",
-                    onClick = onManageDhikr,
-                )
-                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
-                MoreRow(
-                    icon = Icons.Rounded.Bookmark,
-                    title = DhikrTranslations.ui("bookmarks_title", lang, "Bookmarked dhikrs"),
-                    subtitle = if (bookmarkCount == 1) {
-                        DhikrTranslations.ui("bookmarks_subtitle_one", lang, "1 saved remembrance")
-                    } else {
-                        DhikrTranslations.uiFormat("bookmarks_subtitle_many", lang, "{0} saved remembrances", bookmarkCount)
-                    },
-                    iconTint = palette.accent,
-                    testTag = "more_bookmarks",
-                    onClick = onBookmarks,
-                )
-                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
-                MoreRow(
-                    icon = Icons.Rounded.CreateNewFolder,
-                    title = DhikrTranslations.ui("collections_title", lang, "Custom & collections"),
-                    subtitle = DhikrTranslations.uiFormat(
-                        "collections_subtitle_fmt",
+                    icon = Icons.Rounded.AutoStories,
+                    title = DhikrTranslations.ui("more_adhkar_title", lang, "More Adhkar"),
+                    subtitle = DhikrTranslations.ui(
+                        "more_adhkar_subtitle",
                         lang,
-                        "{0} pinned · {1} folders · {2} custom",
-                        pinnedCount,
-                        folderCount,
-                        customCount,
+                        "Travel, Umrah, Hajj, Wellness & more",
                     ),
-                    iconTint = palette.streakBedtime,
-                    testTag = "more_collections",
-                    onClick = onCollections,
+                    iconTint = palette.streakEvening,
+                    testTag = "more_adhkar_categories",
+                    onClick = onMoreAdhkar,
                 )
+                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tourTarget(GuidedTourTargetId.HOME_COLLECTIONS),
+                ) {
+                    MoreRow(
+                        icon = Icons.Rounded.Bookmark,
+                        title = DhikrTranslations.ui("bookmarks_title", lang, "Bookmarked dhikrs"),
+                        subtitle = if (bookmarkCount == 1) {
+                            DhikrTranslations.ui("bookmarks_subtitle_one", lang, "1 saved remembrance")
+                        } else {
+                            DhikrTranslations.uiFormat("bookmarks_subtitle_many", lang, "{0} saved remembrances", bookmarkCount)
+                        },
+                        iconTint = palette.accent,
+                        testTag = "more_bookmarks",
+                        onClick = onBookmarks,
+                    )
+                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
+                    MoreRow(
+                        icon = Icons.Rounded.CreateNewFolder,
+                        title = DhikrTranslations.ui("collections_title", lang, "Custom & collections"),
+                        subtitle = DhikrTranslations.uiFormat(
+                            "collections_subtitle_fmt",
+                            lang,
+                            "{0} pinned · {1} folders · {2} custom",
+                            pinnedCount,
+                            folderCount,
+                            customCount,
+                        ),
+                        iconTint = palette.streakBedtime,
+                        testTag = "more_collections",
+                        onClick = onCollections,
+                    )
+                }
             }
         }
     }
@@ -917,7 +929,7 @@ private fun MoreRow(
             modifier = Modifier
                 .size(42.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0x24FFFFFF)),
+                .background(palette.subtleChipBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -94,13 +93,6 @@ fun StreakHistoryScreen(
     val year = displayCal.get(Calendar.YEAR)
     val month = displayCal.get(Calendar.MONTH)
 
-    val recentHistory = remember(state.streakRecords) {
-        state.streakRecords.values
-            .filter { it.anyDone }
-            .sortedByDescending { it.dateKey }
-            .take(30)
-    }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -140,7 +132,7 @@ fun StreakHistoryScreen(
                         text = DhikrTranslations.ui(
                             "streak_history_sub",
                             lang,
-                            "Morning · Evening · Bedtime (After salah excluded)",
+                            "Morning · Evening · Bedtime",
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedText,
@@ -308,83 +300,6 @@ fun StreakHistoryScreen(
                 }
             }
         }
-
-        // Log header
-        item {
-            Text(
-                text = DhikrTranslations.ui("recent_log", lang, "Recent log"),
-                style = MaterialTheme.typography.headlineSmall,
-                color = palette.primaryText,
-            )
-        }
-
-        if (recentHistory.isEmpty()) {
-            item {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(20.dp),
-                ) {
-                    Text(
-                        text = DhikrTranslations.ui(
-                            "recent_log_empty",
-                            lang,
-                            "Complete your first Morning, Evening, or Bedtime session to start building your streak history.",
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.secondaryText,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        } else {
-            val chipM = DhikrTranslations.ui("chip_m", lang, "M")
-            val chipE = DhikrTranslations.ui("chip_e", lang, "E")
-            val chipB = DhikrTranslations.ui("chip_b", lang, "B")
-            items(recentHistory, key = { it.dateKey }) { day ->
-                val prettyDate = remember(day.dateKey, locale) {
-                    val cal = TimeSchedule.parseDateKey(day.dateKey)
-                    if (cal != null) SimpleDateFormat("EEEE, MMM d", locale).format(cal.time) else day.dateKey
-                }
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            AutoSizeText(
-                                text = prettyDate,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.primaryText,
-                                minFontSize = 10.sp,
-                            )
-                            AutoSizeText(
-                                text = DhikrTranslations.uiFormat(
-                                    "completed_of_3",
-                                    lang,
-                                    "{0}/3 daily adhkar completed",
-                                    day.completedCount,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.mutedText,
-                                minFontSize = 8.sp,
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            StatusChip(chipM, day.morningDone, palette.streakMorning)
-                            StatusChip(chipE, day.eveningDone, palette.streakEvening)
-                            StatusChip(chipB, day.bedtimeDone, palette.streakBedtime)
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -454,30 +369,14 @@ private fun CategoryCountCol(
 
 @Composable
 private fun MiniDot(filled: Boolean, color: Color) {
+    val palette = LocalDhikrPalette.current
     Canvas(modifier = Modifier.size(6.dp)) {
         if (filled) {
             drawCircle(color = color)
         } else {
-            drawCircle(color = Color(0x66CBD5E1), style = Stroke(width = 1.dp.toPx()))
-        }
-    }
-}
-
-@Composable
-private fun StatusChip(letter: String, done: Boolean, color: Color) {
-    Surface(
-        shape = CircleShape,
-        color = if (done) color else Color(0x20FFFFFF),
-    ) {
-        Box(
-            modifier = Modifier.size(26.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            AutoSizeText(
-                text = letter,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (done) Color(0xFF0E1420) else Color(0x99FFFFFF),
-                minFontSize = 7.5.sp,
+            drawCircle(
+                color = if (palette.isLightContainer) Color(0x664A5F52) else Color(0x66CBD5E1),
+                style = Stroke(width = 1.dp.toPx()),
             )
         }
     }
