@@ -61,13 +61,25 @@ object TimeSchedule {
         }
     }
 
-    fun formatTime12Hour(hour24: Int, minute: Int): String {
-        val amPm = if (hour24 < 12) "AM" else "PM"
-        val hour12 = when {
-            hour24 == 0 -> 12
-            hour24 > 12 -> hour24 - 12
-            else -> hour24
+    fun formatTime(hour24: Int, minute: Int, is24Hour: Boolean): String {
+        val safeHour = hour24.coerceIn(0, 23)
+        val safeMinute = minute.coerceIn(0, 59)
+        return if (is24Hour) {
+            String.format(Locale.US, "%02d:%02d", safeHour, safeMinute)
+        } else {
+            formatTime12Hour(safeHour, safeMinute)
         }
-        return String.format(Locale.US, "%d:%02d %s", hour12, minute, amPm)
+    }
+
+    fun formatTime12Hour(hour24: Int, minute: Int): String {
+        val safeHour = hour24.coerceIn(0, 23)
+        val safeMinute = minute.coerceIn(0, 59)
+        val amPm = if (safeHour < 12) "AM" else "PM"
+        val hour12 = when {
+            safeHour == 0 -> 12
+            safeHour > 12 -> safeHour - 12
+            else -> safeHour
+        }
+        return String.format(Locale.US, "%d:%02d %s", hour12, safeMinute, amPm)
     }
 }

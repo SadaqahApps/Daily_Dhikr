@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Danna Fara ko zaɓi na Safiya, Yamma, ko Kafin barci a ƙasa don fara zikiri da gina jerin kwanakinka.",
     "tour_stop_counter_title": "Ƙidaya da bibiyar ci gaba",
     "tour_stop_counter_body": "Danna zoben ƙidaya yayin karatu—katunan da aka gama za su wuce da kansu. Dogon zikiri yana da zaɓin kammalawa da dannawa 1.",
-    "tour_stop_dots_title": "Taswirar ɗigo don saurin tsallakewa",
-    "tour_stop_dots_body": "Danna kowane ɗigo ko ja yatsa a kan layin don tsallakewa nan take zuwa kowane zikiri.",
+    "tour_stop_dots_title": "Jerin ɗigo mai gungurawa",
+    "tour_stop_dots_body": "Ja yatsa gefe zuwa gefe a kan jerin ɗigo mai gungurawa—ko danna kowane ɗigo ko kibiya—don bayyana ƙarin katuna da tsallaka zuwa kowane zikiri cikin sauri.",
     "tour_stop_audio_title": "Sautin karatu da ƙaramin mai kunnawa",
     "tour_stop_audio_body": "Saurari ko ajiye karatu ba tare da intanet ba, ko danna Kunna Duka a sama. Yayin kunnawa, danna Gyara a ƙaramin mai kunnawa don sauri, maimaitawa da lokaci, ko ↓ don rage girmansa.",
     "tour_stop_manage_title": "Sarrafa zikirin yau da kullum",
-    "tour_stop_manage_body": "Kunna ko ɓoye zikiri, sake tsarawa da kibiyoyin ↑/↓, saita Tahlil na Safiya zuwa 10× ko 100×, sannan ka zaɓi ƙidaya ko kammalawa da dannawa 1 don ƙidaya da yatsu.",
-    "tour_stop_collections_title": "Alamomin shafi da tarin addu'o'i",
-    "tour_stop_collections_body": "Buɗe addu'o'in da ka adana a kowane lokaci kuma ka tsara manyan fayiloli ko addu'o'in widget a nan."
+    "tour_stop_manage_body": "Kunna ko ɓoye zikiri, ja hannun don sake tsarawa, saita Tahlil na Safiya zuwa 10× ko 100×, sannan ka zaɓi ƙidaya ko kammalawa da dannawa 1 don ƙidaya da yatsu.",
+    "tour_stop_collections_title": "Ƙirƙiri zikiri na musamman",
+    "tour_stop_collections_body": "Shiga Na musamman da tarin addu’o’i daga Ƙarin zikiri a shafin farko, sannan danna Ƙara Zikiri a nan don ƙirƙirar naka zikiri na musamman da Larabci, fassara, adadi da manyan fayiloli.",
+    "tap_to_complete_btn": "Taɓa don kammalawa",
+    "completed_btn": "An kammala",
+    "exact_alarm_title": "Madaidaicin lokacin tunatarwa",
+    "exact_alarm_sub": "Ba da izinin ƙararrawa da tunatarwa domin sanarwa ta zo daidai mintin da ka zaɓa.",
+    "exact_alarm_allow_btn": "Ba da izinin lokaci daidai",
+    "manage_drag_hint": "Ja hannun da ke kan kowane kati domin sake tsara jerinka",
+    "collections_folders_custom_fmt": "Foldodi {0} · na kanka {1}",
+    "bookmarks_saved_widget_fmt": "An adana {0} · ana nunawa a widget",
+    "widget2_bookmarked_fmt": "Adanannu ({0}): {1}",
+    "widget_bookmarked_available_fmt": "Addu'o'in da aka adana ({0})",
+    "widget2_bookmarked_none": "Adanannu: babu zaɓi",
+    "bookmark_picker_title": "Zaɓi adanannun addu'o'i don widget ({0})",
+    "widget_tag_bookmarked_fmt": "An adana · {0}",
+    "msg_cleared_bookmarks_widget": "An share adanannun addu'o'in widget",
+    "msg_saved_bookmarks_widget_fmt": "An adana addu'o'i {0} don widget"
   },
   "titles": {
     "ayat_kursi": "Ayatul Kursiyyu",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Yana cika 100 na bacci (33 + 33 + 34). Tuna girman Allah yana korar kowace damuwa.",
     "b_qini_adhabaka": "Annabi ﷺ yana sanya hannunsa na dama a ƙarƙashin kumatunsa na dama, ya karanta wannan addu'a sau uku kafin bacci.",
     "b_alhamdulillah_atamana": "Yana gina tawali'u da godiya yayin bacci saboda abinci, wadatarwa da matsuguni mai aminci.",
+    "b_alimal_ghayb": "Annabi ﷺ ya koyar da Abubakar domin ya karanta safe, yamma da lokacin bacci.",
     "s_istighfar_salam": "Duk lokacin da Annabi ﷺ ya sallame sallar farilla, nan take sai ya ce Astaghfirullah sau uku ya karanta wannan.",
     "s_tahlil_la_mania": "Ana karantawa bayan kowace sallar farilla don tabbatar da tauhidi da yarda da ƙaddarar Allah.",
     "s_subhanallah_33": "Sashin tasbihin bayan salla: SubhanAllah 33, Alhamdulillah 33, Allahu Akbar 33 da cika ɗari da La ilaha illallah yana goge ƙananan zunubai ko da sun kai kumfar teku.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "Cikakkiyar addu'ar annabta.",
     "h_prs_huda_tuqa": "Takaitacciya amma cike da ma'ana.",
     "h_prs_four_refuges": "Yana kare ikhlasi da tawali'u.",
-    "h_ref_afiyah_loss": "Roƙon dorewar ni'imar Allah."
+    "h_ref_afiyah_loss": "Roƙon dorewar ni'imar Allah.",
+    "m_alimal_ghayb": "Annabi ﷺ ya koyar da Abubakar domin ya karanta safe, yamma da lokacin bacci."
   }
 }

@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Toca Comenzar o elige Mañana, Tarde o Antes de dormir abajo para iniciar tus recuerdos diarios y mantener tu racha.",
     "tour_stop_counter_title": "Contar y seguir tu progreso",
     "tour_stop_counter_body": "Toca el anillo contador mientras recitas; las tarjetas completadas avanzan automáticamente. Los adhkar largos también permiten completar con 1 toque.",
-    "tour_stop_dots_title": "Mapa rápido de puntos",
-    "tour_stop_dots_body": "Toca cualquier punto o desliza el dedo por la barra para saltar rápidamente a cualquier recuerdo de tu sesión.",
+    "tour_stop_dots_title": "Menú desplazable de puntos",
+    "tour_stop_dots_body": "Desliza lateralmente por la barra desplazable de puntos—o toca cualquier punto o flecha—para mostrar más tarjetas y saltar rápidamente a cualquier recuerdo.",
     "tour_stop_audio_title": "Audio de recitación y minirreproductor",
     "tour_stop_audio_body": "Reproduce o guarda grabaciones sin conexión, o usa Reproducir todo arriba. Al reproducir, toca Ajustar en el minirreproductor para velocidad, repetición y temporizador, o ↓ para minimizar.",
     "tour_stop_manage_title": "Gestionar Adhkar diarios",
-    "tour_stop_manage_body": "Activa o desactiva elementos, reordena con las flechas ↑/↓, cambia el Tahlil matutino entre 10× o 100× y elige contador por toques o completar con 1 toque.",
-    "tour_stop_collections_title": "Marcadores y colecciones",
-    "tour_stop_collections_body": "Abre tus marcadores guardados en cualquier momento y organiza carpetas propias o súplicas fijadas al widget."
+    "tour_stop_manage_body": "Activa o desactiva elementos, arrastra el controlador para reordenar, cambia el Tahlil matutino entre 10× o 100× y elige contador por toques o completar con 1 toque.",
+    "tour_stop_collections_title": "Crear dhikr personalizado",
+    "tour_stop_collections_body": "Accede a Personalizados y colecciones desde Más dhikr en Inicio y toca Añadir dhikr aquí para crear tu propio dhikr personal con árabe, traducción, meta de repeticiones y carpetas.",
+    "tap_to_complete_btn": "Toca para completar",
+    "completed_btn": "Completado",
+    "exact_alarm_title": "Hora exacta de recordatorios",
+    "exact_alarm_sub": "Permite Alarmas y recordatorios para que las notificaciones lleguen en el minuto exacto que elijas.",
+    "exact_alarm_allow_btn": "Permitir hora exacta",
+    "manage_drag_hint": "Arrastra el controlador de cualquier tarjeta para reordenar tu lista",
+    "collections_folders_custom_fmt": "{0} carpeta(s) · {1} propio(s)",
+    "bookmarks_saved_widget_fmt": "{0} guardados · en el widget",
+    "widget2_bookmarked_fmt": "Guardados ({0}): {1}",
+    "widget_bookmarked_available_fmt": "Súplicas guardadas disponibles ({0})",
+    "widget2_bookmarked_none": "Guardados: ninguno seleccionado",
+    "bookmark_picker_title": "Marcadores para el widget ({0})",
+    "widget_tag_bookmarked_fmt": "Marcador · {0}",
+    "msg_cleared_bookmarks_widget": "Marcadores del widget borrados",
+    "msg_saved_bookmarks_widget_fmt": "Guardadas {0} súplicas en marcadores para el widget"
   },
   "titles": {
     "ayat_kursi": "Ayat al-Kursi",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Completa el conteo de 100 antes de dormir (33 + 33 + 34). Recordar la grandeza de Alá disuelve toda preocupación.",
     "b_qini_adhabaka": "El Profeta ﷺ colocaba su mano derecha bajo su mejilla derecha y recitaba esta súplica tres veces antes de dormir.",
     "b_alhamdulillah_atamana": "Cultiva profunda humildad y gratitud al acostarse por el alimento, la suficiencia y un techo seguro.",
+    "b_alimal_ghayb": "Enseñada por el Profeta ﷺ a Abu Bakr (que Alá esté complacido con él) para recitarla mañana, tarde y al dormir.",
     "s_istighfar_salam": "Cada vez que el Profeta ﷺ concluía la oración obligatoria, decía de inmediato Astaghfirullah tres veces y recitaba este recuerdo.",
     "s_tahlil_la_mania": "Recitado tras cada oración obligatoria para afirmar el Tawhid absoluto y la plena aceptación del decreto de Alá.",
     "s_subhanallah_33": "Parte del bendito tasbih tras la oración: 33 SubhanAllah, 33 Alhamdulillah, 33 Allahu Akbar y completar cien con La ilaha illallah perdona pecados menores aunque sean como la espuma del mar.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "Súplica profética integral.",
     "h_prs_huda_tuqa": "Breve súplica profética de gran plenitud.",
     "h_prs_four_refuges": "Protege la sinceridad y humildad.",
-    "h_ref_afiyah_loss": "Pide la permanencia del favor de Allah."
+    "h_ref_afiyah_loss": "Pide la permanencia del favor de Allah.",
+    "m_alimal_ghayb": "Enseñada por el Profeta ﷺ a Abu Bakr (que Alá esté complacido con él) para recitarla mañana, tarde y al dormir."
   }
 }

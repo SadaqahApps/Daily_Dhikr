@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,8 +61,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,13 +107,9 @@ fun HomeScreen(
 
     val lang = state.settings.selectedLanguage
     val listState = rememberLazyListState()
-    val moreDhikrItemIndex = 1 + 1 + companionCategories.size + 1
-
     LaunchedEffect(activeTourTarget) {
-        when (activeTourTarget) {
-            GuidedTourTargetId.HOME_START_DAILY -> listState.animateScrollToItem(0)
-            GuidedTourTargetId.HOME_COLLECTIONS -> listState.animateScrollToItem(moreDhikrItemIndex)
-            else -> Unit
+        if (activeTourTarget == GuidedTourTargetId.HOME_START_DAILY) {
+            listState.animateScrollToItem(0)
         }
     }
 
@@ -174,7 +173,6 @@ fun HomeScreen(
                     bookmarkCount = state.bookmarkIds.size,
                     folderCount = state.folders.size,
                     customCount = state.customDhikrs.size,
-                    pinnedCount = state.settings.pinnedWidgetDhikrIds.size,
                     onAfterSalah = { onNavigate(AppRoute.Reader(DhikrCategory.AFTER_SALAH)) },
                     onMoreAdhkar = { onNavigate(AppRoute.MoreAdhkar) },
                     onBookmarks = { onNavigate(AppRoute.Bookmarks) },
@@ -658,7 +656,7 @@ private fun YourWeekStreakSection(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.LocalFireDepartment,
-                            contentDescription = "Current streak",
+                            contentDescription = DhikrTranslations.ui("current_streak", lang, "Current streak"),
                             tint = palette.streakMorning,
                             modifier = Modifier.size(16.dp),
                         )
@@ -675,12 +673,12 @@ private fun YourWeekStreakSection(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.EmojiEvents,
-                            contentDescription = "Perfect 3-of-3 days",
+                            contentDescription = DhikrTranslations.ui("longest_streak", lang, "Longest streak"),
                             tint = palette.streakEvening,
                             modifier = Modifier.size(16.dp),
                         )
                         AutoSizeText(
-                            text = "${state.streakStats.totalPerfectDays}",
+                            text = "${state.streakStats.longestStreakDays}d",
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.primaryText,
                             minFontSize = 8.5.sp,
@@ -734,50 +732,126 @@ private fun YourWeekStreakSection(
                 HorizontalDivider(color = palette.divider)
                 Spacer(Modifier.height(12.dp))
 
-                // 3-dot legend + "History" cue (adapts spacing cleanly for Fold 3)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f),
+                // 3-dot legend + "History" cue; wraps Bedtime ahead of "Not done" on narrower screens
+                val morningLabel = DhikrTranslations.ui("cat_morning", lang, "Morning")
+                val eveningLabel = DhikrTranslations.ui("cat_evening", lang, "Evening")
+                val bedtimeLabel = DhikrTranslations.ui("cat_bedtime", lang, "Bedtime")
+                val notDoneLabel = DhikrTranslations.ui("streak_note", lang, "Not done")
+                val historyLabel = DhikrTranslations.ui("history", lang, "History")
+                val labelSmallStyle = MaterialTheme.typography.labelSmall
+                val historyStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                val textMeasurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val wrapBedtime = remember(
+                        maxWidth,
+                        morningLabel,
+                        eveningLabel,
+                        bedtimeLabel,
+                        historyLabel,
+                        labelSmallStyle,
+                        historyStyle,
+                        density,
                     ) {
-                        LegendDot(color = palette.streakMorning, label = DhikrTranslations.ui("cat_morning", lang, "Morning"))
-                        LegendDot(color = palette.streakEvening, label = DhikrTranslations.ui("cat_evening", lang, "Evening"))
-                        LegendDot(color = palette.streakBedtime, label = DhikrTranslations.ui("cat_bedtime", lang, "Bedtime"))
+                        with(density) {
+                            val dotExtraPx = (8.dp + 4.dp).toPx()
+                            val morningPx = dotExtraPx + textMeasurer.measure(
+                                morningLabel,
+                                style = labelSmallStyle,
+                                maxLines = 1,
+                                softWrap = false,
+                            ).size.width
+                            val eveningPx = dotExtraPx + textMeasurer.measure(
+                                eveningLabel,
+                                style = labelSmallStyle,
+                                maxLines = 1,
+                                softWrap = false,
+                            ).size.width
+                            val bedtimePx = dotExtraPx + textMeasurer.measure(
+                                bedtimeLabel,
+                                style = labelSmallStyle,
+                                maxLines = 1,
+                                softWrap = false,
+                            ).size.width
+                            val historyPx = (15.dp + 6.dp).toPx() + textMeasurer.measure(
+                                historyLabel,
+                                style = historyStyle,
+                                maxLines = 1,
+                                softWrap = false,
+                            ).size.width
+                            val gapsAndSafetyPx = (8.dp * 2 + 6.dp).toPx()
+                            val totalSingleRowPx = morningPx + eveningPx + bedtimePx + historyPx + gapsAndSafetyPx
+                            totalSingleRowPx > maxWidth.toPx()
+                        }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AutoSizeText(
-                            text = DhikrTranslations.ui("history", lang, "History"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.accent,
-                            fontWeight = FontWeight.SemiBold,
-                            minFontSize = 7.5.sp,
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = "Open streak history",
-                            tint = palette.accent,
-                            modifier = Modifier.size(15.dp),
-                        )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                LegendDot(color = palette.streakMorning, label = morningLabel)
+                                LegendDot(color = palette.streakEvening, label = eveningLabel)
+                                if (!wrapBedtime) {
+                                    LegendDot(
+                                        color = palette.streakBedtime,
+                                        label = bedtimeLabel,
+                                        modifier = Modifier.testTag("your_week_legend_bedtime"),
+                                    )
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AutoSizeText(
+                                    text = historyLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.accent,
+                                    fontWeight = FontWeight.SemiBold,
+                                    minFontSize = 7.5.sp,
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Open streak history",
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (wrapBedtime) {
+                                LegendDot(
+                                    color = palette.streakBedtime,
+                                    label = bedtimeLabel,
+                                    modifier = Modifier.testTag("your_week_legend_bedtime"),
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.testTag("your_week_legend_not_done"),
+                            ) {
+                                StreakDot(filled = false, color = palette.mutedText, sizeDp = 9f)
+                                AutoSizeText(
+                                    text = notDoneLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.mutedText,
+                                    maxLines = 2,
+                                    minFontSize = 8.sp,
+                                )
+                            }
+                        }
                     }
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    StreakDot(filled = false, color = palette.mutedText, sizeDp = 9f)
-                    AutoSizeText(
-                        text = DhikrTranslations.ui("streak_note", lang, "Not done"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.mutedText,
-                        maxLines = 2,
-                        minFontSize = 8.sp,
-                    )
                 }
             }
         }
@@ -804,9 +878,14 @@ private fun StreakDot(
 }
 
 @Composable
-private fun LegendDot(color: Color, label: String) {
+private fun LegendDot(
+    color: Color,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalDhikrPalette.current
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -826,7 +905,6 @@ private fun MoreDhikrSection(
     bookmarkCount: Int,
     folderCount: Int,
     customCount: Int,
-    pinnedCount: Int,
     onAfterSalah: () -> Unit,
     onMoreAdhkar: () -> Unit,
     onBookmarks: () -> Unit,
@@ -869,9 +947,7 @@ private fun MoreDhikrSection(
                 )
                 HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .tourTarget(GuidedTourTargetId.HOME_COLLECTIONS),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     MoreRow(
                         icon = Icons.Rounded.Bookmark,
@@ -890,10 +966,9 @@ private fun MoreDhikrSection(
                         icon = Icons.Rounded.CreateNewFolder,
                         title = DhikrTranslations.ui("collections_title", lang, "Custom & collections"),
                         subtitle = DhikrTranslations.uiFormat(
-                            "collections_subtitle_fmt",
+                            "collections_folders_custom_fmt",
                             lang,
-                            "{0} pinned · {1} folders · {2} custom",
-                            pinnedCount,
+                            "{0} folders · {1} custom",
                             folderCount,
                             customCount,
                         ),

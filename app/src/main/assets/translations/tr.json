@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Günlük zikirlerine başlamak ve serini sürdürmek için Başlat'a dokun veya aşağıdan Sabah, Akşam ya da Uyku Öncesi kartını seç.",
     "tour_stop_counter_title": "Say ve İlerlemeni Takip Et",
     "tour_stop_counter_body": "Okurken sayaç halkasına dokun; tamamlanan kartlar otomatik geçer. Uzun zikirlerde tek dokunuşla tamamlama seçeneği de vardır.",
-    "tour_stop_dots_title": "Hızlı Kaydırma Nokta Haritası",
-    "tour_stop_dots_body": "Oturumdaki herhangi bir zikre hızlıca atlamak için bir noktaya dokun veya parmağını şerit boyunca sürükle.",
+    "tour_stop_dots_title": "Kaydırılabilir Nokta Menüsü",
+    "tour_stop_dots_body": "Daha fazla kartı görmek ve istediğiniz zikre hızlıca atlamak için kaydırılabilir nokta şeridini yana kaydırın—veya herhangi bir noktaya ya da oka dokunun.",
     "tour_stop_audio_title": "Sesli Okuma ve Mini Oynatıcı",
     "tour_stop_audio_body": "Kayıtları burada dinle veya çevrimdışı kaydet ya da yukarıdan Tümünü Oynat'ı kullan. Çalarken mini oynatıcıda hız, tekrar ve uyku zamanlayıcısı için Ayarla'ya, küçültmek için ↓ simgesine dokun.",
     "tour_stop_manage_title": "Günlük Zikirleri Yönet",
-    "tour_stop_manage_body": "Öğeleri açıp kapat, ↑/↓ oklarıyla sırala, Sabah Tehlili'ni 10× veya 100× olarak ayarla ve parmakla sayım için dokunma sayacı ya da tek dokunuşla tamamlamayı seç.",
-    "tour_stop_collections_title": "Yer İmleri ve Koleksiyonlar",
-    "tour_stop_collections_body": "Kaydedilmiş yer imlerini dilediğin zaman aç ve özel klasörlerini veya widget'a sabitlenen duaları burada düzenle."
+    "tour_stop_manage_body": "Öğeleri açıp kapat, yeniden sıralamak için tutamacı sürükle, Sabah Tehlili'ni 10× veya 100× olarak ayarla ve parmakla sayım için dokunma sayacı ya da tek dokunuşla tamamlamayı seç.",
+    "tour_stop_collections_title": "Özel Zikir Oluştur",
+    "tour_stop_collections_body": "Ana sayfadaki Diğer Zikirler bölümünden Özel ve Koleksiyonlar’a girin, ardından Arapça metin, meal, hedef sayı ve klasörlerle kendi kişisel zikrinizi oluşturmak için buradaki Zikir Ekle düğmesine dokunun.",
+    "tap_to_complete_btn": "Tamamlamak için dokunun",
+    "completed_btn": "Tamamlandı",
+    "exact_alarm_title": "Tam zamanlı hatırlatma",
+    "exact_alarm_sub": "Bildirimlerin tam seçtiğiniz dakikada ulaşması için Alarmlar ve hatırlatıcılara izin verin.",
+    "exact_alarm_allow_btn": "Tam zamanlamaya izin ver",
+    "manage_drag_hint": "Listenizi yeniden sıralamak için herhangi bir karttaki tutamacı sürükleyin",
+    "collections_folders_custom_fmt": "{0} klasör · {1} özel",
+    "bookmarks_saved_widget_fmt": "{0} kaydedildi · widget'da gösterilir",
+    "widget2_bookmarked_fmt": "Yer imleri ({0}): {1}",
+    "widget_bookmarked_available_fmt": "Kayıtlı Dualar ({0})",
+    "widget2_bookmarked_none": "Yer imleri: henüz seçilmedi",
+    "bookmark_picker_title": "Widget için Yer İmli Dualar ({0})",
+    "widget_tag_bookmarked_fmt": "Yer imi · {0}",
+    "msg_cleared_bookmarks_widget": "Widget yer imli dualar temizlendi",
+    "msg_saved_bookmarks_widget_fmt": "Widget için {0} yer imli dua kaydedildi"
   },
   "titles": {
     "ayat_kursi": "Âyetü'l-Kürsî",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Yatmadan önceki 100 zikri tamamlar (33 + 33 + 34). Allah'ın büyüklüğünü anmak bütün kaygıları dağıtır.",
     "b_qini_adhabaka": "Peygamber ﷺ sağ elini sağ yanağının altına koyar ve uyumadan önce bu duayı üç kez okurdu.",
     "b_alhamdulillah_atamana": "Yiyecek, rızık ve güvenli bir çatı gibi günlük nimetler için yatarken derin bir tevazu ve şükür kazandırır.",
+    "b_alimal_ghayb": "Peygamberimizin ﷺ sabah, akşam ve yatarken okuması için Ebu Bekir'e öğrettiği duadır.",
     "s_istighfar_salam": "Peygamber ﷺ farz namazı her bitirdiğinde hemen üç kez Estağfirullah der ve bu zikri okurdu.",
     "s_tahlil_la_mania": "Mutlak tevhidi ve Allah'ın takdirine tam rızayı ikrar etmek için her farz namazdan sonra okunur.",
     "s_subhanallah_33": "Namaz sonrası mübarek tesbih: 33 SubhanAllah, 33 Elhamdulillah, 33 Allahu Ekber ve yüzü La ilahe illallah ile tamamlamak deniz köpüğü kadar bile olsa küçük günahları bağışlatır.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "En kapsamlı nebevi dualardan biridir.",
     "h_prs_huda_tuqa": "Kısa ama çok kapsamlı nebevi dua.",
     "h_prs_four_refuges": "İhlas ve huşuyu korur.",
-    "h_ref_afiyah_loss": "Nimet ve afiyetin devamını diler."
+    "h_ref_afiyah_loss": "Nimet ve afiyetin devamını diler.",
+    "m_alimal_ghayb": "Peygamberimizin ﷺ sabah, akşam ve yatarken okuması için Ebu Bekir'e öğrettiği duadır."
   }
 }

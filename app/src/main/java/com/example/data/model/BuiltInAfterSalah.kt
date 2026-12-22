@@ -88,13 +88,23 @@ object BuiltInAfterSalah {
             transliteration = "La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa Huwa 'ala kulli shay'in qadir. La hawla wa la quwwata illa billah, la ilaha illallahu, wa la na'budu illa iyyah, lahun-ni'matu wa lahul-fadlu wa lahuth-thana'ul-hasan, la ilaha illallahu mukhlisina lahud-dina wa law karihal-kafirun.",
             translation = "None has the right to be worshipped except Allah alone, without partner. To Him belongs all sovereignty and all praise, and He is over all things omnipotent. There is no might nor power except through Allah. None has the right to be worshipped except Allah, and we worship none except Him. For Him is all favor, grace, and glorious praise. None has the right to be worshipped except Allah, sincere in devotion to Him even if the disbelievers detest it.",
             wordByWord = listOf(
+                WordMeaning("لَا إِلَٰهَ إِلَّا اللَّهُ", "La ilaha illallah", "no deity except Allah"),
+                WordMeaning("وَحْدَهُ", "wahdahu", "alone"),
+                WordMeaning("لَا شَرِيكَ لَهُ،", "la sharika lah", "without partner"),
+                WordMeaning("لَهُ الْمُلْكُ", "lahul-mulku", "to Him is sovereignty"),
+                WordMeaning("وَلَهُ الْحَمْدُ", "wa lahul-hamdu", "and to Him is praise"),
+                WordMeaning("وَهُوَ", "wa Huwa", "and He is"),
+                WordMeaning("عَلَى كُلِّ شَيْءٍ", "'ala kulli shay'in", "over all things"),
+                WordMeaning("قَدِيرٌ،", "qadir", "omnipotent"),
                 WordMeaning("لَا حَوْلَ وَلَا قُوَّةَ", "la hawla wa la quwwata", "no might nor power"),
-                WordMeaning("إِلَّا بِاللَّهِ", "illa billah", "except through Allah"),
+                WordMeaning("إِلَّا بِاللَّهِ،", "illa billah", "except through Allah"),
+                WordMeaning("لَا إِلَٰهَ إِلَّا اللَّهُ،", "La ilaha illallah", "no deity except Allah"),
                 WordMeaning("وَلَا نَعْبُدُ", "wa la na'budu", "and we worship not"),
-                WordMeaning("إِلَّا إِيَّاهُ", "illa iyyah", "except Him"),
+                WordMeaning("إِلَّا إِيَّاهُ،", "illa iyyah", "except Him"),
                 WordMeaning("لَهُ النِّعْمَةُ", "lahun-ni'matu", "to Him belongs all favor"),
                 WordMeaning("وَلَهُ الْفَضْلُ", "wa lahul-fadlu", "and to Him belongs grace"),
-                WordMeaning("وَلَهُ الثَّنَاءُ الْحَسَنُ", "wa lahuth-thana'ul-hasan", "and glorious praise"),
+                WordMeaning("وَلَهُ الثَّنَاءُ الْحَسَنُ،", "wa lahuth-thana'ul-hasan", "and glorious praise"),
+                WordMeaning("لَا إِلَٰهَ إِلَّا اللَّهُ", "La ilaha illallah", "no deity except Allah"),
                 WordMeaning("مُخْلِصِينَ لَهُ الدِّينَ", "mukhlisina lahud-din", "sincere in devotion to Him"),
                 WordMeaning("وَلَوْ كَرِهَ الْكَافِرُونَ", "wa law karihal-kafirun", "even if disbelievers detest it"),
             ),
@@ -335,6 +345,8 @@ object BuiltInAfterSalah {
             )
             ),
     )
+
+    fun orderKey(prayer: SalahPrayer): String = "${DhikrCategory.AFTER_SALAH.id}_${prayer.id}"
 
     fun itemsFor(prayer: SalahPrayer, sourceItems: List<DhikrItem> = items): List<DhikrItem> {
         val byId = sourceItems.associateBy { it.id }

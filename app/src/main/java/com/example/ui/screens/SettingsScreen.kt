@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,8 +77,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -120,7 +123,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onSendTestNotification: () -> Unit,
-    onSetPinnedWidgetDhikrs: (List<String>) -> Unit,
+    onSetBookmarkedWidgetDhikrs: (List<String>) -> Unit,
     onSetWidgetRotationHours: (Int) -> Unit,
     onOpenManageDhikr: () -> Unit,
     onOpenLanguageSettings: () -> Unit = {},
@@ -145,7 +148,7 @@ fun SettingsScreen(
     val settings = state.settings
     val lang = settings.selectedLanguage
     var activePopup by remember { mutableStateOf<ActiveSettingsPopup?>(null) }
-    var showPinPicker by remember { mutableStateOf(false) }
+    var showBookmarkPicker by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -167,10 +170,10 @@ fun SettingsScreen(
         }
     }
 
-    val widgetCandidates = remember(state.bookmarkIds, state.customDhikrs) {
-        (state.bookmarkedDhikrs() + state.customDhikrs).distinctBy { it.id }
+    val bookmarkedDhikrs = state.bookmarkedDhikrs()
+    val widgetCandidates = remember(state.bookmarkIds, state.customDhikrs, state.settings.morningTahlilTargetCount) {
+        (bookmarkedDhikrs + state.customDhikrs).distinctBy { it.id }
     }
-    val pinnedDhikrs = state.pinnedDhikrs()
 
     val correction = settings.hijriDateCorrectionDays.coerceIn(-3, 3)
     val hijriPreview = remember(lang, correction) {
@@ -294,15 +297,15 @@ fun SettingsScreen(
 
         // Home Screen Widgets (Pop-up)
         item {
-            val widgetSub = if (pinnedDhikrs.isEmpty()) {
+            val widgetSub = if (bookmarkedDhikrs.isEmpty()) {
                 DhikrTranslations.ui("widget_guide_short", lang, "Native widget sizes & setup instructions")
             } else {
                 DhikrTranslations.uiFormat(
-                    "widget2_pinned_fmt",
+                    "widget2_bookmarked_fmt",
                     lang,
-                    "Pinned ({0}): {1}",
-                    pinnedDhikrs.size,
-                    pinnedDhikrs.joinToString(", ") { DhikrTranslations.titleFor(it.id, lang, it.title) },
+                    "Bookmarked ({0}): {1}",
+                    bookmarkedDhikrs.size,
+                    bookmarkedDhikrs.joinToString(", ") { DhikrTranslations.titleFor(it.id, lang, it.title) },
                 )
             }
             SettingsMenuCard(
@@ -334,11 +337,11 @@ fun SettingsScreen(
         item {
             SettingsMenuCard(
                 icon = Icons.Rounded.TouchApp,
-                title = DhikrTranslations.ui("tour_replay_title", lang, "Replay Guided Tour"),
+                title = DhikrTranslations.ui("tour_replay_title", lang, stringResource(R.string.tour_replay_title)),
                 subtitle = DhikrTranslations.ui(
                     "tour_replay_subtitle",
                     lang,
-                    "Interactive walkthrough of Daily Dhikr's key features",
+                    stringResource(R.string.tour_replay_subtitle),
                 ),
                 testTag = "settings_replay_tour_card",
                 onClick = onReplayGuidedTour,
@@ -398,9 +401,9 @@ fun SettingsScreen(
 
         ActiveSettingsPopup.WIDGETS -> WidgetsGuidePopupDialog(
             settings = settings,
-            pinnedDhikrs = pinnedDhikrs,
+            bookmarkedDhikrs = bookmarkedDhikrs,
             lang = lang,
-            onOpenPinPicker = { showPinPicker = true },
+            onOpenBookmarkPicker = { showBookmarkPicker = true },
             onSetWidgetRotationHours = onSetWidgetRotationHours,
             onDismiss = { activePopup = null },
         )
@@ -440,21 +443,21 @@ fun SettingsScreen(
         null -> Unit
     }
 
-    if (showPinPicker) {
-        val draftIds = remember(showPinPicker, settings.pinnedWidgetDhikrIds) {
-            mutableStateListOf<String>().apply { addAll(settings.pinnedWidgetDhikrIds) }
+    if (showBookmarkPicker) {
+        val draftIds = remember(showBookmarkPicker, state.bookmarkIds) {
+            mutableStateListOf<String>().apply { addAll(bookmarkedDhikrs.map { it.id }) }
         }
-        var showAll by remember(showPinPicker) { mutableStateOf(widgetCandidates.isEmpty()) }
+        var showAll by remember(showBookmarkPicker) { mutableStateOf(widgetCandidates.isEmpty()) }
         val listToDisplay = remember(showAll, widgetCandidates) {
             if (showAll) (widgetCandidates + BuiltInDhikrs.all).distinctBy { it.id } else widgetCandidates
         }
 
         AlertDialog(
-            onDismissRequest = { showPinPicker = false },
+            onDismissRequest = { showBookmarkPicker = false },
             containerColor = palette.cardBgElevated,
             title = {
                 AutoSizeText(
-                    text = DhikrTranslations.uiFormat("pin_picker_title", lang, "Pin Duas to Widget ({0})", draftIds.size),
+                    text = DhikrTranslations.uiFormat("bookmark_picker_title", lang, "Bookmark Duas for Widget ({0})", draftIds.size),
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.primaryText,
                     maxLines = 2,
@@ -546,11 +549,7 @@ fun SettingsScreen(
                                                 maxLines = 1,
                                             )
                                             Text(
-                                                text = if (cand.isCustom) {
-                                                    DhikrTranslations.ui("custom_badge", lang, "Custom")
-                                                } else {
-                                                    DhikrTranslations.ui("cat_${cand.category.id}", lang, cand.category.shortTitle)
-                                                },
+                                                text = categoryLabelForDhikr(cand, lang),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = palette.accent,
                                             )
@@ -565,8 +564,8 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        onSetPinnedWidgetDhikrs(draftIds.toList())
-                        showPinPicker = false
+                        onSetBookmarkedWidgetDhikrs(draftIds.toList())
+                        showBookmarkPicker = false
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.accent,
@@ -581,7 +580,7 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPinPicker = false }) {
+                TextButton(onClick = { showBookmarkPicker = false }) {
                     AutoSizeText(
                         text = DhikrTranslations.ui("cancel_btn", lang, "Cancel"),
                         color = palette.secondaryText,
@@ -731,6 +730,8 @@ internal fun ReminderTimeRow(
     onPickTime: () -> Unit,
 ) {
     val palette = LocalDhikrPalette.current
+    val context = LocalContext.current
+    val is24Hour = DateFormat.is24HourFormat(context)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -753,7 +754,7 @@ internal fun ReminderTimeRow(
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, tint = palette.accent, modifier = Modifier.size(15.dp))
                 AutoSizeText(
-                    text = TimeSchedule.formatTime12Hour(hour, minute),
+                    text = TimeSchedule.formatTime(hour, minute, is24Hour),
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.accent,
                     maxLines = 1,

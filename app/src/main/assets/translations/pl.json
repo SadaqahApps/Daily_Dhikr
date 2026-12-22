@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Dotknij Start lub wybierz poniżej Poranek, Wieczór albo Przed snem, aby rozpocząć odmawianie i budować passę.",
     "tour_stop_counter_title": "Liczenie i śledzenie postępów",
     "tour_stop_counter_body": "Stukaj pierścień licznika podczas recytacji — ukończone karty przechodzą dalej automatycznie. Długie adhkar mogą też używać ukończenia 1 stuknięciem.",
-    "tour_stop_dots_title": "Szybki pasek kropek",
-    "tour_stop_dots_body": "Dotknij dowolnej kropki lub przesuń palcem po pasku, aby szybko przeskoczyć do wybranego dhikru.",
+    "tour_stop_dots_title": "Przewijane menu kropek",
+    "tour_stop_dots_body": "Przesuń palcem w bok po przewijanym pasku kropek—lub stuknij dowolną kropkę albo strzałkę—aby odkryć więcej kart i szybko przejść do wybranego dhikr.",
     "tour_stop_audio_title": "Nagrania audio i mini odtwarzacz",
     "tour_stop_audio_body": "Odtwarzaj lub pobieraj nagrania offline albo użyj Odtwórz wszystko u góry. Podczas odtwarzania dotknij Dostosuj na mini odtwarzaczu, aby ustawić prędkość, powtarzanie i wyłącznik czasowy, lub ↓, aby zminimalizować.",
     "tour_stop_manage_title": "Zarządzaj codziennym dhikrem",
-    "tour_stop_manage_body": "Włączaj lub ukrywaj pozycje, zmieniaj kolejność strzałkami ↑/↓, ustaw poranny Tahlil na 10× lub 100× oraz wybierz licznik stuknięć lub ukończenie 1 stuknięciem.",
-    "tour_stop_collections_title": "Zakładki i kolekcje",
-    "tour_stop_collections_body": "Otwieraj zapisane zakładki w dowolnej chwili oraz porządkuj własne foldery i dua przypięte do widżetu."
+    "tour_stop_manage_body": "Włączaj lub ukrywaj pozycje, przeciągnij uchwyt, aby zmienić kolejność, ustaw poranny Tahlil na 10× lub 100× oraz wybierz licznik stuknięć lub ukończenie 1 stuknięciem.",
+    "tour_stop_collections_title": "Utwórz własny dhikr",
+    "tour_stop_collections_body": "Otwórz Własne i kolekcje w sekcji Więcej dhikr na ekranie głównym, a następnie stuknij Dodaj dhikr tutaj, aby utworzyć własny dhikr z tekstem arabskim, tłumaczeniem, liczbą powtórzeń i folderami.",
+    "tap_to_complete_btn": "Dotknij, aby ukończyć",
+    "completed_btn": "Ukończono",
+    "exact_alarm_title": "Dokładna pora przypomnień",
+    "exact_alarm_sub": "Zezwól na alarmy i przypomnienia, aby powiadomienia docierały dokładnie o wybranej minucie.",
+    "exact_alarm_allow_btn": "Zezwól na dokładny czas",
+    "manage_drag_hint": "Przeciągnij uchwyt na dowolnej karcie, aby zmienić kolejność listy",
+    "collections_folders_custom_fmt": "{0} folderów · {1} własnych",
+    "bookmarks_saved_widget_fmt": "{0} zapisanych · na widżecie",
+    "widget2_bookmarked_fmt": "Zapisane ({0}): {1}",
+    "widget_bookmarked_available_fmt": "Zapisane dua na widżet ({0})",
+    "widget2_bookmarked_none": "Zapisane: brak wybranych",
+    "bookmark_picker_title": "Zapisane dua dla widżetu ({0})",
+    "widget_tag_bookmarked_fmt": "Zapisane · {0}",
+    "msg_cleared_bookmarks_widget": "Wyczyszczono zapisane dua widżetu",
+    "msg_saved_bookmarks_widget_fmt": "Zapisano {0} dua na widżet"
   },
   "titles": {
     "ayat_kursi": "Ajat al-Kursi",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Dopełnia 100 przed snem (33 + 33 + 34). Wspominanie wielkości Allaha rozprasza wszelkie zmartwienia.",
     "b_qini_adhabaka": "Prorok ﷺ kładł prawą dłoń pod prawy policzek i recytował tę prośbę trzy razy przed snem.",
     "b_alhamdulillah_atamana": "Rozwija pokorę i wdzięczność przed snem za pożywienie, dostatek i bezpieczny dach nad głową.",
+    "b_alimal_ghayb": "Nauczone przez Proroka ﷺ Abu Bakra do recytowania rano, wieczorem i przed snem.",
     "s_istighfar_salam": "Po każdej obowiązkowej modlitwie Prorok ﷺ od razu mówił trzy razy Astaghfirullah i recytował to wspomnienie.",
     "s_tahlil_la_mania": "Recytowane po każdej obowiązkowej modlitwie dla potwierdzenia absolutnego Tawhidu i zgody z wyrokiem Allaha.",
     "s_subhanallah_33": "Część tasbihu po modlitwie: 33 SubhanAllah, 33 Alhamdulillah, 33 Allahu Akbar i dopełnienie setki przez La ilaha illallah wybacza drobne grzechy nawet jak piana morska.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "Jedna z najpełniejszych suplikacji prorockich.",
     "h_prs_huda_tuqa": "Krótka, lecz niezwykle pełna suplikacja.",
     "h_prs_four_refuges": "Strzeże szczerości i pokory.",
-    "h_ref_afiyah_loss": "Prosi o trwałość Bożych darów."
+    "h_ref_afiyah_loss": "Prosi o trwałość Bożych darów.",
+    "m_alimal_ghayb": "Nauczone przez Proroka ﷺ Abu Bakra do recytowania rano, wieczorem i przed snem."
   }
 }

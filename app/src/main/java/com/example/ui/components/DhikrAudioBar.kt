@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -300,8 +301,15 @@ fun InlineDhikrAudioBar(
         modifier = modifier.fillMaxWidth().testTag("dhikr_audio_bar"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val audioBarInteraction = remember { MutableInteractionSource() }
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = audioBarInteraction,
+                    indication = null,
+                    onClick = {},
+                ),
             shape = RoundedCornerShape(50),
             color = if (isCurrent) palette.accent.copy(alpha = 0.16f) else palette.subtleChipBg,
             border = BorderStroke(

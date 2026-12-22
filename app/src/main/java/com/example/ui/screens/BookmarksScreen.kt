@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,17 +18,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkRemove
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +48,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
@@ -68,17 +63,23 @@ fun BookmarksScreen(
     onBack: () -> Unit,
     onOpenReader: (AppRoute.Reader) -> Unit,
     onToggleBookmark: (String) -> Unit,
-    onPinToWidget: (DhikrItem) -> Unit,
+    onSetDhikrFolders: (dhikrId: String, folderIds: Set<Long>) -> Unit = { _, _ -> },
+    onCreateFolder: (name: String, desc: String, iconKey: String, colorIndex: Int, parentFolderId: Long?) -> Unit = { _, _, _, _, _ -> },
 ) {
     BackHandler(onBack = onBack)
 
     val palette = LocalDhikrPalette.current
     val lang = state.settings.selectedLanguage
-    var selectedFilter by remember { mutableStateOf<DhikrCategory?>(null) }
+    var selectedFilter by remember { mutableStateOf<FolderPickerCategoryFilter>(FolderPickerCategoryFilter.All) }
+    var folderAssignItem by remember { mutableStateOf<DhikrItem?>(null) }
     val allBookmarked = state.bookmarkedDhikrs()
+    val filterCounts = remember(allBookmarked) {
+        FolderPickerCategoryFilter.allFilters.associateWith { filter ->
+            allBookmarked.count { filter.matches(it) }
+        }
+    }
     val filtered = remember(allBookmarked, selectedFilter) {
-        if (selectedFilter == null) allBookmarked
-        else allBookmarked.filter { it.category == selectedFilter }
+        allBookmarked.filter { selectedFilter.matches(it) }
     }
 
     LazyColumn(
@@ -118,7 +119,7 @@ fun BookmarksScreen(
                         minFontSize = 14.sp,
                     )
                     AutoSizeText(
-                        text = DhikrTranslations.uiFormat("bookmarks_saved_fmt", lang, "{0} saved · pin for widget", allBookmarked.size),
+                        text = DhikrTranslations.uiFormat("bookmarks_saved_widget_fmt", lang, "{0} saved · shown on widget", allBookmarked.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.mutedText,
                         maxLines = 1,
@@ -129,48 +130,14 @@ fun BookmarksScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val options: List<Pair<String, DhikrCategory?>> = listOf(
-                    DhikrTranslations.ui("filter_all", lang, "All") to null,
-                    DhikrTranslations.ui("cat_morning", lang, "Morning") to DhikrCategory.MORNING,
-                    DhikrTranslations.ui("cat_evening", lang, "Evening") to DhikrCategory.EVENING,
-                    DhikrTranslations.ui("cat_bedtime", lang, "Bedtime") to DhikrCategory.BEDTIME,
-                    DhikrTranslations.ui("cat_after_salah", lang, "After salah") to DhikrCategory.AFTER_SALAH,
-                    DhikrTranslations.ui("cat_custom", lang, "Custom") to DhikrCategory.CUSTOM,
-                )
-                options.forEach { (label, cat) ->
-                    val selected = selectedFilter == cat
-                    FilterChip(
-                        selected = selected,
-                        onClick = { selectedFilter = cat },
-                        label = {
-                            AutoSizeText(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                minFontSize = 9.sp,
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = palette.cardBg,
-                            labelColor = palette.secondaryText,
-                            selectedContainerColor = palette.accent,
-                            selectedLabelColor = palette.onAccent,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            borderColor = palette.cardBorder,
-                            selectedBorderColor = palette.accent,
-                        ),
-                    )
-                }
-            }
+            CategoryFilterDropdown(
+                selectedFilter = selectedFilter,
+                filterCounts = filterCounts,
+                lang = lang,
+                onSelectFilter = { selectedFilter = it },
+                dropdownTestTag = "bookmarks_category_dropdown",
+                itemTestTagPrefix = "bookmarks_cat_",
+            )
         }
 
         if (filtered.isEmpty()) {
@@ -212,7 +179,6 @@ fun BookmarksScreen(
             }
         } else {
             items(filtered, key = { it.id }) { item ->
-                val isPinned = state.settings.pinnedWidgetDhikrIds.contains(item.id)
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,7 +212,7 @@ fun BookmarksScreen(
                                     shape = RoundedCornerShape(50),
                                     color = palette.subtleChipBg,
                                 ) {
-                                    val catLabel = DhikrTranslations.ui("cat_${item.category.id}", lang, item.category.shortTitle)
+                                    val catLabel = categoryLabelForDhikr(item, lang)
                                     AutoSizeText(
                                         text = "$catLabel · ${item.targetCount}×",
                                         style = MaterialTheme.typography.labelSmall,
@@ -257,14 +223,15 @@ fun BookmarksScreen(
                                     )
                                 }
                             }
+                            val folderCount = state.folderIdsForDhikr(item).size
                             IconButton(
-                                onClick = { onPinToWidget(item) },
-                                modifier = Modifier.testTag("bookmark_pin_${item.id}"),
+                                onClick = { folderAssignItem = item },
+                                modifier = Modifier.testTag("bookmark_folders_${item.id}"),
                             ) {
                                 Icon(
-                                    imageVector = if (isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                                    contentDescription = "Pin to widget",
-                                    tint = if (isPinned) palette.streakBedtime else palette.secondaryText,
+                                    imageVector = if (folderCount > 0) Icons.Rounded.Folder else Icons.Outlined.Folder,
+                                    contentDescription = DhikrTranslations.ui("assign_folders_title", lang, "Add to Folders"),
+                                    tint = if (folderCount > 0) palette.accent else palette.secondaryText,
                                 )
                             }
                             IconButton(
@@ -319,5 +286,20 @@ fun BookmarksScreen(
                 }
             }
         }
+    }
+
+    folderAssignItem?.let { targetItem ->
+        AssignFoldersDialog(
+            dhikrTitle = DhikrTranslations.titleFor(targetItem.id, lang, targetItem.title),
+            folders = state.folders,
+            initialSelectedIds = state.folderIdsForDhikr(targetItem),
+            lang = lang,
+            onCreateFolder = onCreateFolder,
+            onDismiss = { folderAssignItem = null },
+            onSave = { nextIds ->
+                onSetDhikrFolders(targetItem.id, nextIds)
+                folderAssignItem = null
+            },
+        )
     }
 }

@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Taabo Bilow ama hoos ka dooro Subax, Galab, ama Hurdo kahor si aad u bilowdo xuskaaga maalinlaha ah oo aad u dhisto taxanahaaga.",
     "tour_stop_counter_title": "Tiri oo la soco horumarka",
     "tour_stop_counter_body": "Taabo giraan-tiriyaha markaad akhrinayso—kaararka dhammaada si toos ah ayay u gudbaan. Adkaarta dhaadheer waxay kaloo adeegsan karaan hal-taabo dhammaystir.",
-    "tour_stop_dots_title": "Khariidadda dhibcaha degdegga ah",
-    "tour_stop_dots_body": "Taabo dhibic kasta ama farta ku jiid xariijinta si aad si dhakhso ah ugu booddo dikri kasta.",
+    "tour_stop_dots_title": "Liiska dhibcaha la rogmi karo",
+    "tour_stop_dots_body": "Dhinac u mari fartaada xariijinta dhibcaha la rogmi karo—ama taabo dhibic kasta ama fallaar—si aad u daahfurto kaarar dheeraad ah oo aad si degdeg ah ugu booddo dikri kasta.",
     "tour_stop_audio_title": "Codka akhriska iyo ciyaaraha yar",
     "tour_stop_audio_body": "Dhagayso ama kaydi codadka internet la'aan, ama adeegso Dhammaan Daar kore. Marka uu socdo, taabo Hagaaji ee ciyaaraha yar si aad u beddesho xawaaraha, ku-celinta iyo saacadda hurdada, ama ↓ si aad u yarayso.",
     "tour_stop_manage_title": "Maamul adkaarta maalinlaha ah",
-    "tour_stop_manage_body": "Shid ama dami adkaarta, ku kala horraysii fallaaraha ↑/↓, u deji Tahliilka Subaxda 10× ama 100×, oo dooro tiriyaha taabashada ama hal-taabo dhammaystir.",
-    "tour_stop_collections_title": "Calaamadaha iyo ururinnada",
-    "tour_stop_collections_body": "Fur calaamadahaaga kaydsan wakhti kasta oo habeeyo faylal gaar ah ama ducooyinka lagu xiray widget-ka."
+    "tour_stop_manage_body": "Shid ama dami adkaarta, jiid gacanka si aad u kala horraysiiso, u deji Tahliilka Subaxda 10× ama 100×, oo dooro tiriyaha taabashada ama hal-taabo dhammaystir.",
+    "tour_stop_collections_title": "Samee dikri gaar ah",
+    "tour_stop_collections_body": "Ka gal Gaar & ururin qaybta Adkaar dheeraad ah ee bogga hore, ka dibna halkan ku taabo Ku dar dikri si aad u samaysato dikrigaaga gaarka ah oo leh Carabi, tarjumaad, tirada yoolka iyo faylal.",
+    "tap_to_complete_btn": "Taabo si aad u dhammaystirto",
+    "completed_btn": "La dhammeeyay",
+    "exact_alarm_title": "Waqtiga saxda ah ee xusuusiyaha",
+    "exact_alarm_sub": "Oggolow qaylodhaanta iyo xusuusiyaha si ogeysiisyadu kuugu yimaadaan daqiiqadda saxda ah ee aad dooratay.",
+    "exact_alarm_allow_btn": "Oggolow waqti sax ah",
+    "manage_drag_hint": "Jiid gacanka kaarka si aad dib ugu habayso liiskaaga",
+    "collections_folders_custom_fmt": "{0} fayl · {1} gaar",
+    "bookmarks_saved_widget_fmt": "{0} la kaydiyay · waxaa lagu muujiyaa widget",
+    "widget2_bookmarked_fmt": "La kaydiyay ({0}): {1}",
+    "widget_bookmarked_available_fmt": "Ducooyinka la kaydiyay ({0})",
+    "widget2_bookmarked_none": "La kaydiyay: lama dooran",
+    "bookmark_picker_title": "Ducooyinka la kaydiyay ee widget ({0})",
+    "widget_tag_bookmarked_fmt": "La kaydiyay · {0}",
+    "msg_cleared_bookmarks_widget": "La tirtiray ducooyinka la kaydiyay ee widget",
+    "msg_saved_bookmarks_widget_fmt": "La kaydiyay {0} duco ee widget"
   },
   "titles": {
     "ayat_kursi": "Aayatul Kursi",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Waxay dhammaystirtaa 100-ka hurdada ka hor (33 + 33 + 34). Xusuusta weynaanta Alle waxay tirtirtaa welwel kasta.",
     "b_qini_adhabaka": "Nabigu ﷺ wuxuu gacanta midig gelin jiray dhabanka midig hoostiisa oo saddex jeer akhrin jiray ducadan hurdada ka hor.",
     "b_alhamdulillah_atamana": "Waxay beertaa is-dhuldhig iyo mahadnaq hurdada ka hor cuntada, ku fillaanshaha iyo hoyga ammaanka ah.",
+    "b_alimal_ghayb": "Waxaa Nabigu ﷺ baray Abuubakar inuu akhriyo subax, galab iyo marka uu seexanayo.",
     "s_istighfar_salam": "Mar kasta oo Nabigu ﷺ dhameeyo salaadda waajibka ah, isla markiiba saddex jeer ayuu Astaghfirullah oran jiray kadibna akhrin jiray dikrigan.",
     "s_tahlil_la_mania": "Waxaa la akhriyaa salaad kasta kadib si loo qiro tawxiidka buuxa iyo raallinimada qadarka Alle.",
     "s_subhanallah_33": "Qayb ka mid ah tasbiixda salaadda kadib: 33 SubxaanAllaah, 33 Alxamdulillaah, 33 Allaahu Akbar iyo dhammaystirka 100-ka ee Laa ilaaha illallaah waxay dhaaftaa dembiyada yaryar xitaa hadday u egyihiin xumbo badda.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "Duco nabawi ah oo dhammaystiran.",
     "h_prs_huda_tuqa": "Kooban haddana qoto dheer.",
     "h_prs_four_refuges": "Waxay ilaalisaa ikhlaaska iyo khushuuca.",
-    "h_ref_afiyah_loss": "Weydiisashada sii wadista nicmada Alle."
+    "h_ref_afiyah_loss": "Weydiisashada sii wadista nicmada Alle.",
+    "m_alimal_ghayb": "Waxaa Nabigu ﷺ baray Abuubakar inuu akhriyo subax, galab iyo marka uu seexanayo."
   }
 }

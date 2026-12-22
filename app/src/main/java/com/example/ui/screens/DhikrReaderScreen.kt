@@ -40,7 +40,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
@@ -49,7 +48,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TouchApp
@@ -98,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.roundToInt
 import com.example.data.model.AppLanguage
 import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.DhikrCategory
@@ -137,13 +136,14 @@ fun DhikrReaderScreen(
     onResetSingle: (DhikrItem) -> Unit,
     onResetSession: (DhikrCategory) -> Unit,
     onToggleBookmark: (String) -> Unit,
-    onPinToWidget: (DhikrItem) -> Unit,
+    onSetDhikrFolders: (dhikrId: String, folderIds: Set<Long>) -> Unit = { _, _ -> },
+    onCreateFolder: (name: String, desc: String, iconKey: String, colorIndex: Int, parentFolderId: Long?) -> Unit = { _, _, _, _, _ -> },
     onOpenPictureStudio: (DhikrItem) -> Unit = {},
     onDismissBanner: () -> Unit,
     onOpenManage: (DhikrCategory) -> Unit = {},
     onSaveCustomDhikr: (
         existingId: Long?,
-        folderId: Long?,
+        folderIds: Set<Long>,
         title: String,
         arabic: String,
         transliteration: String,
@@ -180,8 +180,15 @@ fun DhikrReaderScreen(
         )
     }
     val rawItems = state.itemsForReader(route)
-    val items = remember(rawItems, isSalahTabbedView, selectedSalahPrayer) {
-        if (isSalahTabbedView) BuiltInAfterSalah.itemsFor(selectedSalahPrayer, rawItems) else rawItems
+    val items = remember(rawItems, isSalahTabbedView, selectedSalahPrayer, state.settings.dhikrOrderMap) {
+        if (isSalahTabbedView) {
+            state.settings.orderedItems(
+                BuiltInAfterSalah.orderKey(selectedSalahPrayer),
+                BuiltInAfterSalah.itemsFor(selectedSalahPrayer, rawItems),
+            )
+        } else {
+            rawItems
+        }
     }
     val initialIndex = remember(route.initialDhikrId, items) {
         if (route.initialDhikrId != null) {
@@ -198,6 +205,8 @@ fun DhikrReaderScreen(
     var isAdvancing by remember(currentIndex) { mutableStateOf(false) }
     var editingCustomDhikr by remember { mutableStateOf<DhikrItem?>(null) }
     var benefitsDialogItem by remember { mutableStateOf<DhikrItem?>(null) }
+    var folderAssignItem by remember { mutableStateOf<DhikrItem?>(null) }
+    var isScrubbingDots by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val pagerState = rememberPagerState(
@@ -206,15 +215,15 @@ fun DhikrReaderScreen(
     )
 
     // Keep currentIndex synced with HorizontalPager swipes
-    LaunchedEffect(pagerState.currentPage) {
-        if (items.isNotEmpty() && pagerState.currentPage != currentIndex) {
+    LaunchedEffect(pagerState.currentPage, isScrubbingDots) {
+        if (!isScrubbingDots && items.isNotEmpty() && pagerState.currentPage != currentIndex) {
             currentIndex = pagerState.currentPage.coerceIn(0, items.lastIndex)
         }
     }
 
-    // Keep pager synced when currentIndex changes programmatically (Dots scrub / Next / Prev / Auto-advance / Play All)
-    LaunchedEffect(currentIndex) {
-        if (items.isEmpty()) return@LaunchedEffect
+    // Keep pager synced when currentIndex changes programmatically (Tap dot / Next / Prev / Auto-advance / Play All)
+    LaunchedEffect(currentIndex, isScrubbingDots) {
+        if (isScrubbingDots || items.isEmpty()) return@LaunchedEffect
         val target = currentIndex.coerceIn(0, items.lastIndex)
         if (pagerState.currentPage != target) {
             pagerState.animateScrollToPage(target)
@@ -701,11 +710,12 @@ fun DhikrReaderScreen(
                 showCounter = showCounter,
                 useOneTapComplete = useOneTapComplete,
                 isCurrentPage = pageIndex == currentIndex,
+                inFolderCount = state.folderIdsForDhikr(pageItem).size,
                 onIncrementTap = { tapForItem(pageItem, pageIndex, completeAllAtOnce = useOneTapComplete) },
                 onResetTap = { onResetSingle(pageItem) },
                 onOpenBenefits = { benefitsDialogItem = pageItem },
                 onToggleBookmark = { onToggleBookmark(pageItem.id) },
-                onPinToWidget = { onPinToWidget(pageItem) },
+                onManageFolders = { folderAssignItem = pageItem },
                 onOpenPictureStudio = { onOpenPictureStudio(pageItem) },
                 onEditCustom = { editingCustomDhikr = pageItem },
                 onToggleAudioPlayPause = { onToggleAudioPlayPause(pageItem) },
@@ -716,27 +726,48 @@ fun DhikrReaderScreen(
             )
         }
 
-        // Interactive sideways scroll dots map strip (tap or drag to scrub through cards)
+        // Interactive sideways scroll dots map strip (drag to scrub cards live in 1:1 sync, tap to jump)
         SidewaysScrollDotsMap(
             items = items,
             currentIndex = currentIndex,
-            isCompleted = { if (showCounter) state.isCompleted(it) else false },
-            onSelectIndex = { targetIdx ->
-                if (targetIdx != currentIndex) {
-                    if (state.settings.hapticFeedback) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    currentIndex = targetIdx
-                }
+            pagerProgressProvider = {
+                pagerState.currentPage + pagerState.currentPageOffsetFraction
             },
-            onScrubIndex = { targetIdx ->
+            isCompleted = { if (showCounter) state.isCompleted(it) else false },
+            isTourDotsHighlighted = activeTourTarget == GuidedTourTargetId.READER_DOTS_MAP,
+            onSelectIndex = { targetIdx ->
                 val clamped = targetIdx.coerceIn(0, items.lastIndex)
                 if (clamped != currentIndex) {
                     if (state.settings.hapticFeedback) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     currentIndex = clamped
-                    scope.launch { pagerState.scrollToPage(clamped) }
+                }
+            },
+            onScrubStart = {
+                isScrubbingDots = true
+            },
+            onScrubFraction = { fraction ->
+                val last = items.lastIndex.coerceAtLeast(0)
+                val exactPage = (fraction.coerceIn(0f, 1f) * last).coerceIn(0f, last.toFloat())
+                val nearestPage = exactPage.roundToInt().coerceIn(0, last)
+                val offsetFraction = (exactPage - nearestPage.toFloat()).coerceIn(-0.5f, 0.5f)
+                if (nearestPage != currentIndex) {
+                    if (state.settings.hapticFeedback) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    currentIndex = nearestPage
+                }
+                scope.launch {
+                    pagerState.scrollToPage(nearestPage, offsetFraction)
+                }
+            },
+            onScrubEnd = { targetIdx ->
+                val clamped = targetIdx.coerceIn(0, items.lastIndex)
+                currentIndex = clamped
+                isScrubbingDots = false
+                scope.launch {
+                    pagerState.animateScrollToPage(clamped)
                 }
             },
             modifier = Modifier
@@ -757,21 +788,38 @@ fun DhikrReaderScreen(
         )
     }
 
+    folderAssignItem?.let { targetItem ->
+        AssignFoldersDialog(
+            dhikrTitle = DhikrTranslations.titleFor(targetItem.id, lang, targetItem.title),
+            folders = state.folders,
+            initialSelectedIds = state.folderIdsForDhikr(targetItem),
+            lang = lang,
+            onCreateFolder = onCreateFolder,
+            onDismiss = { folderAssignItem = null },
+            onSave = { nextIds ->
+                onSetDhikrFolders(targetItem.id, nextIds)
+                folderAssignItem = null
+            },
+        )
+    }
+
     editingCustomDhikr?.let { editItem ->
         val initCat = state.settings.customDhikrPeriodMap[editItem.id]?.let { catId ->
             DhikrCategory.entries.firstOrNull { it.id == catId }
         }
         val initStreak = state.settings.isDhikrIncludedInStreak(editItem)
+        val initFolders = state.folderIdsForDhikr(editItem)
         CustomDhikrEditorDialog(
             folders = state.folders,
+            initialFolderIds = initFolders,
             lang = lang,
             initial = editItem,
             initialAssignedCategory = initCat,
             initialIncludeInStreak = initStreak,
             onDismiss = { editingCustomDhikr = null },
-            onSave = { folderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
+            onSave = { folderIds, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
                 val rawId = editItem.id.removePrefix(DhikrRepository.CUSTOM_PREFIX).toLongOrNull()
-                onSaveCustomDhikr(rawId, folderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak)
+                onSaveCustomDhikr(rawId, folderIds, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak)
                 editingCustomDhikr = null
             },
         )

@@ -130,6 +130,13 @@ class DhikrRepository(
         }
     }
 
+    suspend fun setBookmarks(dhikrIds: List<String>) {
+        val targetSet = dhikrIds.filter { it.isNotBlank() }.distinct().toSet()
+        val currentSet = dao.getBookmarkIdsSync().toSet()
+        currentSet.filterNot { it in targetSet }.forEach { dao.deleteBookmark(it) }
+        targetSet.filterNot { it in currentSet }.forEach { dao.insertBookmark(BookmarkEntity(dhikrId = it)) }
+    }
+
     suspend fun createFolder(
         name: String,
         description: String,
@@ -195,6 +202,10 @@ class DhikrRepository(
         }
     }
 
+    suspend fun updateCustomDhikrFolderId(customId: Long, folderId: Long?) {
+        dao.updateCustomDhikrFolderId(customId, folderId)
+    }
+
     suspend fun deleteCustomDhikr(customId: Long) {
         val fullId = customDhikrId(customId)
         dao.deleteCustomDhikr(customId)
@@ -206,6 +217,9 @@ class DhikrRepository(
                 streakIncludedOverrides = it.streakIncludedOverrides - fullId,
                 dhikrOrderMap = it.dhikrOrderMap.mapValues { (_, ids) -> ids - fullId },
                 pinnedWidgetDhikrIds = it.pinnedWidgetDhikrIds - fullId,
+                folderDhikrIdsMap = it.folderDhikrIdsMap
+                    .mapValues { (_, ids) -> ids - fullId }
+                    .filterValues { list -> list.isNotEmpty() },
             )
         }
     }
@@ -287,13 +301,25 @@ class DhikrRepository(
         return null
     }
 
+    suspend fun getBookmarkedDhikrsSync(): List<DhikrItem> {
+        val bookmarkIds = dao.getBookmarkIdsSync()
+        if (bookmarkIds.isEmpty()) return emptyList()
+        val customMap = dao.getCustomDhikrsSync().associateBy { customDhikrId(it.id) }
+        return bookmarkIds.mapNotNull { id ->
+            BuiltInDhikrs.byId(id)?.copy(isBookmarked = true)
+                ?: customMap[id]?.toDomain(bookmarked = true)
+        }
+    }
+
     suspend fun getAllWidgetCandidateDhikrsSync(): List<DhikrItem> {
         val bookmarkSet = dao.getBookmarkIdsSync().toSet()
-        val customs = dao.getCustomDhikrsSync().map { it.toDomain(it.id.let { id -> bookmarkSet.contains(customDhikrId(id)) }) }
         val bookmarkedBuiltIns = BuiltInDhikrs.all
             .filter { bookmarkSet.contains(it.id) }
             .map { it.copy(isBookmarked = true) }
-        return (customs + bookmarkedBuiltIns).distinctBy { it.id }
+        val customs = dao.getCustomDhikrsSync().map {
+            it.toDomain(bookmarked = bookmarkSet.contains(customDhikrId(it.id)))
+        }
+        return (bookmarkedBuiltIns + customs).distinctBy { it.id }
     }
 
     companion object {

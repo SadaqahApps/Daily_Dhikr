@@ -51,6 +51,9 @@ fun LanguageSettingsScreen(
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onShowMessage: (String) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit = { selected ->
+        onUpdateSettings { it.copy(selectedLanguage = selected) }
+    },
 ) {
     BackHandler(onBack = onBack)
 
@@ -151,7 +154,7 @@ fun LanguageSettingsScreen(
                 borderColor = if (selected) palette.accent else palette.cardBorder,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 onClick = {
-                    onUpdateSettings { it.copy(selectedLanguage = language) }
+                    onSelectLanguage(language)
                     onShowMessage(
                         if (language.hidesTranslationAndTransliteration) {
                             DhikrTranslations.ui(
@@ -177,7 +180,7 @@ fun LanguageSettingsScreen(
                     RadioButton(
                         selected = selected,
                         onClick = {
-                            onUpdateSettings { it.copy(selectedLanguage = language) }
+                            onSelectLanguage(language)
                             onShowMessage(
                                 if (language.hidesTranslationAndTransliteration) {
                                     DhikrTranslations.ui(
@@ -218,20 +221,6 @@ fun LanguageSettingsScreen(
                                 color = palette.mutedText,
                                 maxLines = 1,
                                 minFontSize = 9.sp,
-                            )
-                        }
-                    }
-                    if (language.isRtl) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = palette.cardBgElevated,
-                            border = BorderStroke(0.75.dp, palette.cardBorder),
-                        ) {
-                            Text(
-                                text = "RTL",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.secondaryText,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
                     }

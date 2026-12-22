@@ -1,15 +1,20 @@
 package com.example.ui.tour
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.example.R
 import com.example.data.model.DhikrCategory
 import com.example.ui.navigation.AppRoute
 
@@ -25,16 +30,22 @@ enum class GuidedTourTargetId {
     READER_DOTS_MAP,
     READER_AUDIO,
     MANAGE_DHIKR_CARD,
-    HOME_COLLECTIONS,
+    CUSTOM_DHIKR_ADD,
+}
+
+enum class GuidedTourGesture {
+    TAP,
+    HORIZONTAL_SWIPE,
 }
 
 data class GuidedTourStep(
     val id: GuidedTourTargetId,
     val titleKey: String,
-    val defaultTitle: String,
+    @StringRes val titleRes: Int,
     val bodyKey: String,
-    val defaultBody: String,
+    @StringRes val bodyRes: Int,
     val route: AppRoute,
+    val gesture: GuidedTourGesture = GuidedTourGesture.TAP,
     val anchorFractionX: Float = 0.50f,
     val anchorFractionY: Float = 0.50f,
     val spotlightPaddingDp: Float = 10f,
@@ -57,10 +68,11 @@ val GuidedTourSteps: List<GuidedTourStep> = listOf(
     GuidedTourStep(
         id = GuidedTourTargetId.HOME_START_DAILY,
         titleKey = "tour_stop_home_title",
-        defaultTitle = "Start Your Daily Adhkar",
+        titleRes = R.string.tour_stop_home_title,
         bodyKey = "tour_stop_home_body",
-        defaultBody = "Tap Start or choose Morning, Evening, or Bedtime below to begin your daily remembrances and build your streak.",
+        bodyRes = R.string.tour_stop_home_body,
         route = AppRoute.Home,
+        gesture = GuidedTourGesture.TAP,
         anchorFractionX = 0.52f,
         anchorFractionY = 0.54f,
         spotlightPaddingDp = 10f,
@@ -68,10 +80,11 @@ val GuidedTourSteps: List<GuidedTourStep> = listOf(
     GuidedTourStep(
         id = GuidedTourTargetId.READER_COUNTER,
         titleKey = "tour_stop_counter_title",
-        defaultTitle = "Count & Track Progress",
+        titleRes = R.string.tour_stop_counter_title,
         bodyKey = "tour_stop_counter_body",
-        defaultBody = "Tap the counter ring as you recite—completed cards advance automatically. Long adhkar can also use 1-tap complete.",
+        bodyRes = R.string.tour_stop_counter_body,
         route = AppRoute.Reader(category = DhikrCategory.MORNING),
+        gesture = GuidedTourGesture.TAP,
         anchorFractionX = 0.50f,
         anchorFractionY = 0.52f,
         spotlightPaddingDp = 10f,
@@ -79,21 +92,23 @@ val GuidedTourSteps: List<GuidedTourStep> = listOf(
     GuidedTourStep(
         id = GuidedTourTargetId.READER_DOTS_MAP,
         titleKey = "tour_stop_dots_title",
-        defaultTitle = "Fast-Scroll Dot Map",
+        titleRes = R.string.tour_stop_dots_title,
         bodyKey = "tour_stop_dots_body",
-        defaultBody = "Tap any dot or drag across the strip to jump quickly to any remembrance in your session.",
+        bodyRes = R.string.tour_stop_dots_body,
         route = AppRoute.Reader(category = DhikrCategory.MORNING),
-        anchorFractionX = 0.52f,
-        anchorFractionY = 0.50f,
+        gesture = GuidedTourGesture.HORIZONTAL_SWIPE,
+        anchorFractionX = 0.50f,
+        anchorFractionY = 0.52f,
         spotlightPaddingDp = 8f,
     ),
     GuidedTourStep(
         id = GuidedTourTargetId.READER_AUDIO,
         titleKey = "tour_stop_audio_title",
-        defaultTitle = "Recitation Audio & Mini Player",
+        titleRes = R.string.tour_stop_audio_title,
         bodyKey = "tour_stop_audio_body",
-        defaultBody = "Stream or save recitations offline, or use Play All above. While playing, tap Adjust on the mini player for speed, repeat, and sleep timer, or ↓ to minimize it.",
+        bodyRes = R.string.tour_stop_audio_body,
         route = AppRoute.Reader(category = DhikrCategory.MORNING),
+        gesture = GuidedTourGesture.TAP,
         anchorFractionX = 0.14f,
         anchorFractionY = 0.52f,
         spotlightPaddingDp = 10f,
@@ -101,34 +116,39 @@ val GuidedTourSteps: List<GuidedTourStep> = listOf(
     GuidedTourStep(
         id = GuidedTourTargetId.MANAGE_DHIKR_CARD,
         titleKey = "tour_stop_manage_title",
-        defaultTitle = "Manage Daily Adhkar",
+        titleRes = R.string.tour_stop_manage_title,
         bodyKey = "tour_stop_manage_body",
-        defaultBody = "Toggle items on or off, reorder with ↑/↓ arrows, set Morning Tahlil to 10× or 100×, and choose Tap counter or 1-tap complete for finger counting.",
+        bodyRes = R.string.tour_stop_manage_body,
         route = AppRoute.ManageDhikr(DhikrCategory.MORNING),
+        gesture = GuidedTourGesture.TAP,
         anchorFractionX = 0.36f,
         anchorFractionY = 0.58f,
         spotlightPaddingDp = 8f,
     ),
     GuidedTourStep(
-        id = GuidedTourTargetId.HOME_COLLECTIONS,
+        id = GuidedTourTargetId.CUSTOM_DHIKR_ADD,
         titleKey = "tour_stop_collections_title",
-        defaultTitle = "Bookmarks & Collections",
+        titleRes = R.string.tour_stop_collections_title,
         bodyKey = "tour_stop_collections_body",
-        defaultBody = "Open your saved bookmarks anytime and organize custom folders or pinned widget duas right here.",
-        route = AppRoute.Home,
-        anchorFractionX = 0.48f,
-        anchorFractionY = 0.52f,
-        spotlightPaddingDp = 8f,
+        bodyRes = R.string.tour_stop_collections_body,
+        route = AppRoute.Collections,
+        gesture = GuidedTourGesture.TAP,
+        anchorFractionX = 0.50f,
+        anchorFractionY = 0.54f,
+        spotlightPaddingDp = 10f,
     ),
 )
 
 /**
- * Live coordinate registry mapping [GuidedTourTargetId] to its current window-root [Rect].
- * Uses registration tokens so disposing an outgoing composable never clears a newer page's bounds.
+ * Live coordinate registry mapping [GuidedTourTargetId] to its current window-root [Rect],
+ * plus an optional synchronized horizontal swipe fraction (`0f..1f`) when the tour is
+ * demonstrating the scrolling dot menu gesture.
  */
 class TourTargetRegistry {
     private val boundsMap = mutableStateMapOf<GuidedTourTargetId, Rect>()
     private val ownerTokens = mutableMapOf<GuidedTourTargetId, Any>()
+
+    var dotsMenuSwipeFraction by mutableStateOf<Float?>(null)
 
     fun register(id: GuidedTourTargetId, bounds: Rect, token: Any) {
         if (bounds.width <= 1f || bounds.height <= 1f) return

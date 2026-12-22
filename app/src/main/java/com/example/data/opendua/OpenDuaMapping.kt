@@ -15,7 +15,7 @@ object OpenDuaMapping {
     private val threeQulsNote = "Combined recitation of Surahs Al-Ikhlas, Al-Falaq & An-Nas"
 
     private val map: Map<String, OpenDuaEntryRef> = mapOf(
-        // ── Morning Adhkar (chapter-000027, 21 entries) ──────────────────────
+        // ── Morning Adhkar (chapter-000027, 22 entries) ──────────────────────
         "m_ayat_kursi" to OpenDuaEntryRef("entry-000075"),
         "m_three_quls" to OpenDuaEntryRef(
             entryId = "entry-000076",
@@ -36,6 +36,7 @@ object OpenDuaMapping {
         "m_adada_khalqihi" to OpenDuaEntryRef("entry-000094"),
         "m_ilman_nafian" to OpenDuaEntryRef("entry-000095"),
         "m_afwa_wal_afiyah" to OpenDuaEntryRef("entry-000084"),
+        "m_alimal_ghayb" to OpenDuaEntryRef("entry-000085"),
         "m_bismillah_la_yadurru" to OpenDuaEntryRef("entry-000086"),
         "m_subhanallah_wabihamdihi" to OpenDuaEntryRef("entry-000091"),
         "m_la_ilaha_10" to OpenDuaEntryRef("entry-000092"),
@@ -87,6 +88,7 @@ object OpenDuaMapping {
         "b_takbir_fatimah" to OpenDuaEntryRef(entryId = "entry-000241"), // OD-241.mp3 (2s): اللَّهُ أَكْبَرُ
         "b_qini_adhabaka" to OpenDuaEntryRef("entry-000104"),
         "b_alhamdulillah_atamana" to OpenDuaEntryRef("entry-000108"),
+        "b_alimal_ghayb" to OpenDuaEntryRef("entry-000085"),
 
         // ── After Salah (chapter-000025 + chapter-000024) ─────────────────────
         "s_istighfar_salam" to OpenDuaEntryRef("entry-000066"),
@@ -267,6 +269,81 @@ object OpenDuaMapping {
         "h_dth_placing_grave" to OpenDuaEntryRef("entry-000163"),
         "h_dth_after_burial" to OpenDuaEntryRef("entry-000164"),
         "h_dth_visiting_graves" to OpenDuaEntryRef("entry-000165"),
+
+        // ── More Adhkar: Verified Additional Mappings (Part 1, 7, 8, 9, 10) ──
+        "h_haj_black_stone" to OpenDuaEntryRef("entry-000241"),
+        "h_haj_jamarat" to OpenDuaEntryRef("entry-000241"),
+        "h_haj_slaughter" to OpenDuaEntryRef("entry-000246"),
+        "h_trv_ascend" to OpenDuaEntryRef("entry-000241"),
+        "h_trv_descend" to OpenDuaEntryRef("entry-000240"),
+        "h_ref_munzil_kitab" to OpenDuaEntryRef("entry-000131"),
+
+        "h_soc_greeting_nonmuslim" to OpenDuaEntryRef("entry-000227"),
+        "h_soc_sneeze_nonmuslim" to OpenDuaEntryRef("entry-000188", preferredRecordingId = "recording-000189"),
+        "h_soc_sitting_gathering" to OpenDuaEntryRef("entry-000195"),
+        "h_joy_startled" to OpenDuaEntryRef("entry-000240"),
+        "h_joy_amazed" to OpenDuaEntryRef("entry-000241"),
+        "h_dth_deceased_child" to OpenDuaEntryRef("entry-000161"),
+        "h_dth_janazah_2" to OpenDuaEntryRef("entry-000157"),
+        "h_grt_istighfar_100" to OpenDuaEntryRef("entry-000096"),
+
+        "h_slp_lay_side" to OpenDuaEntryRef("entry-000102"),
+        "h_slp_created_soul" to OpenDuaEntryRef("entry-000103"),
+        "h_slp_seven_heavens" to OpenDuaEntryRef("entry-000107"),
+        "h_slp_alimal_ghayb" to OpenDuaEntryRef("entry-000085"),
+        "h_slp_aslamtu_nafsi" to OpenDuaEntryRef("entry-000111"),
+        "h_slp_turn_night" to OpenDuaEntryRef("entry-000112"),
+        "h_slp_bad_dream" to OpenDuaEntryRef("entry-000138"),
+        "h_nat_donkey" to OpenDuaEntryRef("entry-000138"),
+        "h_nat_dogs" to OpenDuaEntryRef("entry-000138"),
+        "h_nat_nightfall_bismillah" to OpenDuaEntryRef("entry-000009"),
+
+        // ── More Adhkar: Mosque & Adhan ───────────────────────────────────────
+        "h_msq_going" to OpenDuaEntryRef("entry-000019"),
+        "h_msq_entering" to OpenDuaEntryRef("entry-000020"),
+        "h_msq_leaving" to OpenDuaEntryRef("entry-000021"),
+        "h_adh_repeat" to OpenDuaEntryRef("entry-000022"),
+        "h_adh_shahadah" to OpenDuaEntryRef("entry-000023"),
+        "h_adh_salawat" to OpenDuaEntryRef("entry-000053"),
+        "h_adh_after_dua" to OpenDuaEntryRef("entry-000025"),
+
+        // ── More Adhkar: Inside Salah ─────────────────────────────────────────
+        "h_sal_istiftah_baid" to OpenDuaEntryRef("entry-000027"),
+        "h_sal_istiftah_subhanaka" to OpenDuaEntryRef("entry-000028"),
+        "h_sal_istiftah_wajjahtu" to OpenDuaEntryRef("entry-000029"),
+        "h_sal_istiftah_jibrail" to OpenDuaEntryRef("entry-000030"),
+        "h_sal_istiftah_akbar" to OpenDuaEntryRef("entry-000031"),
+        "h_sal_istiftah_nur" to OpenDuaEntryRef("entry-000032"),
+        "h_sal_ruku_azim" to OpenDuaEntryRef("entry-000033"),
+        "h_sal_ruku_subhanaka" to OpenDuaEntryRef("entry-000034"),
+        "h_sal_ruku_subbuhun" to OpenDuaEntryRef("entry-000035"),
+        "h_sal_ruku_laka" to OpenDuaEntryRef("entry-000036"),
+        "h_sal_ruku_jabarut" to OpenDuaEntryRef("entry-000037"),
+        "h_sal_rise_sami" to OpenDuaEntryRef("entry-000038"),
+        "h_sal_rise_rabbana" to OpenDuaEntryRef("entry-000039"),
+        "h_sal_rise_mil" to OpenDuaEntryRef("entry-000040"),
+        "h_sal_istikharah" to OpenDuaEntryRef("entry-000074", preferredVariationId = "religion-life-outcome"),
+        "h_sal_sujud_ala" to OpenDuaEntryRef("entry-000041"),
+        "h_sal_sujud_subhanaka" to OpenDuaEntryRef("entry-000034"),
+        "h_sal_sujud_subbuhun" to OpenDuaEntryRef("entry-000035"),
+        "h_sal_sujud_laka" to OpenDuaEntryRef("entry-000044"),
+        "h_sal_sujud_jabarut" to OpenDuaEntryRef("entry-000037"),
+        "h_sal_sujud_dhanbi" to OpenDuaEntryRef("entry-000046"),
+        "h_sal_sujud_ridaka" to OpenDuaEntryRef("entry-000047"),
+        "h_sal_between_rabbighfir" to OpenDuaEntryRef("entry-000048"),
+        "h_sal_between_full" to OpenDuaEntryRef("entry-000049"),
+        "h_sal_tilawah_1" to OpenDuaEntryRef("entry-000050"),
+        "h_sal_tilawah_2" to OpenDuaEntryRef("entry-000051"),
+        "h_sal_tashahhud" to OpenDuaEntryRef("entry-000052"),
+        "h_sal_salam_4" to OpenDuaEntryRef("entry-000055"),
+        "h_sal_salam_debt" to OpenDuaEntryRef("entry-000056"),
+        "h_sal_salam_zalamtu" to OpenDuaEntryRef("entry-000057"),
+        "h_sal_salam_qaddamtu" to OpenDuaEntryRef("entry-000058"),
+        "h_sal_salam_bukhl" to OpenDuaEntryRef("entry-000060"),
+        "h_sal_salam_jannah" to OpenDuaEntryRef("entry-000061"),
+        "h_sal_salam_ghayb" to OpenDuaEntryRef("entry-000062"),
+        "h_sal_salam_ahad" to OpenDuaEntryRef("entry-000063"),
+        "h_sal_salam_mannan" to OpenDuaEntryRef("entry-000064"),
     )
 
     fun refFor(dhikrId: String): OpenDuaEntryRef? = map[dhikrId]

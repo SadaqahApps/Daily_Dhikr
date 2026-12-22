@@ -8,14 +8,18 @@ import com.example.data.TimeSchedule
 import com.example.data.local.AppDatabase
 import com.example.data.local.AppPreferences
 import com.example.data.local.ProgressEntity
+import com.example.data.model.AppLanguage
 import com.example.data.model.AppSettings
 import com.example.data.model.AppearanceMode
+import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.BuiltInHisnul
 import com.example.data.model.CustomFolder
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.model.DhikrPeriod
+import com.example.data.model.FolderHierarchy
+import com.example.data.model.SalahPrayer
 import com.example.data.model.StreakDay
 import com.example.data.model.StreakStats
 import com.example.data.opendua.AudioPlaybackState
@@ -146,8 +150,27 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val statusMsg = arr[10] as String?
 
         val enrichedCustoms = rawCustoms.map { it.copy(isBookmarked = bookmarks.contains(it.id)) }
-        val countsByFolder = enrichedCustoms.groupingBy { it.folderId }.eachCount()
-        val enrichedFolders = rawFolders.map { it.copy(itemCount = countsByFolder[it.id] ?: 0) }
+        val validFolderIds = rawFolders.map { it.id }.toSet()
+        val customIdsSet = enrichedCustoms.map { it.id }.toSet()
+        val builtInIdsSet = BuiltInDhikrs.all.map { it.id }.toSet()
+        val resolvedParents = rawFolders.associate { folder ->
+            val rawPid = settings.folderParentMap[folder.id]
+            val safePid = if (rawPid != null && rawPid != folder.id && rawPid in validFolderIds) rawPid else null
+            folder.id to safePid
+        }
+        val subfolderCounts = resolvedParents.values.filterNotNull().groupingBy { it }.eachCount()
+        val enrichedFolders = rawFolders.map { folder ->
+            val effectiveCount = FolderHierarchy.effectiveDhikrIdsForFolder(
+                folderId = folder.id,
+                customDhikrs = enrichedCustoms,
+                folderDhikrIdsMap = settings.folderDhikrIdsMap,
+            ).count { id -> id in builtInIdsSet || id in customIdsSet }
+            folder.copy(
+                parentFolderId = resolvedParents[folder.id],
+                itemCount = effectiveCount,
+                subfolderCount = subfolderCounts[folder.id] ?: 0,
+            )
+        }
         val stats = repository.calculateStreakStats(streaks)
 
         MainUiState(
@@ -172,9 +195,14 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         DhikrTranslations.init(appContext)
+        ReminderScheduler.syncAll(appContext, preferences.current())
         startClockObserver()
         updateController.cleanupInstalledOrStaleApk()
         updateController.checkForUpdates(manual = false)
+    }
+
+    fun syncReminders() {
+        ReminderScheduler.syncAll(appContext, preferences.current())
     }
 
     private fun startClockObserver() {
@@ -187,6 +215,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshClock() {
+        refreshSystemLanguage()
         val now = Calendar.getInstance()
         val period = TimeSchedule.currentPeriod(now)
         val today = TimeSchedule.todayDateKey(now)
@@ -197,6 +226,17 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         if (today != _todayKey.value) {
             _todayKey.value = today
         }
+    }
+
+    fun refreshSystemLanguage() {
+        preferences.refreshSystemLanguageIfAutomatic()
+    }
+
+    fun selectLanguage(language: AppLanguage) {
+        preferences.selectLanguage(language)
+        ReminderScheduler.syncAll(appContext, preferences.current())
+        DhikrReminderWidgetProvider.updateAll(appContext)
+        CustomDuaWidgetProvider.updateAll(appContext)
     }
 
     fun navigateTo(route: AppRoute) {
@@ -293,13 +333,27 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleBookmark(dhikrId: String) {
         viewModelScope.launch {
             repository.toggleBookmark(dhikrId)
+            CustomDuaWidgetProvider.syncAllInstancesFromBookmarks(appContext)
         }
     }
 
-    fun createFolder(name: String, description: String, iconKey: String, colorIndex: Int) {
+    fun createFolder(
+        name: String,
+        description: String,
+        iconKey: String,
+        colorIndex: Int,
+        parentFolderId: Long? = null,
+    ) {
         if (name.isBlank()) return
         viewModelScope.launch {
-            repository.createFolder(name, description, iconKey, colorIndex)
+            val newId = repository.createFolder(name, description, iconKey, colorIndex)
+            if (parentFolderId != null) {
+                preferences.update { settings ->
+                    settings.copy(
+                        folderParentMap = settings.folderParentMap + (newId to parentFolderId),
+                    )
+                }
+            }
             val lang = preferences.current().selectedLanguage
             _statusMessage.value = DhikrTranslations.uiFormat(
                 "msg_folder_created_fmt",
@@ -314,6 +368,20 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         if (folder.name.isBlank()) return
         viewModelScope.launch {
             repository.updateFolder(folder)
+            val allFolders = uiState.value.folders
+            val validParent = folder.parentFolderId?.takeIf { candidate ->
+                candidate != folder.id &&
+                    allFolders.any { it.id == candidate } &&
+                    !FolderHierarchy.wouldCreateCycle(folder.id, candidate, allFolders)
+            }
+            preferences.update { settings ->
+                val nextParentMap = if (validParent == null) {
+                    settings.folderParentMap - folder.id
+                } else {
+                    settings.folderParentMap + (folder.id to validParent)
+                }
+                settings.copy(folderParentMap = nextParentMap)
+            }
             val lang = preferences.current().selectedLanguage
             _statusMessage.value = DhikrTranslations.ui("msg_folder_updated", lang, "Collection updated")
         }
@@ -321,9 +389,77 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteFolder(folderId: Long) {
         viewModelScope.launch {
+            preferences.update { settings ->
+                val nextParentMap = FolderHierarchy.reParentMapOnDelete(folderId, settings.folderParentMap)
+                val nextFolderDhikrs = settings.folderDhikrIdsMap - FolderHierarchy.folderKey(folderId)
+                val nextOrderMap = settings.dhikrOrderMap - FolderHierarchy.orderKeyForFolder(folderId)
+                settings.copy(
+                    folderParentMap = nextParentMap,
+                    folderDhikrIdsMap = nextFolderDhikrs,
+                    dhikrOrderMap = nextOrderMap,
+                )
+            }
             repository.deleteFolder(folderId)
             val lang = preferences.current().selectedLanguage
             _statusMessage.value = DhikrTranslations.ui("msg_folder_removed", lang, "Collection removed")
+        }
+    }
+
+    fun setDhikrFolders(dhikrId: String, targetFolderIds: Set<Long>) {
+        viewModelScope.launch {
+            val currentFolders = uiState.value.folders
+            val validFolderIds = currentFolders.map { it.id }.toSet()
+            val cleanTargets = targetFolderIds.filter { it in validFolderIds }.toSet()
+            val customRawId = dhikrId.removePrefix(DhikrRepository.CUSTOM_PREFIX).toLongOrNull()
+                ?.takeIf { dhikrId.startsWith(DhikrRepository.CUSTOM_PREFIX) }
+            val currentCustom = if (customRawId != null) {
+                uiState.value.customDhikrs.firstOrNull { it.id == dhikrId }
+            } else null
+
+            preferences.update { settings ->
+                val nextMap = settings.folderDhikrIdsMap.toMutableMap()
+                for (folder in currentFolders) {
+                    val key = FolderHierarchy.folderKey(folder.id)
+                    val existing = nextMap[key].orEmpty().toMutableList()
+                    if (folder.id in cleanTargets) {
+                        if (dhikrId !in existing) existing.add(dhikrId)
+                        nextMap[key] = existing
+                    } else {
+                        existing.remove(dhikrId)
+                        if (existing.isEmpty()) nextMap.remove(key) else nextMap[key] = existing
+                    }
+                }
+                settings.copy(folderDhikrIdsMap = nextMap)
+            }
+
+            if (customRawId != null && currentCustom != null) {
+                val nextLegacy = if (currentCustom.folderId in cleanTargets) {
+                    currentCustom.folderId
+                } else {
+                    cleanTargets.firstOrNull()
+                }
+                repository.updateCustomDhikrFolderId(customRawId, nextLegacy)
+            }
+
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = if (cleanTargets.isEmpty()) {
+                DhikrTranslations.ui("msg_removed_from_folders", lang, "Removed from folders")
+            } else {
+                DhikrTranslations.uiFormat(
+                    "msg_saved_to_folders_fmt",
+                    lang,
+                    "Saved in {0} folder(s)",
+                    cleanTargets.size,
+                )
+            }
+        }
+    }
+
+    fun toggleDhikrInFolder(folderId: Long, dhikrId: String) {
+        viewModelScope.launch {
+            val currentSet = uiState.value.folderIdsForDhikrId(dhikrId)
+            val nextSet = if (folderId in currentSet) currentSet - folderId else currentSet + folderId
+            setDhikrFolders(dhikrId, nextSet)
         }
     }
 
@@ -340,12 +476,18 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         assignedCategory: DhikrCategory? = null,
         includeInStreak: Boolean? = null,
         updateAssignedCategory: Boolean = false,
+        folderIds: Set<Long>? = null,
     ) {
         if (title.isBlank() && arabic.isBlank()) return
         viewModelScope.launch {
+            val validFolderIds = uiState.value.folders.map { it.id }.toSet()
+            val resolvedFolderIds = (folderIds ?: setOfNotNull(folderId))
+                .filter { it in validFolderIds }
+                .toSet()
+            val primaryFolderId = resolvedFolderIds.firstOrNull()
             val savedId = repository.saveCustomDhikr(
                 existingId = existingId,
-                folderId = folderId,
+                folderId = primaryFolderId,
                 title = if (title.isBlank()) "Custom Dhikr" else title,
                 arabic = arabic,
                 transliteration = transliteration,
@@ -355,6 +497,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                 targetCount = targetCount,
             )
             val fullId = DhikrRepository.customDhikrId(savedId)
+            val currentFolders = uiState.value.folders
             preferences.update { cur ->
                 val nextPeriodMap = when {
                     assignedCategory != null && assignedCategory.includedInStreak ->
@@ -373,10 +516,23 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     cur.streakIncludedOverrides
                 }
+                val nextFolderDhikrs = cur.folderDhikrIdsMap.toMutableMap()
+                for (folder in currentFolders) {
+                    val key = FolderHierarchy.folderKey(folder.id)
+                    val list = nextFolderDhikrs[key].orEmpty().toMutableList()
+                    if (folder.id in resolvedFolderIds) {
+                        if (fullId !in list) list.add(fullId)
+                        nextFolderDhikrs[key] = list
+                    } else {
+                        list.remove(fullId)
+                        if (list.isEmpty()) nextFolderDhikrs.remove(key) else nextFolderDhikrs[key] = list
+                    }
+                }
                 cur.copy(
                     customDhikrPeriodMap = nextPeriodMap,
                     disabledDhikrIds = nextDisabled,
                     streakIncludedOverrides = nextStreakOverrides,
+                    folderDhikrIdsMap = nextFolderDhikrs,
                 )
             }
             DhikrReminderWidgetProvider.updateAll(appContext)
@@ -451,6 +607,21 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         DhikrReminderWidgetProvider.updateAll(appContext)
     }
 
+    fun reorderDhikr(category: DhikrCategory, orderedIds: List<String>) {
+        if (orderedIds.isEmpty()) return
+        val existingIds = uiState.value.allManageableItemsFor(category).map { it.id }
+        val filtered = orderedIds.filter { it in existingIds }.distinct()
+        val missing = existingIds.filter { it !in filtered }
+        val finalIds = filtered + missing
+        if (finalIds == existingIds) return
+        preferences.update { settings ->
+            settings.copy(
+                dhikrOrderMap = settings.dhikrOrderMap + (category.id to finalIds),
+            )
+        }
+        DhikrReminderWidgetProvider.updateAll(appContext)
+    }
+
     fun resetCategoryOrder(category: DhikrCategory) {
         preferences.update { settings ->
             settings.copy(
@@ -462,35 +633,51 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         _statusMessage.value = DhikrTranslations.ui("default_order_restored", lang, "Default order restored")
     }
 
-    fun pinDhikrToWidget(dhikr: DhikrItem) {
-        val currentIds = preferences.current().pinnedWidgetDhikrIds
-        val wasPinned = currentIds.contains(dhikr.id)
-        val nextIds = if (wasPinned) currentIds - dhikr.id else currentIds + dhikr.id
-        preferences.update { it.copy(pinnedWidgetDhikrIds = nextIds) }
-        CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
-        val lang = preferences.current().selectedLanguage
-        val title = if (dhikr.isCustom) dhikr.title else DhikrTranslations.titleFor(dhikr.id, lang, dhikr.title)
-        _statusMessage.value = if (wasPinned) {
-            DhikrTranslations.uiFormat("msg_unpinned_fmt", lang, "Unpinned \"{0}\"", title)
-        } else {
-            DhikrTranslations.uiFormat("msg_pinned_fmt", lang, "Pinned \"{0}\" ({1} total)", title, nextIds.size)
+    fun reorderSalahDhikr(prayer: SalahPrayer, orderedIds: List<String>) {
+        if (orderedIds.isEmpty()) return
+        val existingIds = uiState.value.allManageableItemsForSalah(prayer).map { it.id }
+        val filtered = orderedIds.filter { it in existingIds }.distinct()
+        val missing = existingIds.filter { it !in filtered }
+        val finalIds = filtered + missing
+        if (finalIds == existingIds) return
+        val orderKey = BuiltInAfterSalah.orderKey(prayer)
+        preferences.update { settings ->
+            settings.copy(
+                dhikrOrderMap = settings.dhikrOrderMap + (orderKey to finalIds),
+            )
         }
+        DhikrReminderWidgetProvider.updateAll(appContext)
     }
 
-    fun setPinnedWidgetDhikrs(dhikrIds: List<String>) {
-        preferences.update { it.copy(pinnedWidgetDhikrIds = dhikrIds.distinct()) }
-        CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+    fun resetSalahOrder(prayer: SalahPrayer) {
+        val orderKey = BuiltInAfterSalah.orderKey(prayer)
+        preferences.update { settings ->
+            settings.copy(
+                dhikrOrderMap = settings.dhikrOrderMap - orderKey,
+            )
+        }
+        DhikrReminderWidgetProvider.updateAll(appContext)
         val lang = preferences.current().selectedLanguage
-        _statusMessage.value = if (dhikrIds.isEmpty()) {
-            DhikrTranslations.ui("msg_cleared_pins", lang, "Cleared pinned widget duas")
-        } else {
-            DhikrTranslations.uiFormat("msg_saved_pins_fmt", lang, "Saved {0} pinned duas to widget", dhikrIds.size)
+        _statusMessage.value = DhikrTranslations.ui("default_order_restored", lang, "Default order restored")
+    }
+
+    fun setBookmarkedWidgetDhikrs(dhikrIds: List<String>) {
+        val cleanIds = dhikrIds.distinct()
+        viewModelScope.launch {
+            repository.setBookmarks(cleanIds)
+            CustomDuaWidgetProvider.syncAllInstancesFromBookmarks(appContext, forceClearCustom = true)
+            val lang = preferences.current().selectedLanguage
+            _statusMessage.value = if (cleanIds.isEmpty()) {
+                DhikrTranslations.ui("msg_cleared_bookmarks_widget", lang, "Cleared bookmarked widget duas")
+            } else {
+                DhikrTranslations.uiFormat("msg_saved_bookmarks_widget_fmt", lang, "Saved {0} bookmarked duas to widget", cleanIds.size)
+            }
         }
     }
 
     fun setWidgetRotationHours(hours: Int) {
         preferences.update { it.copy(widgetRotationHours = hours.coerceAtLeast(0)) }
-        CustomDuaWidgetProvider.syncAllInstancesFromGlobal(appContext)
+        CustomDuaWidgetProvider.syncAllInstancesFromBookmarks(appContext)
         val lang = preferences.current().selectedLanguage
         _statusMessage.value = if (hours <= 0) {
             DhikrTranslations.ui("msg_rot_manual", lang, "Widget rotation set to manual")

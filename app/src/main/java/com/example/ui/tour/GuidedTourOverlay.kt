@@ -8,6 +8,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -55,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +81,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -95,8 +98,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private const val HAND_HOTSPOT_X = 0.275f
-private const val HAND_HOTSPOT_Y = 0.064f
+// Exact normalized fingertip apex inside ic_guided_tour_hand.xml (39 / 96, 9.5 / 100)
+private const val HAND_HOTSPOT_X = 0.406f
+private const val HAND_HOTSPOT_Y = 0.095f
 
 @Composable
 fun GuidedTourOverlay(
@@ -121,6 +125,12 @@ fun GuidedTourOverlay(
         val palette = LocalDhikrPalette.current
         val density = LocalDensity.current
 
+        DisposableEffect(step.id) {
+            onDispose {
+                registry.dotsMenuSwipeFraction = null
+            }
+        }
+
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -134,15 +144,15 @@ fun GuidedTourOverlay(
             val rootHeightPx = with(density) { maxHeight.toPx() }
 
             val liveBounds = registry.boundsFor(step.id)
-            var lastValidBounds by remember { mutableStateOf<Rect?>(null) }
+            var lastValidBoundsForStep by remember(step.id) { mutableStateOf<Rect?>(null) }
 
             val validLiveBounds = liveBounds?.takeIf {
                 it.width > 4f && it.height > 4f &&
                     it.bottom > 0f && it.top < rootHeightPx
             }
-            LaunchedEffect(validLiveBounds) {
+            LaunchedEffect(step.id, validLiveBounds) {
                 if (validLiveBounds != null) {
-                    lastValidBounds = validLiveBounds
+                    lastValidBoundsForStep = validLiveBounds
                 }
             }
 
@@ -157,7 +167,8 @@ fun GuidedTourOverlay(
                 )
             }
 
-            val targetBounds = validLiveBounds ?: lastValidBounds ?: defaultFallbackBounds
+            val hasLiveBounds = (validLiveBounds ?: lastValidBoundsForStep) != null
+            val targetBounds = validLiveBounds ?: lastValidBoundsForStep ?: defaultFallbackBounds
             val padPx = with(density) { step.spotlightPaddingDp.dp.toPx() }
             val spotlightTarget = Rect(
                 left = (targetBounds.left - padPx).coerceIn(4f, (rootWidthPx - 24f).coerceAtLeast(4f)),
@@ -173,6 +184,13 @@ fun GuidedTourOverlay(
                     stiffness = Spring.StiffnessMediumLow,
                 ),
                 label = "tour_spotlight_rect",
+            )
+
+            // Fade pointer smoothly in only once the destination page has loaded and registered bounds
+            val pointerVisibilityAlpha by animateFloatAsState(
+                targetValue = if (hasLiveBounds) 1f else 0f,
+                animationSpec = tween(220),
+                label = "tour_pointer_visibility",
             )
 
             // Subtle breathing halo on spotlight ring
@@ -195,43 +213,174 @@ fun GuidedTourOverlay(
             ) {
                 drawRect(color = Color(0xB4060A14))
 
-                val cornerPx = with(density) { 20.dp.toPx() }
-                drawRoundRect(
-                    color = Color.Transparent,
-                    topLeft = Offset(animatedSpotlight.left, animatedSpotlight.top),
-                    size = Size(animatedSpotlight.width, animatedSpotlight.height),
-                    cornerRadius = CornerRadius(cornerPx, cornerPx),
-                    blendMode = BlendMode.Clear,
-                )
+                if (hasLiveBounds) {
+                    val cornerPx = with(density) { 20.dp.toPx() }
+                    drawRoundRect(
+                        color = Color.Transparent,
+                        topLeft = Offset(animatedSpotlight.left, animatedSpotlight.top),
+                        size = Size(animatedSpotlight.width, animatedSpotlight.height),
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                        blendMode = BlendMode.Clear,
+                    )
 
-                val expandPx = with(density) { (3f + 4f * haloProgress).dp.toPx() }
-                drawRoundRect(
-                    color = palette.accent.copy(alpha = 0.28f + 0.16f * (1f - haloProgress)),
-                    topLeft = Offset(animatedSpotlight.left - expandPx, animatedSpotlight.top - expandPx),
-                    size = Size(
-                        animatedSpotlight.width + expandPx * 2f,
-                        animatedSpotlight.height + expandPx * 2f,
-                    ),
-                    cornerRadius = CornerRadius(cornerPx + expandPx, cornerPx + expandPx),
-                    style = Stroke(width = with(density) { 2.dp.toPx() }),
-                )
+                    val expandPx = with(density) { (3f + 4f * haloProgress).dp.toPx() }
+                    drawRoundRect(
+                        color = palette.accent.copy(alpha = 0.28f + 0.16f * (1f - haloProgress)),
+                        topLeft = Offset(animatedSpotlight.left - expandPx, animatedSpotlight.top - expandPx),
+                        size = Size(
+                            animatedSpotlight.width + expandPx * 2f,
+                            animatedSpotlight.height + expandPx * 2f,
+                        ),
+                        cornerRadius = CornerRadius(cornerPx + expandPx, cornerPx + expandPx),
+                        style = Stroke(width = with(density) { 2.dp.toPx() }),
+                    )
 
-                drawRoundRect(
-                    color = palette.accent.copy(alpha = 0.92f),
-                    topLeft = Offset(animatedSpotlight.left, animatedSpotlight.top),
-                    size = Size(animatedSpotlight.width, animatedSpotlight.height),
-                    cornerRadius = CornerRadius(cornerPx, cornerPx),
-                    style = Stroke(width = with(density) { 2.4.dp.toPx() }),
-                )
+                    drawRoundRect(
+                        color = palette.accent.copy(alpha = 0.92f),
+                        topLeft = Offset(animatedSpotlight.left, animatedSpotlight.top),
+                        size = Size(animatedSpotlight.width, animatedSpotlight.height),
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                        style = Stroke(width = with(density) { 2.4.dp.toPx() }),
+                    )
+                }
             }
 
-            // 2. Smoothly moving + visibly tapping 3D SVG hand pointer
-            val handWidthDp = 74.dp
-            val handHeightDp = 86.dp
+            // 2. Smoothly moving + visibly tapping or horizontal-swiping 3D SVG hand pointer
+            val handWidthDp = 68.dp
+            val handHeightDp = 72.dp
             val handWidthPx = with(density) { handWidthDp.toPx() }
             val handHeightPx = with(density) { handHeightDp.toPx() }
 
-            val rawAnchorX = targetBounds.left + targetBounds.width * step.anchorFractionX
+            val swipeProgress = remember { Animatable(0f) }
+            val tapOffsetDp = remember { Animatable(0f) }
+            val tapScale = remember { Animatable(1f) }
+            val handRotationDeg = remember { Animatable(0f) }
+            val touchGlowAlpha = remember { Animatable(0f) }
+            val rippleProgress = remember { Animatable(0f) }
+
+            LaunchedEffect(step.id, tourState.stepIndex, hasLiveBounds, lang.isRtl) {
+                tapOffsetDp.snapTo(0f)
+                tapScale.snapTo(1f)
+                handRotationDeg.snapTo(0f)
+                touchGlowAlpha.snapTo(0f)
+                rippleProgress.snapTo(0f)
+                swipeProgress.snapTo(0f)
+                registry.dotsMenuSwipeFraction = if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE) 0f else null
+
+                if (!hasLiveBounds) return@LaunchedEffect
+
+                // Allow navigated screen to finish rendering and settle before starting demonstration
+                delay(340L)
+
+                if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE) {
+                    val tiltDeg = if (lang.isRtl) 8f else -8f
+                    while (true) {
+                        // Start at beginning edge of the swipe, slightly poised above the dot menu
+                        swipeProgress.snapTo(0f)
+                        registry.dotsMenuSwipeFraction = 0f
+                        coroutineScope {
+                            launch { tapOffsetDp.animateTo(-4f, tween(220, easing = FastOutSlowInEasing)) }
+                            launch { tapScale.animateTo(1.03f, tween(220, easing = FastOutSlowInEasing)) }
+                            launch { handRotationDeg.animateTo(0f, tween(220)) }
+                        }
+
+                        // Touch index finger onto the scrolling dot menu
+                        coroutineScope {
+                            launch { tapOffsetDp.animateTo(9f, tween(170, easing = FastOutSlowInEasing)) }
+                            launch { tapScale.animateTo(0.91f, tween(170, easing = FastOutSlowInEasing)) }
+                            launch { touchGlowAlpha.animateTo(1f, tween(170)) }
+                            launch { handRotationDeg.animateTo(tiltDeg, tween(180)) }
+                        }
+                        delay(150L)
+
+                        // Swipe horizontally across the strip while scrolling the actual dot menu in lockstep
+                        swipeProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+                        ) {
+                            registry.dotsMenuSwipeFraction = value
+                        }
+                        registry.dotsMenuSwipeFraction = 1f
+
+                        // Lift finger gently so users can inspect the newly revealed dots
+                        coroutineScope {
+                            launch { touchGlowAlpha.animateTo(0f, tween(220)) }
+                            launch {
+                                tapOffsetDp.animateTo(
+                                    0f,
+                                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+                                )
+                            }
+                            launch {
+                                tapScale.animateTo(
+                                    1f,
+                                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+                                )
+                            }
+                            launch { handRotationDeg.animateTo(0f, tween(240)) }
+                        }
+
+                        // Pause so the user can see the newly revealed dots/options clearly
+                        delay(1300L)
+
+                        // Return strip and hand smoothly back to starting edge for the next loop
+                        swipeProgress.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+                        ) {
+                            registry.dotsMenuSwipeFraction = value
+                        }
+                        registry.dotsMenuSwipeFraction = 0f
+                        delay(420L)
+                    }
+                } else {
+                    while (true) {
+                        coroutineScope {
+                            launch { tapOffsetDp.animateTo(-5f, tween(240, easing = FastOutSlowInEasing)) }
+                            launch { tapScale.animateTo(1.03f, tween(240, easing = FastOutSlowInEasing)) }
+                        }
+                        coroutineScope {
+                            launch { tapOffsetDp.animateTo(13f, tween(165, easing = FastOutSlowInEasing)) }
+                            launch { tapScale.animateTo(0.90f, tween(165, easing = FastOutSlowInEasing)) }
+                        }
+                        coroutineScope {
+                            launch {
+                                rippleProgress.snapTo(0.05f)
+                                rippleProgress.animateTo(1f, tween(520, easing = LinearEasing))
+                                rippleProgress.snapTo(0f)
+                            }
+                            launch {
+                                tapOffsetDp.animateTo(
+                                    0f,
+                                    spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+                                )
+                            }
+                            launch {
+                                tapScale.animateTo(
+                                    1f,
+                                    spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+                                )
+                            }
+                        }
+                        delay(620L)
+                    }
+                }
+            }
+
+            val anchorFractionX = if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE) {
+                val p = swipeProgress.value
+                // In LTR: finger touches near right side of strip (0.80f) and swipes left (0.20f)
+                // so content glides leftward revealing later dots on the right. Flip in RTL.
+                if (lang.isRtl) {
+                    0.20f + (0.80f - 0.20f) * p
+                } else {
+                    0.80f - (0.80f - 0.20f) * p
+                }
+            } else {
+                step.anchorFractionX
+            }
+
+            val rawAnchorX = targetBounds.left + targetBounds.width * anchorFractionX
             val rawAnchorY = targetBounds.top + targetBounds.height * step.anchorFractionY
             val clampedAnchor = Offset(
                 x = rawAnchorX.coerceIn(
@@ -244,85 +393,60 @@ fun GuidedTourOverlay(
                 ),
             )
 
+            // Instant tracking during horizontal swipe so finger & scrolled dots remain in lockstep;
+            // spring transition between separate stops.
             val animatedAnchor by animateOffsetAsState(
                 targetValue = clampedAnchor,
-                animationSpec = spring(
-                    dampingRatio = 0.80f,
-                    stiffness = 240f,
-                ),
+                animationSpec = if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE && hasLiveBounds) {
+                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
+                } else {
+                    spring(dampingRatio = 0.80f, stiffness = 240f)
+                },
                 label = "tour_hand_anchor",
             )
 
-            // Visible tap press downward -> return up + expanding fingertip ripple ring
-            val tapOffsetDp = remember { Animatable(0f) }
-            val tapScale = remember { Animatable(1f) }
-            val rippleProgress = remember { Animatable(0f) }
-
-            LaunchedEffect(step.id, tourState.stepIndex) {
-                tapOffsetDp.snapTo(0f)
-                tapScale.snapTo(1f)
-                rippleProgress.snapTo(0f)
-                delay(280L)
-                while (true) {
-                    // Subtle hover lift
-                    coroutineScope {
-                        launch { tapOffsetDp.animateTo(-5f, tween(240, easing = FastOutSlowInEasing)) }
-                        launch { tapScale.animateTo(1.03f, tween(240, easing = FastOutSlowInEasing)) }
-                    }
-                    // Intentional downward tap press onto the real control
-                    coroutineScope {
-                        launch { tapOffsetDp.animateTo(13f, tween(165, easing = FastOutSlowInEasing)) }
-                        launch { tapScale.animateTo(0.90f, tween(165, easing = FastOutSlowInEasing)) }
-                    }
-                    // Fingertip tap ripple radiates out + hand springs smoothly back up
-                    coroutineScope {
-                        launch {
-                            rippleProgress.snapTo(0.05f)
-                            rippleProgress.animateTo(1f, tween(520, easing = LinearEasing))
-                            rippleProgress.snapTo(0f)
-                        }
-                        launch {
-                            tapOffsetDp.animateTo(
-                                0f,
-                                spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
-                            )
-                        }
-                        launch {
-                            tapScale.animateTo(
-                                1f,
-                                spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
-                            )
-                        }
-                    }
-                    delay(620L)
-                }
-            }
-
-            // Tap ripple directly at the fingertip contact spot
-            if (rippleProgress.value > 0f) {
-                val rProg = rippleProgress.value
-                val contactX = animatedAnchor.x
-                val contactY = animatedAnchor.y + with(density) { 10.dp.toPx() }
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val maxRadius = with(density) { 26.dp.toPx() }
-                    val minRadius = with(density) { 6.dp.toPx() }
-                    val radius = minRadius + (maxRadius - minRadius) * rProg
-                    val alpha = (1f - rProg).coerceIn(0f, 1f) * 0.72f
-                    drawCircle(
-                        color = palette.accent.copy(alpha = alpha * 0.35f),
-                        radius = radius,
-                        center = Offset(contactX, contactY),
-                    )
-                    drawCircle(
-                        color = palette.accent.copy(alpha = alpha),
-                        radius = radius,
-                        center = Offset(contactX, contactY),
-                        style = Stroke(width = with(density) { 2.2.dp.toPx() }),
-                    )
-                }
-            }
-
             val handOffsetPx = with(density) { tapOffsetDp.value.dp.toPx() }
+
+            // Contact indicator / tap ripple at the fingertip touch spot
+            if (hasLiveBounds && (rippleProgress.value > 0f || touchGlowAlpha.value > 0.01f)) {
+                val contactX = animatedAnchor.x
+                val contactY = animatedAnchor.y + with(density) { 8.dp.toPx() }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (touchGlowAlpha.value > 0.01f) {
+                        val gAlpha = touchGlowAlpha.value * 0.75f
+                        drawCircle(
+                            color = palette.accent.copy(alpha = gAlpha * 0.32f),
+                            radius = with(density) { 15.dp.toPx() },
+                            center = Offset(contactX, contactY),
+                        )
+                        drawCircle(
+                            color = palette.accent.copy(alpha = gAlpha),
+                            radius = with(density) { 15.dp.toPx() },
+                            center = Offset(contactX, contactY),
+                            style = Stroke(width = with(density) { 2.dp.toPx() }),
+                        )
+                    }
+                    if (rippleProgress.value > 0f) {
+                        val rProg = rippleProgress.value
+                        val maxRadius = with(density) { 26.dp.toPx() }
+                        val minRadius = with(density) { 6.dp.toPx() }
+                        val radius = minRadius + (maxRadius - minRadius) * rProg
+                        val alpha = (1f - rProg).coerceIn(0f, 1f) * 0.72f
+                        drawCircle(
+                            color = palette.accent.copy(alpha = alpha * 0.35f),
+                            radius = radius,
+                            center = Offset(contactX, contactY),
+                        )
+                        drawCircle(
+                            color = palette.accent.copy(alpha = alpha),
+                            radius = radius,
+                            center = Offset(contactX, contactY),
+                            style = Stroke(width = with(density) { 2.2.dp.toPx() }),
+                        )
+                    }
+                }
+            }
+
             val handTopLeft = IntOffset(
                 x = (animatedAnchor.x - handWidthPx * HAND_HOTSPOT_X).roundToInt(),
                 y = (animatedAnchor.y - handHeightPx * HAND_HOTSPOT_Y + handOffsetPx).roundToInt(),
@@ -330,14 +454,20 @@ fun GuidedTourOverlay(
 
             Image(
                 painter = painterResource(id = R.drawable.ic_guided_tour_hand),
-                contentDescription = DhikrTranslations.ui("tour_hand_cd", lang, "Animated pointing hand indicator"),
+                contentDescription = DhikrTranslations.ui(
+                    "tour_hand_cd",
+                    lang,
+                    stringResource(R.string.tour_hand_cd),
+                ),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .offset { handTopLeft }
                     .size(width = handWidthDp, height = handHeightDp)
                     .graphicsLayer {
+                        alpha = if (hasLiveBounds) pointerVisibilityAlpha else 0.02f
                         scaleX = tapScale.value
                         scaleY = tapScale.value
+                        rotationZ = handRotationDeg.value
                         transformOrigin = TransformOrigin(HAND_HOTSPOT_X, HAND_HOTSPOT_Y)
                     }
                     .testTag("guided_tour_hand"),
@@ -346,6 +476,14 @@ fun GuidedTourOverlay(
             // 3. Dynamic explanation card placed opposite the target so controls stay visible
             val showCardAtBottom = targetBounds.center.y < rootHeightPx * 0.52f
             val cardAlignment = if (showCardAtBottom) Alignment.BottomCenter else Alignment.TopCenter
+
+            val stepFmtDefault = stringResource(R.string.tour_step_fmt)
+            val skipDefault = stringResource(R.string.tour_skip)
+            val backDefault = stringResource(R.string.tour_back)
+            val finishDefault = stringResource(R.string.tour_finish)
+            val nextDefault = stringResource(R.string.tour_next)
+            val stepTitleDefault = stringResource(step.titleRes)
+            val stepBodyDefault = stringResource(step.bodyRes)
 
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -401,7 +539,7 @@ fun GuidedTourOverlay(
                                             text = DhikrTranslations.uiFormat(
                                                 "tour_step_fmt",
                                                 lang,
-                                                "Step {0} of {1}",
+                                                stepFmtDefault,
                                                 tourState.stepIndex + 1,
                                                 tourState.totalSteps,
                                             ),
@@ -420,7 +558,7 @@ fun GuidedTourOverlay(
                                         .testTag("guided_tour_skip_button"),
                                 ) {
                                     AutoSizeText(
-                                        text = DhikrTranslations.ui("tour_skip", lang, "Skip"),
+                                        text = DhikrTranslations.ui("tour_skip", lang, skipDefault),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.secondaryText,
                                         maxLines = 1,
@@ -430,7 +568,7 @@ fun GuidedTourOverlay(
                             }
 
                             AutoSizeText(
-                                text = DhikrTranslations.ui(step.titleKey, lang, step.defaultTitle),
+                                text = DhikrTranslations.ui(step.titleKey, lang, stepTitleDefault),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.primaryText,
                                 maxLines = 2,
@@ -438,7 +576,7 @@ fun GuidedTourOverlay(
                             )
 
                             Text(
-                                text = DhikrTranslations.ui(step.bodyKey, lang, step.defaultBody),
+                                text = DhikrTranslations.ui(step.bodyKey, lang, stepBodyDefault),
                                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
                                 color = palette.secondaryText,
                             )
@@ -490,7 +628,7 @@ fun GuidedTourOverlay(
                                             )
                                             Spacer(Modifier.width(4.dp))
                                             AutoSizeText(
-                                                text = DhikrTranslations.ui("tour_back", lang, "Back"),
+                                                text = DhikrTranslations.ui("tour_back", lang, backDefault),
                                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                                 color = palette.secondaryText,
                                                 maxLines = 1,
@@ -512,9 +650,9 @@ fun GuidedTourOverlay(
                                     ) {
                                         AutoSizeText(
                                             text = if (isLastStep) {
-                                                DhikrTranslations.ui("tour_finish", lang, "Done")
+                                                DhikrTranslations.ui("tour_finish", lang, finishDefault)
                                             } else {
-                                                DhikrTranslations.ui("tour_next", lang, "Next")
+                                                DhikrTranslations.ui("tour_next", lang, nextDefault)
                                             },
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                             color = palette.onAccent,

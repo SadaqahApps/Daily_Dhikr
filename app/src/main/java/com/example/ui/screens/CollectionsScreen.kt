@@ -28,14 +28,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -70,20 +70,24 @@ import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 import com.example.ui.viewmodel.MainUiState
 
 @Composable
 fun CollectionsScreen(
     state: MainUiState,
+    activeTourTarget: GuidedTourTargetId? = null,
     onBack: () -> Unit,
     onOpenFolder: (Long) -> Unit,
     onOpenReader: (AppRoute.Reader) -> Unit,
-    onCreateFolder: (name: String, desc: String, iconKey: String, colorIndex: Int) -> Unit,
+    onCreateFolder: (name: String, desc: String, iconKey: String, colorIndex: Int, parentFolderId: Long?) -> Unit,
     onUpdateFolder: (CustomFolder) -> Unit,
     onDeleteFolder: (Long) -> Unit,
+    onSetDhikrFolders: (dhikrId: String, folderIds: Set<Long>) -> Unit = { _, _ -> },
     onSaveCustomDhikr: (
         existingId: Long?,
-        folderId: Long?,
+        folderIds: Set<Long>,
         title: String,
         arabic: String,
         transliteration: String,
@@ -97,7 +101,6 @@ fun CollectionsScreen(
     onDeleteCustomDhikr: (Long) -> Unit,
     onToggleBookmark: (String) -> Unit,
     onToggleDhikrStreakIncluded: (DhikrItem) -> Unit,
-    onPinToWidget: (DhikrItem) -> Unit,
 ) {
     BackHandler(onBack = onBack)
 
@@ -105,13 +108,15 @@ fun CollectionsScreen(
     val lang = state.settings.selectedLanguage
     var showFolderDialog by remember { mutableStateOf(false) }
     var editingFolder by remember { mutableStateOf<CustomFolder?>(null) }
+    var folderPendingDelete by remember { mutableStateOf<CustomFolder?>(null) }
     var showDhikrDialog by remember { mutableStateOf(false) }
     var editingDhikr by remember { mutableStateOf<DhikrItem?>(null) }
+    var folderAssignItem by remember { mutableStateOf<DhikrItem?>(null) }
 
-    val unfiledDhikrs = remember(state.customDhikrs) {
-        state.customDhikrs.filter { it.folderId == null }
+    val rootFolders = remember(state.folders) { state.rootFolders() }
+    val unfiledDhikrs = remember(state.customDhikrs, state.folders, state.settings.folderDhikrIdsMap) {
+        state.unfiledCustomDhikrs()
     }
-    val pinnedDhikrs = state.pinnedDhikrs()
 
     LazyColumn(
         modifier = Modifier
@@ -190,9 +195,13 @@ fun CollectionsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .tourTarget(GuidedTourTargetId.CUSTOM_DHIKR_ADD)
                         .testTag("new_custom_dhikr_button"),
                     shape = RoundedCornerShape(14.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent),
+                    border = androidx.compose.foundation.BorderStroke(
+                        if (activeTourTarget == GuidedTourTargetId.CUSTOM_DHIKR_ADD) 2.dp else 1.dp,
+                        palette.accent,
+                    ),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -205,73 +214,18 @@ fun CollectionsScreen(
             }
         }
 
-        // Pinned Dhikrs header (shows ALL pinned built-in, bookmarked, and custom dhikrs)
-        item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PushPin,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(19.dp),
-                )
-                AutoSizeText(
-                    text = DhikrTranslations.uiFormat("pinned_header_fmt", lang, "Pinned Dhikrs ({0})", pinnedDhikrs.size),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.primaryText,
-                    minFontSize = 12.sp,
-                )
-            }
-        }
-
-        if (pinnedDhikrs.isEmpty()) {
-            item {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(18.dp),
-                ) {
-                    Text(
-                        text = DhikrTranslations.ui("pinned_empty", lang, "No pinned dhikrs yet."),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.secondaryText,
-                    )
-                }
-            }
-        } else {
-            items(pinnedDhikrs, key = { "pinned_${it.id}" }) { pinned ->
-                PinnedDhikrSummaryCard(
-                    item = pinned,
-                    lang = lang,
-                    folderName = pinned.folderId?.let { fid -> state.folders.firstOrNull { it.id == fid }?.name },
-                    onClick = {
-                        onOpenReader(
-                            AppRoute.Reader(
-                                category = pinned.category,
-                                initialDhikrId = pinned.id,
-                                folderId = pinned.folderId,
-                            )
-                        )
-                    },
-                    onToggleBookmark = { onToggleBookmark(pinned.id) },
-                    onUnpin = { onPinToWidget(pinned) },
-                )
-            }
-        }
-
         // Folders header
         item {
             Spacer(Modifier.height(4.dp))
             AutoSizeText(
-                text = DhikrTranslations.uiFormat("folders_header_fmt", lang, "Collection Folders ({0})", state.folders.size),
+                text = DhikrTranslations.uiFormat("folders_header_fmt", lang, "Collection Folders ({0})", rootFolders.size),
                 style = MaterialTheme.typography.titleLarge,
                 color = palette.primaryText,
                 minFontSize = 12.sp,
             )
         }
 
-        if (state.folders.isEmpty()) {
+        if (rootFolders.isEmpty()) {
             item {
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -285,7 +239,7 @@ fun CollectionsScreen(
                 }
             }
         } else {
-            items(state.folders, key = { "folder_${it.id}" }) { folder ->
+            items(rootFolders, key = { "folder_${it.id}" }) { folder ->
                 val color = FolderIconHelper.colorFor(folder.colorIndex)
                 GlassCard(
                     modifier = Modifier
@@ -321,7 +275,7 @@ fun CollectionsScreen(
                                 color = palette.primaryText,
                                 minFontSize = 11.sp,
                             )
-                            val countText = DhikrTranslations.uiFormat("items_count_fmt", lang, "{0} items", folder.itemCount)
+                            val countText = formatFolderCountSummary(folder, lang)
                             AutoSizeText(
                                 text = if (folder.description.isNotBlank()) {
                                     "$countText · ${folder.description}"
@@ -336,7 +290,15 @@ fun CollectionsScreen(
                         IconButton(onClick = { editingFolder = folder; showFolderDialog = true }) {
                             Icon(Icons.Rounded.Edit, contentDescription = "Edit folder", tint = palette.secondaryText)
                         }
-                        IconButton(onClick = { onDeleteFolder(folder.id) }) {
+                        IconButton(
+                            onClick = {
+                                if (folder.subfolderCount > 0 || folder.itemCount > 0) {
+                                    folderPendingDelete = folder
+                                } else {
+                                    onDeleteFolder(folder.id)
+                                }
+                            },
+                        ) {
                             Icon(Icons.Rounded.Delete, contentDescription = "Delete folder", tint = palette.mutedText)
                         }
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.mutedText)
@@ -377,7 +339,6 @@ fun CollectionsScreen(
                 CustomDhikrSummaryCard(
                     item = item,
                     lang = lang,
-                    isPinned = state.settings.pinnedWidgetDhikrIds.contains(item.id),
                     inStreak = state.settings.isDhikrIncludedInStreak(item),
                     assignedPeriodLabel = assignedCat?.let { DhikrTranslations.ui("cat_${it.id}", lang, it.shortTitle) },
                     onClick = {
@@ -390,7 +351,7 @@ fun CollectionsScreen(
                     },
                     onToggleBookmark = { onToggleBookmark(item.id) },
                     onToggleStreak = if (assignedCat != null) ({ onToggleDhikrStreakIncluded(item) }) else null,
-                    onPin = { onPinToWidget(item) },
+                    onManageFolders = { folderAssignItem = item },
                     onEdit = { editingDhikr = item; showDhikrDialog = true },
                     onDelete = {
                         val rawId = item.id.removePrefix(DhikrRepository.CUSTOM_PREFIX).toLongOrNull()
@@ -404,12 +365,13 @@ fun CollectionsScreen(
     if (showFolderDialog) {
         FolderEditorDialog(
             initial = editingFolder,
+            allFolders = state.folders,
             lang = lang,
             onDismiss = { showFolderDialog = false },
-            onSave = { name, desc, iconKey, colorIdx ->
+            onSave = { name, desc, iconKey, colorIdx, parentId ->
                 val existing = editingFolder
                 if (existing == null) {
-                    onCreateFolder(name, desc, iconKey, colorIdx)
+                    onCreateFolder(name, desc, iconKey, colorIdx, parentId)
                 } else {
                     onUpdateFolder(
                         existing.copy(
@@ -417,10 +379,38 @@ fun CollectionsScreen(
                             description = desc,
                             iconKey = iconKey,
                             colorIndex = colorIdx,
+                            parentFolderId = parentId,
                         )
                     )
                 }
                 showFolderDialog = false
+            },
+        )
+    }
+
+    folderPendingDelete?.let { pending ->
+        DeleteFolderConfirmDialog(
+            folder = pending,
+            lang = lang,
+            onDismiss = { folderPendingDelete = null },
+            onConfirm = {
+                onDeleteFolder(pending.id)
+                folderPendingDelete = null
+            },
+        )
+    }
+
+    folderAssignItem?.let { item ->
+        AssignFoldersDialog(
+            dhikrTitle = DhikrTranslations.titleFor(item.id, lang, item.title),
+            folders = state.folders,
+            initialSelectedIds = state.folderIdsForDhikr(item),
+            lang = lang,
+            onCreateFolder = onCreateFolder,
+            onDismiss = { folderAssignItem = null },
+            onSave = { nextIds ->
+                onSetDhikrFolders(item.id, nextIds)
+                folderAssignItem = null
             },
         )
     }
@@ -433,16 +423,18 @@ fun CollectionsScreen(
             }
         }
         val initStreak = currentEdit?.let { state.settings.isDhikrIncludedInStreak(it) } ?: false
+        val initFolders = currentEdit?.let { state.folderIdsForDhikr(it) } ?: emptySet()
         CustomDhikrEditorDialog(
             folders = state.folders,
+            initialFolderIds = initFolders,
             lang = lang,
             initial = currentEdit,
             initialAssignedCategory = initCat,
             initialIncludeInStreak = initStreak,
             onDismiss = { showDhikrDialog = false },
-            onSave = { folderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
+            onSave = { folderIds, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
                 val rawId = currentEdit?.id?.removePrefix(DhikrRepository.CUSTOM_PREFIX)?.toLongOrNull()
-                onSaveCustomDhikr(rawId, folderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak)
+                onSaveCustomDhikr(rawId, folderIds, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak)
                 showDhikrDialog = false
             },
         )
@@ -452,18 +444,26 @@ fun CollectionsScreen(
 @Composable
 fun CustomDhikrSummaryCard(
     item: DhikrItem,
-    isPinned: Boolean,
     onClick: () -> Unit,
     onToggleBookmark: () -> Unit,
-    onPin: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
+    onManageFolders: (() -> Unit)? = null,
+    onRemoveFromFolder: (() -> Unit)? = null,
     lang: AppLanguage = AppLanguage.ENGLISH,
     inStreak: Boolean = false,
     assignedPeriodLabel: String? = null,
+    sourceBadgeLabel: String? = null,
+    folderCount: Int = 0,
     onToggleStreak: (() -> Unit)? = null,
 ) {
     val palette = LocalDhikrPalette.current
+    val displayTitle = remember(item.id, item.title, lang) {
+        if (item.isCustom) item.title else DhikrTranslations.titleFor(item.id, lang, item.title)
+    }
+    val displayTranslation = remember(item.id, item.translation, lang) {
+        if (item.isCustom) item.translation else DhikrTranslations.translationFor(item.id, lang, item.translation)
+    }
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
@@ -476,14 +476,19 @@ fun CustomDhikrSummaryCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     AutoSizeText(
-                        text = item.title,
+                        text = displayTitle,
                         style = MaterialTheme.typography.titleLarge,
                         color = palette.primaryText,
                         minFontSize = 11.sp,
                     )
                     val meta = buildString {
+                        if (!sourceBadgeLabel.isNullOrBlank()) append("$sourceBadgeLabel · ")
                         append("${DhikrTranslations.ui("field_count", lang, "Count")} ${item.targetCount}×")
                         if (!assignedPeriodLabel.isNullOrBlank()) append(" · $assignedPeriodLabel")
+                        if (folderCount > 1) {
+                            append(" · ")
+                            append(DhikrTranslations.uiFormat("in_folders_fmt", lang, "In {0} folders", folderCount))
+                        }
                         if (item.reference.isNotBlank()) append(" · ${item.reference}")
                     }
                     AutoSizeText(
@@ -533,9 +538,9 @@ fun CustomDhikrSummaryCard(
                 }
             }
 
-            if (!lang.hidesTranslationAndTransliteration && item.translation.isNotBlank()) {
+            if (!lang.hidesTranslationAndTransliteration && displayTranslation.isNotBlank()) {
                 Text(
-                    text = item.translation,
+                    text = displayTranslation,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.secondaryText,
                     maxLines = 2,
@@ -555,95 +560,43 @@ fun CustomDhikrSummaryCard(
                         tint = if (item.isBookmarked) palette.accent else palette.secondaryText,
                     )
                 }
-                IconButton(onClick = onPin) {
-                    Icon(
-                        imageVector = if (isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                        contentDescription = "Pin to widget",
-                        tint = if (isPinned) palette.streakBedtime else palette.secondaryText,
-                    )
+                if (onManageFolders != null) {
+                    IconButton(
+                        onClick = onManageFolders,
+                        modifier = Modifier.testTag("dhikr_card_folders_${item.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Folder,
+                            contentDescription = "Manage folders",
+                            tint = if (folderCount > 0) palette.accent else palette.secondaryText,
+                        )
+                    }
                 }
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.testTag("custom_card_edit_${item.id}"),
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = "Edit dhikr", tint = palette.accent)
+                if (onRemoveFromFolder != null) {
+                    IconButton(
+                        onClick = onRemoveFromFolder,
+                        modifier = Modifier.testTag("dhikr_card_remove_folder_${item.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOff,
+                            contentDescription = "Remove from folder",
+                            tint = palette.mutedText,
+                        )
+                    }
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "Delete dhikr", tint = palette.mutedText)
+                if (onEdit != null) {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.testTag("custom_card_edit_${item.id}"),
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit dhikr", tint = palette.accent)
+                    }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PinnedDhikrSummaryCard(
-    item: DhikrItem,
-    lang: AppLanguage,
-    folderName: String?,
-    onClick: () -> Unit,
-    onToggleBookmark: () -> Unit,
-    onUnpin: () -> Unit,
-) {
-    val palette = LocalDhikrPalette.current
-    val sourceLabel = when {
-        !folderName.isNullOrBlank() -> folderName
-        item.isCustom -> DhikrTranslations.ui("custom_badge", lang, "Custom")
-        else -> DhikrTranslations.ui("cat_${item.category.id}", lang, item.category.shortTitle)
-    }
-    GlassCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("collections_pinned_${item.id}"),
-        contentPadding = PaddingValues(14.dp),
-        borderColor = palette.accent.copy(alpha = 0.55f),
-        onClick = onClick,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    AutoSizeText(
-                        text = DhikrTranslations.titleFor(item.id, lang, item.title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = palette.primaryText,
-                        minFontSize = 11.sp,
-                    )
-                    AutoSizeText(
-                        text = "$sourceLabel · ${item.targetCount}× · ${DhikrTranslations.ui("pinned_to_widget", lang, "Pinned to widget")}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.accent,
-                        minFontSize = 8.sp,
-                    )
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "Delete dhikr", tint = palette.mutedText)
+                    }
                 }
-                IconButton(onClick = onToggleBookmark) {
-                    Icon(
-                        imageVector = if (item.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = "Bookmark",
-                        tint = if (item.isBookmarked) palette.accent else palette.secondaryText,
-                    )
-                }
-                IconButton(onClick = onUnpin) {
-                    Icon(
-                        imageVector = Icons.Rounded.PushPin,
-                        contentDescription = "Unpin from widget",
-                        tint = palette.accent,
-                    )
-                }
-            }
-            val localizedTranslation = remember(item.id, item.translation, lang) {
-                DhikrTranslations.translationFor(item.id, lang, item.translation)
-            }
-            if (!lang.hidesTranslationAndTransliteration && localizedTranslation.isNotBlank()) {
-                Text(
-                    text = localizedTranslation,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.secondaryText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }

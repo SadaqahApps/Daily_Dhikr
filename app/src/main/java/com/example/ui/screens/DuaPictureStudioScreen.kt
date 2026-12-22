@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.AppLanguage
 import com.example.data.model.DhikrItem
 import com.example.data.translations.DhikrTranslations
+import com.example.data.translations.TransliterationLocalizer
 import com.example.ui.components.AutoSizeText
 import com.example.ui.theme.LocalDhikrPalette
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +108,7 @@ fun DuaPictureStudioScreen(
         if (item.isCustom) item.title else DhikrTranslations.titleFor(item.id, language, item.title)
     }
     val displayTransliteration = remember(item, language) {
-        if (language.hidesTranslationAndTransliteration) "" else item.transliteration
+        TransliterationLocalizer.localize(item.transliteration, language, item.arabic)
     }
     val displayTranslation = remember(item, language) {
         if (language.hidesTranslationAndTransliteration) {

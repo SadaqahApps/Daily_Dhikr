@@ -59,25 +59,36 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.CustomFolder
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
+import com.example.data.model.FolderHierarchy
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.FolderIconHelper
 import com.example.ui.theme.FolderPaletteColors
 import com.example.ui.theme.LocalDhikrPalette
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FolderEditorDialog(
     initial: CustomFolder? = null,
+    allFolders: List<CustomFolder> = emptyList(),
+    defaultParentFolderId: Long? = null,
     lang: AppLanguage = AppLanguage.ENGLISH,
     onDismiss: () -> Unit,
-    onSave: (name: String, description: String, iconKey: String, colorIndex: Int) -> Unit,
+    onSave: (name: String, description: String, iconKey: String, colorIndex: Int, parentFolderId: Long?) -> Unit,
 ) {
     val palette = LocalDhikrPalette.current
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var description by remember { mutableStateOf(initial?.description ?: "") }
     var iconKey by remember { mutableStateOf(initial?.iconKey ?: "star") }
     var colorIndex by remember { mutableIntStateOf(initial?.colorIndex ?: 0) }
+    var selectedParentId by remember { mutableStateOf(initial?.parentFolderId ?: defaultParentFolderId) }
+    var parentMenuExpanded by remember { mutableStateOf(false) }
+
+    val parentCandidates = remember(allFolders, initial?.id) {
+        FolderHierarchy.flattenTree(allFolders, excludeSubtreeOfId = initial?.id)
+    }
+    val rootLabel = DhikrTranslations.ui("root_folder_label", lang, "Top level (no parent)")
+    val selectedParentLabel = parentCandidates.firstOrNull { it.folder.id == selectedParentId }?.pathLabel ?: rootLabel
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = palette.accent,
@@ -129,6 +140,42 @@ fun FolderEditorDialog(
                     colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                if (parentCandidates.isNotEmpty()) {
+                    ExposedDropdownMenuBox(
+                        expanded = parentMenuExpanded,
+                        onExpandedChange = { parentMenuExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = selectedParentLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(DhikrTranslations.ui("parent_folder_label", lang, "Parent folder")) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentMenuExpanded) },
+                            colors = textFieldColors,
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth()
+                                .testTag("folder_parent_dropdown"),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = parentMenuExpanded,
+                            onDismissRequest = { parentMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(rootLabel) },
+                                onClick = { selectedParentId = null; parentMenuExpanded = false },
+                            )
+                            parentCandidates.forEach { entry ->
+                                val prefix = if (entry.depth > 0) "└ ".padStart(entry.depth * 2 + 2, ' ') else ""
+                                DropdownMenuItem(
+                                    text = { Text("$prefix${entry.folder.name}") },
+                                    onClick = { selectedParentId = entry.folder.id; parentMenuExpanded = false },
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Text(
                     text = DhikrTranslations.ui("choose_icon", lang, "Choose icon"),
@@ -206,7 +253,7 @@ fun FolderEditorDialog(
             Button(
                 onClick = {
                     if (name.isNotBlank()) {
-                        onSave(name, description, iconKey, colorIndex)
+                        onSave(name, description, iconKey, colorIndex, selectedParentId)
                     }
                 },
                 enabled = name.isNotBlank(),
@@ -238,13 +285,14 @@ fun FolderEditorDialog(
 fun CustomDhikrEditorDialog(
     folders: List<CustomFolder>,
     defaultFolderId: Long? = null,
+    initialFolderIds: Set<Long>? = null,
     initial: DhikrItem? = null,
     initialAssignedCategory: DhikrCategory? = null,
     initialIncludeInStreak: Boolean = initialAssignedCategory?.includedInStreak ?: false,
     lang: AppLanguage = AppLanguage.ENGLISH,
     onDismiss: () -> Unit,
     onSave: (
-        folderId: Long?,
+        folderIds: Set<Long>,
         title: String,
         arabic: String,
         transliteration: String,
@@ -264,8 +312,11 @@ fun CustomDhikrEditorDialog(
     var benefits by remember { mutableStateOf(initial?.benefits ?: "") }
     var reference by remember { mutableStateOf(initial?.reference ?: "") }
     var targetText by remember { mutableStateOf((initial?.targetCount ?: 1).toString()) }
-    var selectedFolderId by remember { mutableStateOf(initial?.folderId ?: defaultFolderId) }
-    var folderMenuExpanded by remember { mutableStateOf(false) }
+    var selectedFolderIds by remember {
+        mutableStateOf(
+            initialFolderIds ?: setOfNotNull(initial?.folderId ?: defaultFolderId)
+        )
+    }
     var assignedCategory by remember {
         mutableStateOf(
             initialAssignedCategory?.takeIf { it.includedInStreak }
@@ -273,8 +324,7 @@ fun CustomDhikrEditorDialog(
     }
     var includeInStreak by remember { mutableStateOf(initialIncludeInStreak) }
 
-    val noFolderLabel = DhikrTranslations.ui("no_folder_general", lang, "No folder (General)")
-    val selectedFolderName = folders.firstOrNull { it.id == selectedFolderId }?.name ?: noFolderLabel
+    val flatFolders = remember(folders) { FolderHierarchy.flattenTree(folders) }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = palette.accent,
@@ -320,34 +370,68 @@ fun CustomDhikrEditorDialog(
                         .testTag("custom_dhikr_title_input"),
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = folderMenuExpanded,
-                    onExpandedChange = { folderMenuExpanded = it },
-                ) {
-                    OutlinedTextField(
-                        value = selectedFolderName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(DhikrTranslations.ui("field_folder", lang, "Collection folder")) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = folderMenuExpanded) },
-                        colors = textFieldColors,
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = folderMenuExpanded,
-                        onDismissRequest = { folderMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(noFolderLabel) },
-                            onClick = { selectedFolderId = null; folderMenuExpanded = false },
+                if (flatFolders.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AutoSizeText(
+                            text = DhikrTranslations.ui("field_folders_multi", lang, "Collection folders (select any)"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.secondaryText,
                         )
-                        folders.forEach { folder ->
-                            DropdownMenuItem(
-                                text = { Text(folder.name) },
-                                onClick = { selectedFolderId = folder.id; folderMenuExpanded = false },
-                            )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            flatFolders.forEach { entry ->
+                                val folder = entry.folder
+                                val isSelected = folder.id in selectedFolderIds
+                                val folderColor = FolderIconHelper.colorFor(folder.colorIndex)
+                                Surface(
+                                    onClick = {
+                                        selectedFolderIds = if (isSelected) {
+                                            selectedFolderIds - folder.id
+                                        } else {
+                                            selectedFolderIds + folder.id
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSelected) folderColor.copy(alpha = 0.22f) else palette.subtleChipBg,
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) folderColor else palette.cardBorder,
+                                    ),
+                                    modifier = Modifier.testTag("custom_dhikr_folder_chip_${folder.id}"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = folderColor,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = FolderIconHelper.iconFor(folder.iconKey),
+                                                contentDescription = null,
+                                                tint = folderColor,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                        AutoSizeText(
+                                            text = if (entry.depth > 0) entry.pathLabel else folder.name,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            ),
+                                            color = palette.primaryText,
+                                            minFontSize = 8.sp,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -517,7 +601,7 @@ fun CustomDhikrEditorDialog(
                     val count = targetText.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     val effectiveInclude = if (assignedCategory == null) false else includeInStreak
                     onSave(
-                        selectedFolderId,
+                        selectedFolderIds,
                         title,
                         arabic,
                         transliteration,

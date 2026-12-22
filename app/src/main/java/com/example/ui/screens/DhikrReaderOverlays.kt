@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -72,11 +73,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,11 +89,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,6 +108,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import com.example.data.model.AppLanguage
 import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.DhikrCategory
@@ -118,6 +130,7 @@ import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.ArabicFont
 import com.example.ui.theme.LocalDhikrPalette
 import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.LocalTourRegistry
 import com.example.ui.tour.tourTarget
 import com.example.ui.viewmodel.MainUiState
 import kotlinx.coroutines.delay
@@ -127,21 +140,64 @@ import kotlinx.coroutines.launch
 internal fun SidewaysScrollDotsMap(
     items: List<DhikrItem>,
     currentIndex: Int,
+    pagerProgressProvider: () -> Float,
     isCompleted: (DhikrItem) -> Boolean,
     onSelectIndex: (Int) -> Unit,
-    onScrubIndex: (Int) -> Unit,
+    onScrubStart: () -> Unit,
+    onScrubFraction: (Float) -> Unit,
+    onScrubEnd: (Int) -> Unit,
+    isTourDotsHighlighted: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (items.size <= 1) return
     val palette = LocalDhikrPalette.current
+    val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    var stripWidthPx by remember { mutableIntStateOf(1) }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val tourRegistry = LocalTourRegistry.current
+    val tourSwipeFraction = if (isTourDotsHighlighted) tourRegistry?.dotsMenuSwipeFraction else null
+    val dotRootCenterXs = remember(items.size) { mutableStateMapOf<Int, Float>() }
+    var viewportLeftRootPx by remember { mutableFloatStateOf(0f) }
+    var viewportWidthPx by remember { mutableFloatStateOf(1f) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var scrubFraction by remember { mutableFloatStateOf(0f) }
 
-    fun indexAtX(x: Float): Int {
-        val w = stripWidthPx.coerceAtLeast(1).toFloat()
-        val rawFraction = (x / w).coerceIn(0f, 0.9999f)
-        val fraction = if (isRtl) 1f - rawFraction else rawFraction
-        return (fraction * items.size).toInt().coerceIn(0, items.lastIndex)
+    val latestItems by rememberUpdatedState(items)
+    val latestCurrentIndex by rememberUpdatedState(currentIndex)
+    val latestOnSelectIndex by rememberUpdatedState(onSelectIndex)
+    val latestOnScrubStart by rememberUpdatedState(onScrubStart)
+    val latestOnScrubFraction by rememberUpdatedState(onScrubFraction)
+    val latestOnScrubEnd by rememberUpdatedState(onScrubEnd)
+    val latestProgressProvider by rememberUpdatedState(pagerProgressProvider)
+
+    val baseDotSize = if (items.size > 12) 10.dp else 8.dp
+    val dotSpacing = if (items.size > 12) 18.dp else 9.dp
+    val activeWidth by animateDpAsState(
+        targetValue = if (items.size > 12) 26.dp else 20.dp,
+        label = "active_dot_width",
+    )
+
+    // During Guided Tour horizontal swipe demonstration, scroll the real dot strip in 1:1 sync
+    LaunchedEffect(tourSwipeFraction, scrollState.maxValue) {
+        val frac = tourSwipeFraction ?: return@LaunchedEffect
+        val target = (frac.coerceIn(0f, 1f) * scrollState.maxValue).roundToInt()
+        scrollState.scrollTo(target)
+    }
+
+    // Keep dot strip synced 1:1 with live HorizontalPager card swipes and settled position
+    LaunchedEffect(items.size, scrollState.maxValue, tourSwipeFraction != null, isScrubbing) {
+        if (tourSwipeFraction != null || isScrubbing) return@LaunchedEffect
+        snapshotFlow { latestProgressProvider() }.collect { progress ->
+            val maxScroll = scrollState.maxValue
+            if (maxScroll <= 0) return@collect
+            val last = latestItems.lastIndex.coerceAtLeast(1).toFloat()
+            val fraction = (progress / last).coerceIn(0f, 1f)
+            val desired = (fraction * maxScroll).roundToInt().coerceIn(0, maxScroll)
+            if (scrollState.value != desired) {
+                scrollState.scrollTo(desired)
+            }
+        }
     }
 
     Row(
@@ -162,62 +218,112 @@ internal fun SidewaysScrollDotsMap(
             )
         }
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 48.dp)
-                .onSizeChanged { stripWidthPx = it.width }
-                .pointerInput(items.size, isRtl) {
+                .onGloballyPositioned { coords ->
+                    if (coords.isAttached) {
+                        viewportLeftRootPx = coords.boundsInRoot().left
+                        viewportWidthPx = coords.size.width.toFloat().coerceAtLeast(1f)
+                    }
+                }
+                .pointerInput(items.size) {
                     detectTapGestures { offset ->
-                        onScrubIndex(indexAtX(offset.x))
+                        val tapRootX = viewportLeftRootPx + offset.x
+                        val nearest = dotRootCenterXs.minByOrNull { (_, cx) -> abs(cx - tapRootX) }?.key
+                        if (nearest != null) {
+                            latestOnSelectIndex(nearest)
+                        }
                     }
                 }
                 .pointerInput(items.size, isRtl) {
-                    detectHorizontalDragGestures { change, _ ->
-                        change.consume()
-                        onScrubIndex(indexAtX(change.position.x))
-                    }
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            val last = latestItems.lastIndex.coerceAtLeast(1).toFloat()
+                            scrubFraction = (latestProgressProvider() / last).coerceIn(0f, 1f)
+                            isScrubbing = true
+                            latestOnScrubStart()
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val maxScroll = scrollState.maxValue
+                            val effectiveSpanPx = if (maxScroll > 0) {
+                                maxScroll.toFloat()
+                            } else {
+                                (viewportWidthPx - with(density) { 24.dp.toPx() }).coerceAtLeast(120f)
+                            }
+                            // Dragging left pulls both dots and cards leftward (advancing forward in LTR).
+                            // Flip direction in RTL so dots and cards always move together naturally.
+                            val directionSign = if (isRtl) 1f else -1f
+                            val deltaFraction = (dragAmount * directionSign) / effectiveSpanPx
+                            scrubFraction = (scrubFraction + deltaFraction).coerceIn(0f, 1f)
+                            if (maxScroll > 0) {
+                                val targetScroll = (scrubFraction * maxScroll).roundToInt().coerceIn(0, maxScroll)
+                                scope.launch { scrollState.scrollTo(targetScroll) }
+                            }
+                            latestOnScrubFraction(scrubFraction)
+                        },
+                        onDragEnd = {
+                            val last = latestItems.lastIndex.coerceAtLeast(0)
+                            val targetIdx = (scrubFraction * last).roundToInt().coerceIn(0, last)
+                            isScrubbing = false
+                            latestOnScrubEnd(targetIdx)
+                        },
+                        onDragCancel = {
+                            val last = latestItems.lastIndex.coerceAtLeast(0)
+                            val targetIdx = latestCurrentIndex.coerceIn(0, last)
+                            isScrubbing = false
+                            latestOnScrubEnd(targetIdx)
+                        },
+                    )
                 }
                 .tourTarget(GuidedTourTargetId.READER_DOTS_MAP)
+                .semantics {
+                    stateDescription = "scroll=${scrollState.value}/${scrollState.maxValue}"
+                }
                 .testTag("reader_dots_map"),
             contentAlignment = Alignment.Center,
         ) {
-            val dotSpacing = when {
-                items.size > 20 -> 3.dp
-                items.size > 14 -> 4.dp
-                else -> 6.dp
-            }
-            val baseDotSize = when {
-                items.size > 20 -> 5.dp
-                items.size > 14 -> 6.dp
-                else -> 7.dp
-            }
-            val activeWidth by animateDpAsState(
-                targetValue = if (items.size > 20) 14.dp else 18.dp,
-                label = "active_dot_width",
-            )
+            val viewportWidth = maxWidth
             Row(
-                horizontalArrangement = Arrangement.spacedBy(dotSpacing, Alignment.CenterHorizontally),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState, enabled = false)
+                    .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                items.forEachIndexed { idx, item ->
-                    val isActive = idx == currentIndex
-                    val done = isCompleted(item)
-                    Box(
-                        modifier = Modifier
-                            .size(
-                                width = if (isActive) activeWidth else baseDotSize,
-                                height = baseDotSize,
-                            )
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    isActive -> palette.accent
-                                    done -> palette.accent.copy(alpha = 0.55f)
-                                    else -> palette.mutedText.copy(alpha = 0.34f)
+                Row(
+                    modifier = Modifier
+                        .widthIn(min = viewportWidth)
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(dotSpacing, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { idx, item ->
+                        val isActive = idx == currentIndex
+                        val done = isCompleted(item)
+                        Box(
+                            modifier = Modifier
+                                .onGloballyPositioned { coords ->
+                                    if (coords.isAttached) {
+                                        dotRootCenterXs[idx] = coords.boundsInRoot().center.x
+                                    }
                                 }
-                            )
-                    )
+                                .size(
+                                    width = if (isActive) activeWidth else baseDotSize,
+                                    height = baseDotSize,
+                                )
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        isActive -> palette.accent
+                                        done -> palette.accent.copy(alpha = 0.55f)
+                                        else -> palette.mutedText.copy(alpha = 0.34f)
+                                    }
+                                )
+                        )
+                    }
                 }
             }
         }

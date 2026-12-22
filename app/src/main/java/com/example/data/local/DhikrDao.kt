@@ -64,6 +64,9 @@ interface DhikrDao {
     @Query("DELETE FROM custom_dhikrs WHERE id = :id")
     suspend fun deleteCustomDhikr(id: Long)
 
+    @Query("UPDATE custom_dhikrs SET folderId = :folderId WHERE id = :id")
+    suspend fun updateCustomDhikrFolderId(id: Long, folderId: Long?)
+
     // Daily Progress
     @Query("SELECT * FROM daily_progress WHERE dateKey = :dateKey")
     fun observeProgressForDate(dateKey: String): Flow<List<ProgressEntity>>

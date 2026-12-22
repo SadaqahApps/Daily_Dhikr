@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Tippe auf Start oder wähle unten Morgen-, Abend- oder Schlafenszeit-Adhkar, um deine tägliche Serie aufzubauen.",
     "tour_stop_counter_title": "Zählen & Fortschritt verfolgen",
     "tour_stop_counter_body": "Tippe beim Rezitieren auf den Zählerring – abgeschlossene Karten wechseln automatisch weiter. Lange Adhkar unterstützen auch 1-Tap-Abschluss.",
-    "tour_stop_dots_title": "Schnell-Scroll-Punkteleiste",
-    "tour_stop_dots_body": "Tippe auf einen Punkt oder ziehe den Finger über die Leiste, um direkt zu einem beliebigen Dhikr zu springen.",
+    "tour_stop_dots_title": "Scrollbares Punktemenü",
+    "tour_stop_dots_body": "Wische seitlich über das scrollbare Punktemenü—oder tippe auf einen Punkt oder Pfeil—um weitere Karten einzublenden und schnell zu jedem Dhikr zu springen.",
     "tour_stop_audio_title": "Rezitations-Audio & Mini-Player",
     "tour_stop_audio_body": "Streame oder speichere Aufnahmen offline oder nutze oben „Alle abspielen“. Tippe beim Abspielen im Mini-Player auf Anpassen für Tempo, Wiederholung und Timer oder auf ↓ zum Minimieren.",
     "tour_stop_manage_title": "Tägliche Adhkar verwalten",
-    "tour_stop_manage_body": "Schalte Einträge ein/aus, sortiere mit ↑/↓, stelle den Morgen-Tahlil auf 10× oder 100× ein und wähle Tippzähler oder 1-Tap-Abschluss fürs Fingerzählen.",
-    "tour_stop_collections_title": "Lesezeichen & Sammlungen",
-    "tour_stop_collections_body": "Öffne jederzeit gespeicherte Lesezeichen und organisiere eigene Ordner oder angeheftete Widget-Duas."
+    "tour_stop_manage_body": "Schalte Einträge ein/aus, ziehe den Griff zum Sortieren, stelle den Morgen-Tahlil auf 10× oder 100× ein und wähle Tippzähler oder 1-Tap-Abschluss fürs Fingerzählen.",
+    "tour_stop_collections_title": "Eigenen Dhikr erstellen",
+    "tour_stop_collections_body": "Öffne Eigene & Sammlungen unter Mehr Adhkar auf dem Startbildschirm und tippe hier auf Dhikr hinzufügen, um deinen persönlichen Dhikr mit arabischem Text, Übersetzung, Zielzahl und Ordnern zu erstellen.",
+    "tap_to_complete_btn": "Zum Abschließen tippen",
+    "completed_btn": "Abgeschlossen",
+    "exact_alarm_title": "Exakte Erinnerungszeit",
+    "exact_alarm_sub": "Erlaube Wecker & Erinnerungen, damit Benachrichtigungen exakt zur gewählten Minute eintreffen.",
+    "exact_alarm_allow_btn": "Exakte Zeit erlauben",
+    "manage_drag_hint": "Ziehen Sie den Griff einer Karte, um Ihre Liste neu zu ordnen",
+    "collections_folders_custom_fmt": "{0} Ordner · {1} eigene",
+    "bookmarks_saved_widget_fmt": "{0} gespeichert · im Widget angezeigt",
+    "widget2_bookmarked_fmt": "Gespeichert ({0}): {1}",
+    "widget_bookmarked_available_fmt": "Gespeicherte Duas für Widget ({0})",
+    "widget2_bookmarked_none": "Gespeichert: keine ausgewählt",
+    "bookmark_picker_title": "Lesezeichen-Duas für Widget ({0})",
+    "widget_tag_bookmarked_fmt": "Lesezeichen · {0}",
+    "msg_cleared_bookmarks_widget": "Lesezeichen für Widget geleert",
+    "msg_saved_bookmarks_widget_fmt": "{0} Lesezeichen-Duas für Widget gespeichert"
   },
   "titles": {
     "ayat_kursi": "Ayat al-Kursi",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Vervollständigt die 100 vor dem Schlafen (33 + 33 + 34). Das Gedenken an Allahs Größe löst jede Sorge.",
     "b_qini_adhabaka": "Der Prophet ﷺ legte seine rechte Hand unter seine rechte Wange und sprach diese Bitte dreimal vor dem Einschlafen.",
     "b_alhamdulillah_atamana": "Fördert Demut und Dankbarkeit vor dem Schlafen für Nahrung, Genügen und ein sicheres Dach über dem Kopf.",
+    "b_alimal_ghayb": "Vom Propheten ﷺ Abu Bakr gelehrt für morgens, abends und beim Schlafengehen.",
     "s_istighfar_salam": "Nach jedem Pflichtgebet sagte der Prophet ﷺ sofort dreimal Astaghfirullah und rezitierte dieses Gedenken.",
     "s_tahlil_la_mania": "Wird nach jedem Pflichtgebet rezitiert, um den absoluten Tauhid und Zufriedenheit mit Allahs Bestimmung zu bekräftigen.",
     "s_subhanallah_33": "Teil des gesegneten Tasbih nach dem Gebet: 33 SubhanAllah, 33 Alhamdulillah, 33 Allahu Akbar und die Hundert mit La ilaha illallah zu vollenden vergibt kleine Sünden selbst wie Meeresschaum.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "Eines der umfassendsten prophetischen Gebete.",
     "h_prs_huda_tuqa": "Kurzes, vollkommenes Bittgebet.",
     "h_prs_four_refuges": "Bewahrt Aufrichtigkeit und Demut.",
-    "h_ref_afiyah_loss": "Bittet um den Erhalt von Allahs Gunst."
+    "h_ref_afiyah_loss": "Bittet um den Erhalt von Allahs Gunst.",
+    "m_alimal_ghayb": "Vom Propheten ﷺ Abu Bakr gelehrt für morgens, abends und beim Schlafengehen."
   }
 }

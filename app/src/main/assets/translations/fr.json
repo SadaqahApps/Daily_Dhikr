@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Appuyez sur Commencer ou choisissez Matin, Soir ou Coucher ci-dessous pour débuter vos invocations et entretenir votre série.",
     "tour_stop_counter_title": "Compter et suivre vos progrès",
     "tour_stop_counter_body": "Touchez l'anneau compteur en récitant : les cartes terminées avancent automatiquement. Les longs adhkar proposent aussi la validation en 1 appui.",
-    "tour_stop_dots_title": "Barre de défilement rapide par points",
-    "tour_stop_dots_body": "Touchez un point ou faites glisser votre doigt sur la barre pour accéder instantanément à n'importe quelle invocation.",
+    "tour_stop_dots_title": "Menu à points déroulant",
+    "tour_stop_dots_body": "Balayez latéralement sur la barre de points déroulante—ou touchez un point ou une flèche—pour révéler d’autres cartes et accéder rapidement à n’importe quelle invocation.",
     "tour_stop_audio_title": "Audio de récitation et mini-lecteur",
     "tour_stop_audio_body": "Écoutez ou enregistrez les récitations hors ligne, ou utilisez Tout lire en haut. En cours de lecture, touchez Ajuster sur le mini-lecteur pour la vitesse, la répétition et le minuteur, ou ↓ pour réduire.",
     "tour_stop_manage_title": "Gérer les adhkar quotidiens",
-    "tour_stop_manage_body": "Activez ou masquez des éléments, réorganisez avec ↑/↓, réglez le Tahlil du matin sur 10× ou 100× et choisissez le compteur par appui ou la validation en 1 appui.",
-    "tour_stop_collections_title": "Favoris et collections",
-    "tour_stop_collections_body": "Retrouvez vos favoris enregistrés à tout moment et organisez vos dossiers personnels ou invocations épinglées au widget."
+    "tour_stop_manage_body": "Activez ou masquez des éléments, faites glisser la poignée pour réorganiser, réglez le Tahlil du matin sur 10× ou 100× et choisissez le compteur par appui ou la validation en 1 appui.",
+    "tour_stop_collections_title": "Créer un dhikr personnalisé",
+    "tour_stop_collections_body": "Accédez à Personnalisé et collections depuis Plus de dhikr sur l’accueil, puis touchez Ajouter un dhikr ici pour créer votre dhikr personnel avec texte arabe, traduction, objectif et dossiers.",
+    "tap_to_complete_btn": "Appuyez pour terminer",
+    "completed_btn": "Terminé",
+    "exact_alarm_title": "Heure exacte des rappels",
+    "exact_alarm_sub": "Autorisez Alarmes et rappels afin que les notifications arrivent à la minute exacte choisie.",
+    "exact_alarm_allow_btn": "Autoriser l'heure exacte",
+    "manage_drag_hint": "Faites glisser la poignée de n’importe quelle carte pour réorganiser votre liste",
+    "collections_folders_custom_fmt": "{0} dossier(s) · {1} perso",
+    "bookmarks_saved_widget_fmt": "{0} enregistrés · affichés sur le widget",
+    "widget2_bookmarked_fmt": "Favoris ({0}) : {1}",
+    "widget_bookmarked_available_fmt": "Invocations en favoris ({0})",
+    "widget2_bookmarked_none": "Favoris : aucun sélectionné",
+    "bookmark_picker_title": "Favoris pour le widget ({0})",
+    "widget_tag_bookmarked_fmt": "Favori · {0}",
+    "msg_cleared_bookmarks_widget": "Favoris du widget effacés",
+    "msg_saved_bookmarks_widget_fmt": "{0} invocations en favoris enregistrées pour le widget"
   },
   "titles": {
     "ayat_kursi": "Ayat al-Kursi",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Complète les 100 invocations du coucher (33 + 33 + 34). Se rappeler la grandeur d'Allah dissipe toute inquiétude avant le sommeil.",
     "b_qini_adhabaka": "Le Prophète ﷺ plaçait sa main droite sous sa joue droite et récitait cette invocation sincère trois fois avant de dormir.",
     "b_alhamdulillah_atamana": "Cultive une profonde humilité et gratitude au coucher pour la nourriture, la suffisance et un abri sûr.",
+    "b_alimal_ghayb": "Enseignée par le Prophète ﷺ à Abou Bakr (qu'Allah l'agrée) pour la réciter matin, soir et avant de dormir.",
     "s_istighfar_salam": "Chaque fois que le Prophète ﷺ terminait sa prière obligatoire, il disait aussitôt Astaghfirullah trois fois puis récitait ce rappel.",
     "s_tahlil_la_mania": "Récité après chaque prière obligatoire pour affirmer le Tawhid absolu et la pleine acceptation du décret d'Allah.",
     "s_subhanallah_33": "Fait partie du tasbih béni après la prière : 33 SubhanAllah, 33 Alhamdulillah, 33 Allahu Akbar et compléter à 100 par La ilaha illallah efface les péchés mineurs même comme l'écume de la mer.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "Prière prophétique globale couvrant toute l'existence.",
     "h_prs_huda_tuqa": "Courte invocation prophétique d'une grande richesse.",
     "h_prs_four_refuges": "Protège la sincérité et l'humilité dans l'adoration.",
-    "h_ref_afiyah_loss": "Demande la constance des bienfaits et de la sécurité d'Allah."
+    "h_ref_afiyah_loss": "Demande la constance des bienfaits et de la sécurité d'Allah.",
+    "m_alimal_ghayb": "Enseignée par le Prophète ﷺ à Abou Bakr (qu'Allah l'agrée) pour la réciter matin, soir et avant de dormir."
   }
 }

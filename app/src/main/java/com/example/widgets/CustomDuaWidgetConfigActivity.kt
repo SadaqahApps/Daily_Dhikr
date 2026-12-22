@@ -50,8 +50,10 @@ import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.DhikrItem
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
+import com.example.data.translations.TransliterationLocalizer
 import com.example.ui.components.AtmosphericBackground
 import com.example.ui.components.GlassCard
+import com.example.ui.screens.categoryLabelForDhikr
 import com.example.ui.theme.DailyDhikrTheme
 import com.example.ui.theme.LocalDhikrPalette
 
@@ -103,6 +105,9 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     savedCandidates = repo.getAllWidgetCandidateDhikrsSync()
+                    if (selectedIds.isEmpty() && !prefs.hasExplicitWidgetConfigForInstance(appWidgetId)) {
+                        selectedIds.addAll(repo.getBookmarkedDhikrsSync().map { it.id })
+                    }
                     if (savedCandidates.isEmpty()) showAllBuiltIn = true
                 }
 
@@ -243,17 +248,22 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
 
                             items(displayList, key = { it.id }) { dhikr ->
                                 val isChecked = selectedIds.contains(dhikr.id)
-                                val catLabel = DhikrTranslations.ui("cat_${dhikr.category.id}", lang, dhikr.category.shortTitle)
+                                val catLabel = categoryLabelForDhikr(dhikr, lang)
                                 val displayTitle = if (dhikr.isCustom) {
                                     dhikr.title
                                 } else {
                                     DhikrTranslations.titleFor(dhikr.id, lang, dhikr.title)
                                 }
+                                val localizedTranslit = TransliterationLocalizer.localize(
+                                    dhikr.transliteration,
+                                    lang,
+                                    dhikr.arabic,
+                                )
                                 val displayBody = when {
                                     lang.hidesTranslationAndTransliteration -> dhikr.arabic
-                                    dhikr.isCustom -> dhikr.translation.ifBlank { dhikr.transliteration }
+                                    dhikr.isCustom -> dhikr.translation.ifBlank { localizedTranslit }
                                     else -> DhikrTranslations.translationFor(dhikr.id, lang, dhikr.translation)
-                                        .ifBlank { dhikr.transliteration }
+                                        .ifBlank { localizedTranslit }
                                 }
                                 GlassCard(
                                     modifier = Modifier.fillMaxWidth(),
@@ -289,7 +299,7 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
                                                 text = if (dhikr.isCustom) {
                                                     DhikrTranslations.ui("widget_tag_custom", lang, "Custom · Dua")
                                                 } else if (dhikr.isBookmarked) {
-                                                    DhikrTranslations.uiFormat("widget_tag_pinned_fmt", lang, "Pinned · {0}", catLabel)
+                                                    DhikrTranslations.uiFormat("widget_tag_bookmarked_fmt", lang, "Bookmarked · {0}", catLabel)
                                                 } else {
                                                     catLabel
                                                 },

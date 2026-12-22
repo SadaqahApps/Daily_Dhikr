@@ -166,6 +166,8 @@ data class CustomFolder(
     val colorIndex: Int,
     val createdAt: Long,
     val itemCount: Int = 0,
+    val parentFolderId: Long? = null,
+    val subfolderCount: Int = 0,
 )
 
 data class StreakDay(
@@ -238,6 +240,8 @@ data class AppSettings(
     val seenTutorialFeatures: Set<String> = emptySet(),
     val guidedTourCompletedVersion: String? = null,
     val oneTapCompleteDhikrIds: Set<String> = emptySet(),
+    val folderParentMap: Map<Long, Long> = emptyMap(),
+    val folderDhikrIdsMap: Map<String, List<String>> = emptyMap(),
 ) {
     val pinnedWidgetDhikrId: String?
         get() = pinnedWidgetDhikrIds.firstOrNull()

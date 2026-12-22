@@ -8,6 +8,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.AppearanceMode
 import com.example.data.model.ColorTheme
 import com.example.data.model.FontTargetPage
+import com.example.data.translations.DhikrTranslations
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,8 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class AppPreferences(context: Context) {
 
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -40,8 +42,7 @@ class AppPreferences(context: Context) {
         } catch (_: Exception) {
             ColorTheme.DEFAULT
         }
-        val langCode = prefs.getString(KEY_SELECTED_LANGUAGE, AppLanguage.ENGLISH.code)
-        val selectedLang = AppLanguage.entries.firstOrNull { it.code == langCode } ?: AppLanguage.ENGLISH
+        val selectedLang = resolveSelectedLanguage()
         val pinnedRaw = prefs.getString(KEY_PINNED_WIDGET_IDS, null)
         val pinnedList = when {
             !pinnedRaw.isNullOrBlank() -> pinnedRaw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -52,6 +53,8 @@ class AppPreferences(context: Context) {
         val periodMap = deserializeMap(periodMapRaw)
         val orderMap = deserializeListMap(prefs.getString(KEY_DHIKR_ORDER_MAP, null))
         val streakOverrides = deserializeBoolMap(prefs.getString(KEY_STREAK_INCLUDED_OVERRIDES, null))
+        val folderParentMap = deserializeLongMap(prefs.getString(KEY_FOLDER_PARENT_MAP, null))
+        val folderDhikrIdsMap = deserializeListMap(prefs.getString(KEY_FOLDER_DHIKR_IDS_MAP, null))
         val fontPages = prefs.getStringSet(KEY_FONT_TARGET_PAGES, null)?.toSet()
             ?.takeIf { it.isNotEmpty() } ?: setOf(FontTargetPage.ALL.key)
         return AppSettings(
@@ -98,11 +101,46 @@ class AppPreferences(context: Context) {
             seenTutorialFeatures = prefs.getStringSet(KEY_SEEN_TUTORIAL_FEATURES, emptySet())?.toSet() ?: emptySet(),
             guidedTourCompletedVersion = prefs.getString(KEY_GUIDED_TOUR_COMPLETED_VERSION, null)?.takeIf { it.isNotBlank() },
             oneTapCompleteDhikrIds = prefs.getStringSet(KEY_ONE_TAP_COMPLETE_DHIKR_IDS, emptySet())?.toSet() ?: emptySet(),
+            folderParentMap = folderParentMap,
+            folderDhikrIdsMap = folderDhikrIdsMap,
         )
     }
 
+    private fun resolveSelectedLanguage(): AppLanguage {
+        val manual = prefs.getBoolean(KEY_LANGUAGE_EXPLICIT, false)
+        val savedCode = prefs.getString(KEY_SELECTED_LANGUAGE, null)
+        // Preserve explicit selections and non-English choices saved on earlier app versions.
+        if (manual || (!savedCode.isNullOrBlank() && savedCode != AppLanguage.ENGLISH.code)) {
+            return AppLanguage.entries.firstOrNull { it.code == savedCode }
+                ?: DhikrTranslations.detectSystemLanguage(appContext)
+        }
+        return DhikrTranslations.detectSystemLanguage(appContext)
+    }
+
+    fun selectLanguage(language: AppLanguage) {
+        prefs.edit()
+            .putString(KEY_SELECTED_LANGUAGE, language.code)
+            .putBoolean(KEY_LANGUAGE_EXPLICIT, true)
+            .apply()
+        _settings.value = readSettings()
+    }
+
+    fun refreshSystemLanguageIfAutomatic() {
+        val manual = prefs.getBoolean(KEY_LANGUAGE_EXPLICIT, false)
+        val savedCode = prefs.getString(KEY_SELECTED_LANGUAGE, null)
+        if (manual || (!savedCode.isNullOrBlank() && savedCode != AppLanguage.ENGLISH.code)) {
+            return
+        }
+        val latest = readSettings()
+        if (_settings.value.selectedLanguage != latest.selectedLanguage) {
+            _settings.value = latest
+        }
+    }
+
     fun update(transform: (AppSettings) -> AppSettings) {
-        val updated = transform(readSettings())
+        val previous = readSettings()
+        val updated = transform(previous)
+        val languageChanged = updated.selectedLanguage != previous.selectedLanguage
         val distinctPinned = updated.pinnedWidgetDhikrIds.filter { it.isNotBlank() }.distinct()
         val clampedAlpha = updated.customContainerAlpha.coerceIn(0.20f, 1.0f)
         val cleanPages = updated.fontTargetPages.ifEmpty { setOf(FontTargetPage.ALL.key) }
@@ -117,7 +155,12 @@ class AppPreferences(context: Context) {
             .putBoolean(KEY_HAPTIC, updated.hapticFeedback)
             .putString(KEY_APPEARANCE_MODE, updated.appearanceMode.name)
             .putString(KEY_COLOR_THEME, updated.colorTheme.name)
-            .putString(KEY_SELECTED_LANGUAGE, updated.selectedLanguage.code)
+            .apply {
+                if (languageChanged) {
+                    putString(KEY_SELECTED_LANGUAGE, updated.selectedLanguage.code)
+                    putBoolean(KEY_LANGUAGE_EXPLICIT, true)
+                }
+            }
             .putBoolean(KEY_NOTIF_ENABLED, updated.notificationsEnabled)
             .putBoolean(KEY_MORNING_NOTIF_EN, updated.morningReminderEnabled)
             .putInt(KEY_MORNING_HOUR, updated.morningReminderHour)
@@ -155,6 +198,8 @@ class AppPreferences(context: Context) {
                 else putString(KEY_GUIDED_TOUR_COMPLETED_VERSION, ver)
             }
             .putStringSet(KEY_ONE_TAP_COMPLETE_DHIKR_IDS, updated.oneTapCompleteDhikrIds.toSet())
+            .putString(KEY_FOLDER_PARENT_MAP, serializeLongMap(updated.folderParentMap))
+            .putString(KEY_FOLDER_DHIKR_IDS_MAP, serializeListMap(updated.folderDhikrIdsMap))
             .apply()
         _settings.value = updated.copy(
             pinnedWidgetDhikrIds = distinctPinned,
@@ -165,6 +210,8 @@ class AppPreferences(context: Context) {
             seenTutorialFeatures = updated.seenTutorialFeatures.toSet(),
             guidedTourCompletedVersion = updated.guidedTourCompletedVersion?.takeIf { it.isNotBlank() },
             oneTapCompleteDhikrIds = updated.oneTapCompleteDhikrIds.toSet(),
+            folderParentMap = updated.folderParentMap.toMap(),
+            folderDhikrIdsMap = updated.folderDhikrIdsMap.toMap(),
         )
     }
 
@@ -176,9 +223,7 @@ class AppPreferences(context: Context) {
         val cleanIds = dhikrIds.filter { it.isNotBlank() }.distinct()
         val safeHours = rotationHours.coerceAtLeast(0)
         prefs.edit()
-            .putString(KEY_PINNED_WIDGET_ID, cleanIds.firstOrNull())
-            .putString(KEY_PINNED_WIDGET_IDS, cleanIds.joinToString(","))
-            .putInt(KEY_WIDGET_ROTATION_HOURS, safeHours)
+            .putBoolean("$KEY_WIDGET_CUSTOMIZED_PREFIX$appWidgetId", true)
             .putString("$KEY_WIDGET_IDS_PREFIX$appWidgetId", cleanIds.joinToString(","))
             .putInt("$KEY_WIDGET_ROT_PREFIX$appWidgetId", safeHours)
             .putInt("$KEY_WIDGET_IDX_PREFIX$appWidgetId", 0)
@@ -186,6 +231,9 @@ class AppPreferences(context: Context) {
             .apply()
         _settings.value = readSettings()
     }
+
+    fun hasExplicitWidgetConfigForInstance(appWidgetId: Int): Boolean =
+        prefs.getBoolean("$KEY_WIDGET_CUSTOMIZED_PREFIX$appWidgetId", false)
 
     fun getWidgetDhikrIdsForInstance(appWidgetId: Int): List<String> {
         val raw = prefs.getString("$KEY_WIDGET_IDS_PREFIX$appWidgetId", null)
@@ -196,7 +244,7 @@ class AppPreferences(context: Context) {
         if (!legacy.isNullOrBlank()) {
             return listOf(legacy)
         }
-        return readSettings().pinnedWidgetDhikrIds
+        return emptyList()
     }
 
     fun getWidgetRotationHoursForInstance(appWidgetId: Int): Int {
@@ -224,20 +272,24 @@ class AppPreferences(context: Context) {
         prefs.edit()
             .remove("$KEY_WIDGET_PREFIX$appWidgetId")
             .remove("$KEY_WIDGET_IDS_PREFIX$appWidgetId")
+            .remove("$KEY_WIDGET_CUSTOMIZED_PREFIX$appWidgetId")
             .remove("$KEY_WIDGET_ROT_PREFIX$appWidgetId")
             .remove("$KEY_WIDGET_IDX_PREFIX$appWidgetId")
             .remove("$KEY_WIDGET_LAST_ROT_PREFIX$appWidgetId")
             .apply()
     }
 
-    /** Clears instance-specific overrides so all widgets reflect the global pin/rotation list. */
-    fun syncGlobalWidgetConfigToInstance(appWidgetId: Int) {
+    /** Clears instance-specific overrides so widgets reflect the current bookmarked duas and rotation. */
+    fun syncBookmarkWidgetConfigToInstance(appWidgetId: Int, forceClearCustom: Boolean = false) {
         val current = readSettings()
-        prefs.edit()
-            .remove("$KEY_WIDGET_PREFIX$appWidgetId")
-            .putString("$KEY_WIDGET_IDS_PREFIX$appWidgetId", current.pinnedWidgetDhikrIds.joinToString(","))
-            .putInt("$KEY_WIDGET_ROT_PREFIX$appWidgetId", current.widgetRotationHours)
-            .apply()
+        prefs.edit().apply {
+            if (forceClearCustom || !hasExplicitWidgetConfigForInstance(appWidgetId)) {
+                remove("$KEY_WIDGET_PREFIX$appWidgetId")
+                remove("$KEY_WIDGET_IDS_PREFIX$appWidgetId")
+                remove("$KEY_WIDGET_CUSTOMIZED_PREFIX$appWidgetId")
+            }
+            putInt("$KEY_WIDGET_ROT_PREFIX$appWidgetId", current.widgetRotationHours)
+        }.apply()
     }
 
     // ── Guided Tour Completion (Versioned Feature-Set Tracking) ──────────────
@@ -326,6 +378,28 @@ class AppPreferences(context: Context) {
         return out
     }
 
+    private fun serializeLongMap(map: Map<Long, Long>): String {
+        return map.entries
+            .filter { it.key != it.value }
+            .joinToString(";") { "${it.key}|${it.value}" }
+    }
+
+    private fun deserializeLongMap(raw: String?): Map<Long, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val out = linkedMapOf<Long, Long>()
+        raw.split(";").forEach { entry ->
+            val parts = entry.split("|")
+            if (parts.size == 2) {
+                val k = parts[0].toLongOrNull()
+                val v = parts[1].toLongOrNull()
+                if (k != null && v != null && k != v) {
+                    out[k] = v
+                }
+            }
+        }
+        return out
+    }
+
     private fun serializeListMap(map: Map<String, List<String>>): String {
         return map.entries
             .filter { it.key.isNotBlank() && it.value.isNotEmpty() }
@@ -390,10 +464,13 @@ class AppPreferences(context: Context) {
         private const val KEY_GUIDED_TOUR_COMPLETED_VERSION = "guided_tour_completed_version"
         const val CURRENT_GUIDED_TOUR_VERSION = "1.1.0"
         private const val KEY_ONE_TAP_COMPLETE_DHIKR_IDS = "one_tap_complete_dhikr_ids"
+        private const val KEY_FOLDER_PARENT_MAP = "folder_parent_map"
+        private const val KEY_FOLDER_DHIKR_IDS_MAP = "folder_dhikr_ids_map"
         private const val KEY_HAPTIC = "haptic_feedback"
         private const val KEY_APPEARANCE_MODE = "appearance_mode"
         private const val KEY_COLOR_THEME = "color_theme"
         private const val KEY_SELECTED_LANGUAGE = "selected_language"
+        private const val KEY_LANGUAGE_EXPLICIT = "selected_language_explicit"
         private const val KEY_NOTIF_ENABLED = "notif_enabled"
         private const val KEY_MORNING_NOTIF_EN = "morning_notif_en"
         private const val KEY_MORNING_HOUR = "morning_hour"
@@ -426,6 +503,7 @@ class AppPreferences(context: Context) {
         private const val KEY_FONT_TARGET_PAGES = "font_target_pages"
         private const val KEY_WIDGET_PREFIX = "widget_dhikr_"
         private const val KEY_WIDGET_IDS_PREFIX = "widget_dhikr_ids_"
+        private const val KEY_WIDGET_CUSTOMIZED_PREFIX = "widget_customized_"
         private const val KEY_WIDGET_ROT_PREFIX = "widget_rot_hours_"
         private const val KEY_WIDGET_IDX_PREFIX = "widget_idx_"
         private const val KEY_WIDGET_LAST_ROT_PREFIX = "widget_last_rot_"

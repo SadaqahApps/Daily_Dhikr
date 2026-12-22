@@ -19,6 +19,8 @@ import com.example.data.local.AppPreferences
 import com.example.data.model.BuiltInMorning
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
+import com.example.data.translations.TransliterationLocalizer
+import com.example.ui.screens.categoryLabelForDhikr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -124,42 +126,81 @@ open class CustomDuaWidgetProvider : AppWidgetProvider() {
         }
 
         fun updateSingle(context: Context, appWidgetId: Int) {
-            val manager = AppWidgetManager.getInstance(context)
-            val prefs = AppPreferences(context)
-            val selectedIds = prefs.getWidgetDhikrIdsForInstance(appWidgetId)
+            val appCtx = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appCtx)
+            val prefs = AppPreferences(appCtx)
             val rotHours = prefs.getWidgetRotationHoursForInstance(appWidgetId)
-            scheduleOrCancelRotation(context, appWidgetId, selectedIds.size, rotHours)
-            updateWidgets(context, manager, intArrayOf(appWidgetId), forceAdvanceId = null, onComplete = null)
+            CoroutineScope(Dispatchers.IO).launch {
+                val repo = DhikrRepository(
+                    dao = AppDatabase.getInstance(appCtx).dhikrDao(),
+                    preferences = prefs,
+                )
+                val count = if (prefs.hasExplicitWidgetConfigForInstance(appWidgetId)) {
+                    prefs.getWidgetDhikrIdsForInstance(appWidgetId).size
+                } else {
+                    repo.getBookmarkedDhikrsSync().size
+                }
+                scheduleOrCancelRotation(appCtx, appWidgetId, count, rotHours)
+                updateWidgets(appCtx, manager, intArrayOf(appWidgetId), forceAdvanceId = null, onComplete = null)
+            }
         }
 
-        /** Syncs all placed Custom Dua widgets with the global pinned list & rotation interval. */
-        fun syncAllInstancesFromGlobal(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = getAllWidgetIds(context, manager)
-            val prefs = AppPreferences(context)
+        /** Syncs all placed Custom Dua widgets with the user's bookmarked duas & rotation interval. */
+        fun syncAllInstancesFromBookmarks(
+            context: Context,
+            forceClearCustom: Boolean = false,
+        ) {
+            val appCtx = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appCtx)
+            val ids = getAllWidgetIds(appCtx, manager)
+            if (ids.isEmpty()) return
+            val prefs = AppPreferences(appCtx)
             val settings = prefs.current()
-            ids.forEach { widgetId ->
-                prefs.syncGlobalWidgetConfigToInstance(widgetId)
-                scheduleOrCancelRotation(
-                    context,
-                    widgetId,
-                    settings.pinnedWidgetDhikrIds.size,
-                    settings.widgetRotationHours,
+            CoroutineScope(Dispatchers.IO).launch {
+                val repo = DhikrRepository(
+                    dao = AppDatabase.getInstance(appCtx).dhikrDao(),
+                    preferences = prefs,
                 )
-            }
-            if (ids.isNotEmpty()) {
-                updateWidgets(context, manager, ids, forceAdvanceId = null, onComplete = null)
+                val bookmarkCount = repo.getBookmarkedDhikrsSync().size
+                ids.forEach { widgetId ->
+                    prefs.syncBookmarkWidgetConfigToInstance(widgetId, forceClearCustom = forceClearCustom)
+                    val count = if (prefs.hasExplicitWidgetConfigForInstance(widgetId)) {
+                        prefs.getWidgetDhikrIdsForInstance(widgetId).size
+                    } else {
+                        bookmarkCount
+                    }
+                    scheduleOrCancelRotation(
+                        appCtx,
+                        widgetId,
+                        count,
+                        settings.widgetRotationHours,
+                    )
+                }
+                updateWidgets(appCtx, manager, ids, forceAdvanceId = null, onComplete = null)
             }
         }
 
         fun rescheduleAllRotations(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = getAllWidgetIds(context, manager)
-            val prefs = AppPreferences(context)
-            ids.forEach { widgetId ->
-                val list = prefs.getWidgetDhikrIdsForInstance(widgetId)
-                val hours = prefs.getWidgetRotationHoursForInstance(widgetId)
-                scheduleOrCancelRotation(context, widgetId, list.size, hours)
+            val appCtx = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appCtx)
+            val ids = getAllWidgetIds(appCtx, manager)
+            if (ids.isEmpty()) return
+            val prefs = AppPreferences(appCtx)
+            CoroutineScope(Dispatchers.IO).launch {
+                val repo = DhikrRepository(
+                    dao = AppDatabase.getInstance(appCtx).dhikrDao(),
+                    preferences = prefs,
+                )
+                val bookmarkCount = repo.getBookmarkedDhikrsSync().size
+                ids.forEach { widgetId ->
+                    val count = if (prefs.hasExplicitWidgetConfigForInstance(widgetId)) {
+                        prefs.getWidgetDhikrIdsForInstance(widgetId).size
+                    } else {
+                        bookmarkCount
+                    }
+                    val hours = prefs.getWidgetRotationHoursForInstance(widgetId)
+                    scheduleOrCancelRotation(appCtx, widgetId, count, hours)
+                }
             }
         }
 
@@ -237,16 +278,23 @@ open class CustomDuaWidgetProvider : AppWidgetProvider() {
                         preferences = prefs,
                     )
 
-                    val fallbackList = repo.getAllWidgetCandidateDhikrsSync().ifEmpty {
+                    val bookmarkedList = repo.getBookmarkedDhikrsSync()
+                    val fallbackList = bookmarkedList.ifEmpty {
+                        repo.getAllWidgetCandidateDhikrsSync()
+                    }.ifEmpty {
                         listOf(BuiltInMorning.items.first())
                     }
                     val nowMs = System.currentTimeMillis()
                     val nextLabel = DhikrTranslations.ui("widget_next", lang, "Next ›")
 
                     appWidgetIds.forEach { widgetId ->
-                        val chosenIds = prefs.getWidgetDhikrIdsForInstance(widgetId)
-                        val resolvedItems = chosenIds.mapNotNull { repo.getDhikrByIdSync(it) }
-                            .ifEmpty { listOf(fallbackList.first()) }
+                        val resolvedItems = if (prefs.hasExplicitWidgetConfigForInstance(widgetId)) {
+                            prefs.getWidgetDhikrIdsForInstance(widgetId)
+                                .mapNotNull { repo.getDhikrByIdSync(it) }
+                                .ifEmpty { fallbackList }
+                        } else {
+                            fallbackList
+                        }
                         val rotationHours = prefs.getWidgetRotationHoursForInstance(widgetId)
 
                         var index = prefs.getWidgetCurrentIndexForInstance(widgetId)
@@ -290,29 +338,30 @@ open class CustomDuaWidgetProvider : AppWidgetProvider() {
                         }
 
                         val hideBody = lang.hidesTranslationAndTransliteration
+                        val localizedTranslit = TransliterationLocalizer.localize(
+                            dhikr.transliteration,
+                            lang,
+                            dhikr.arabic,
+                        )
                         val bodyText = if (hideBody) {
                             ""
                         } else {
                             when {
                                 settings.showTranslation && localizedTranslation.isNotBlank() -> localizedTranslation
-                                settings.showTransliteration && dhikr.transliteration.isNotBlank() -> dhikr.transliteration
+                                settings.showTransliteration && localizedTranslit.isNotBlank() -> localizedTranslit
                                 localizedTranslation.isNotBlank() -> localizedTranslation
-                                else -> dhikr.transliteration
+                                else -> localizedTranslit
                             }
                         }
 
                         val baseTag = if (dhikr.isCustom) {
                             DhikrTranslations.ui("widget_tag_custom", lang, "Custom · Dua")
                         } else {
-                            val catShort = DhikrTranslations.ui(
-                                "cat_${dhikr.category.id}",
-                                lang,
-                                dhikr.category.shortTitle,
-                            )
+                            val catShort = categoryLabelForDhikr(dhikr, lang)
                             DhikrTranslations.uiFormat(
-                                "widget_tag_pinned_fmt",
+                                "widget_tag_bookmarked_fmt",
                                 lang,
-                                "Pinned · {0}",
+                                "Bookmarked · {0}",
                                 catShort,
                             )
                         }

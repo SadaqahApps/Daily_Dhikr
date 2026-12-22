@@ -19,6 +19,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.translations.DhikrTranslations
+import com.example.data.translations.TransliterationLocalizer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -133,10 +134,16 @@ internal fun renderDuaCardBitmap(
             typeface = arabicTypeface
             if (frame.isDark) setShadowLayer(6f * s, 0f, 2f * s, shadowColor)
         }
+        val translitUsesArabic = TransliterationLocalizer.usesArabicFont(lang)
+        val translitNonLatin = translitUsesArabic || lang == AppLanguage.BENGALI || lang == AppLanguage.RUSSIAN
         val translitPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = frame.mutedColor
-            textSize = translitSize
-            typeface = Typeface.create(bodyTypeface, Typeface.ITALIC)
+            textSize = if (translitUsesArabic) translitSize * 1.15f else translitSize
+            typeface = when {
+                translitUsesArabic -> arabicTypeface
+                translitNonLatin -> bodyTypeface
+                else -> Typeface.create(bodyTypeface, Typeface.ITALIC)
+            }
             if (frame.isDark) setShadowLayer(3.5f * s, 0f, 1f * s, shadowColor)
         }
         val transPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {

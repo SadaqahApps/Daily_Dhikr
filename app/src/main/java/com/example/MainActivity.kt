@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -162,13 +163,15 @@ class MainActivity : ComponentActivity() {
                                 onResetSingle = { viewModel.resetDhikrCount(it) },
                                 onResetSession = { viewModel.resetCategoryProgress(it) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
-                                onPinToWidget = { viewModel.pinDhikrToWidget(it) },
+                                onSetDhikrFolders = { id, fids -> viewModel.setDhikrFolders(id, fids) },
+                                onCreateFolder = { n, d, i, c, pid -> viewModel.createFolder(n, d, i, c, pid) },
                                 onDismissBanner = { viewModel.dismissBanner() },
                                 onOpenManage = { cat -> viewModel.navigateTo(AppRoute.ManageDhikr(cat)) },
-                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak ->
+                                onSaveCustomDhikr = { id, fids, t, a, tl, tr, b, r, cnt, cat, incStreak ->
                                     viewModel.saveCustomDhikr(
                                         existingId = id,
-                                        folderId = fid,
+                                        folderId = fids.firstOrNull(),
+                                        folderIds = fids,
                                         title = t,
                                         arabic = a,
                                         transliteration = tl,
@@ -227,21 +230,25 @@ class MainActivity : ComponentActivity() {
                                 onBack = { viewModel.navigateBack() },
                                 onOpenReader = { viewModel.navigateTo(it) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
-                                onPinToWidget = { viewModel.pinDhikrToWidget(it) },
+                                onSetDhikrFolders = { id, fids -> viewModel.setDhikrFolders(id, fids) },
+                                onCreateFolder = { n, d, i, c, pid -> viewModel.createFolder(n, d, i, c, pid) },
                             )
 
                             is AppRoute.Collections -> CollectionsScreen(
                                 state = state,
+                                activeTourTarget = activeTourTarget,
                                 onBack = { viewModel.navigateBack() },
                                 onOpenFolder = { viewModel.navigateTo(AppRoute.FolderDetail(it)) },
                                 onOpenReader = { viewModel.navigateTo(it) },
-                                onCreateFolder = { n, d, i, c -> viewModel.createFolder(n, d, i, c) },
+                                onCreateFolder = { n, d, i, c, pid -> viewModel.createFolder(n, d, i, c, pid) },
                                 onUpdateFolder = { viewModel.updateFolder(it) },
                                 onDeleteFolder = { viewModel.deleteFolder(it) },
-                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak ->
+                                onSetDhikrFolders = { id, fids -> viewModel.setDhikrFolders(id, fids) },
+                                onSaveCustomDhikr = { id, fids, t, a, tl, tr, b, r, cnt, cat, incStreak ->
                                     viewModel.saveCustomDhikr(
                                         existingId = id,
-                                        folderId = fid,
+                                        folderId = fids.firstOrNull(),
+                                        folderIds = fids,
                                         title = t,
                                         arabic = a,
                                         transliteration = tl,
@@ -257,18 +264,28 @@ class MainActivity : ComponentActivity() {
                                 onDeleteCustomDhikr = { viewModel.deleteCustomDhikr(it) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
                                 onToggleDhikrStreakIncluded = { viewModel.toggleDhikrStreakIncluded(it) },
-                                onPinToWidget = { viewModel.pinDhikrToWidget(it) },
                             )
 
                             is AppRoute.FolderDetail -> FolderDetailScreen(
                                 folderId = current.folderId,
                                 state = state,
                                 onBack = { viewModel.navigateBack() },
+                                onOpenFolder = { viewModel.navigateTo(AppRoute.FolderDetail(it)) },
+                                onOpenCollectionsRoot = {
+                                    viewModel.navigateHome()
+                                    viewModel.navigateTo(AppRoute.Collections)
+                                },
                                 onOpenReader = { viewModel.navigateTo(it) },
-                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak ->
+                                onCreateFolder = { n, d, i, c, pid -> viewModel.createFolder(n, d, i, c, pid) },
+                                onUpdateFolder = { viewModel.updateFolder(it) },
+                                onDeleteFolder = { viewModel.deleteFolder(it) },
+                                onToggleDhikrInFolder = { fid, did -> viewModel.toggleDhikrInFolder(fid, did) },
+                                onSetDhikrFolders = { id, fids -> viewModel.setDhikrFolders(id, fids) },
+                                onSaveCustomDhikr = { id, fids, t, a, tl, tr, b, r, cnt, cat, incStreak ->
                                     viewModel.saveCustomDhikr(
                                         existingId = id,
-                                        folderId = fid,
+                                        folderId = fids.firstOrNull(),
+                                        folderIds = fids,
                                         title = t,
                                         arabic = a,
                                         transliteration = tl,
@@ -284,7 +301,6 @@ class MainActivity : ComponentActivity() {
                                 onDeleteCustomDhikr = { viewModel.deleteCustomDhikr(it) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
                                 onToggleDhikrStreakIncluded = { viewModel.toggleDhikrStreakIncluded(it) },
-                                onPinToWidget = { viewModel.pinDhikrToWidget(it) },
                             )
 
                             is AppRoute.ManageDhikr -> ManageDhikrScreen(
@@ -295,11 +311,15 @@ class MainActivity : ComponentActivity() {
                                 onToggleDhikrEnabled = { viewModel.toggleDhikrEnabled(it) },
                                 onToggleDhikrStreakIncluded = { viewModel.toggleDhikrStreakIncluded(it) },
                                 onMoveDhikr = { cat, id, dir -> viewModel.moveDhikr(cat, id, dir) },
+                                onReorderDhikr = { cat, orderedIds -> viewModel.reorderDhikr(cat, orderedIds) },
                                 onResetCategoryOrder = { cat -> viewModel.resetCategoryOrder(cat) },
-                                onSaveCustomDhikr = { id, fid, t, a, tl, tr, b, r, cnt, cat, incStreak, updateCat ->
+                                onReorderSalahDhikr = { prayer, orderedIds -> viewModel.reorderSalahDhikr(prayer, orderedIds) },
+                                onResetSalahOrder = { prayer -> viewModel.resetSalahOrder(prayer) },
+                                onSaveCustomDhikr = { id, fids, t, a, tl, tr, b, r, cnt, cat, incStreak, updateCat ->
                                     viewModel.saveCustomDhikr(
                                         existingId = id,
-                                        folderId = fid,
+                                        folderId = fids.firstOrNull(),
+                                        folderIds = fids,
                                         title = t,
                                         arabic = a,
                                         transliteration = tl,
@@ -335,7 +355,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { viewModel.navigateBack() },
                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                 onSendTestNotification = { viewModel.sendTestNotification() },
-                                onSetPinnedWidgetDhikrs = { viewModel.setPinnedWidgetDhikrs(it) },
+                                onSetBookmarkedWidgetDhikrs = { viewModel.setBookmarkedWidgetDhikrs(it) },
                                 onSetWidgetRotationHours = { viewModel.setWidgetRotationHours(it) },
                                 onOpenManageDhikr = { viewModel.navigateTo(AppRoute.ManageDhikr()) },
                                 onOpenLanguageSettings = { viewModel.navigateTo(AppRoute.LanguageSettings) },
@@ -360,6 +380,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { viewModel.navigateBack() },
                                 onUpdateSettings = { viewModel.updateSettings(it) },
                                 onShowMessage = { viewModel.showMessage(it) },
+                                onSelectLanguage = { viewModel.selectLanguage(it) },
                             )
 
                             is AppRoute.ThemeSettings -> ThemeSettingsScreen(
@@ -501,7 +522,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshClock()
+        viewModel.syncReminders()
         viewModel.onResumeCheckPendingInstall()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        viewModel.refreshSystemLanguage()
     }
 
     override fun onNewIntent(intent: Intent) {

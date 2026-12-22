@@ -3,11 +3,14 @@ package com.example.ui.viewmodel
 import com.example.data.TimeSchedule
 import com.example.data.local.ProgressEntity
 import com.example.data.model.AppSettings
+import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.CustomFolder
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.model.DhikrPeriod
+import com.example.data.model.FolderHierarchy
+import com.example.data.model.SalahPrayer
 import com.example.data.model.StreakDay
 import com.example.data.model.StreakStats
 import com.example.ui.navigation.AppRoute
@@ -53,6 +56,12 @@ data class MainUiState(
         return combined.map { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(it.id)) }
     }
 
+    fun allManageableItemsForSalah(prayer: SalahPrayer): List<DhikrItem> {
+        val base = BuiltInAfterSalah.itemsFor(prayer, BuiltInAfterSalah.items)
+        val ordered = settings.orderedItems(BuiltInAfterSalah.orderKey(prayer), base)
+        return ordered.map { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(it.id)) }
+    }
+
     fun activeItemsFor(category: DhikrCategory): List<DhikrItem> {
         return allManageableItemsFor(category).filter { !settings.disabledDhikrIds.contains(it.id) }
     }
@@ -78,23 +87,61 @@ data class MainUiState(
         return builtIn + custom
     }
 
-    fun pinnedDhikrs(): List<DhikrItem> {
-        if (settings.pinnedWidgetDhikrIds.isEmpty()) return emptyList()
-        val customMap = customDhikrs.associateBy { it.id }
-        return settings.pinnedWidgetDhikrIds.mapNotNull { id ->
-            val found = BuiltInDhikrs.byId(id) ?: customMap[id]
-            found?.let { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(id)) }
+    fun rootFolders(): List<CustomFolder> = FolderHierarchy.childFoldersOf(null, folders)
+
+    fun childFoldersOf(parentFolderId: Long?): List<CustomFolder> =
+        FolderHierarchy.childFoldersOf(parentFolderId, folders)
+
+    fun folderIdsForDhikr(item: DhikrItem): Set<Long> {
+        val validIds = folders.map { it.id }.toSet()
+        return FolderHierarchy.effectiveFolderIdsForDhikr(
+            dhikrId = item.id,
+            legacyFolderId = if (item.isCustom) item.folderId else null,
+            validFolderIds = validIds,
+            folderDhikrIdsMap = settings.folderDhikrIdsMap,
+        )
+    }
+
+    fun folderIdsForDhikrId(dhikrId: String): Set<Long> {
+        val legacyFolderId = customDhikrs.firstOrNull { it.id == dhikrId }?.folderId
+        val validIds = folders.map { it.id }.toSet()
+        return FolderHierarchy.effectiveFolderIdsForDhikr(
+            dhikrId = dhikrId,
+            legacyFolderId = legacyFolderId,
+            validFolderIds = validIds,
+            folderDhikrIdsMap = settings.folderDhikrIdsMap,
+        )
+    }
+
+    fun itemsInFolder(folderId: Long): List<DhikrItem> {
+        val ids = FolderHierarchy.effectiveDhikrIdsForFolder(
+            folderId = folderId,
+            customDhikrs = customDhikrs,
+            folderDhikrIdsMap = settings.folderDhikrIdsMap,
+        )
+        if (ids.isEmpty()) return emptyList()
+        val customById = customDhikrs.associateBy { it.id }
+        val resolved = ids.mapNotNull { id ->
+            val found = customById[id] ?: BuiltInDhikrs.byId(id)
+            found?.let { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(it.id)) }
         }
+        return settings.orderedItems(FolderHierarchy.orderKeyForFolder(folderId), resolved)
+    }
+
+    fun unfiledCustomDhikrs(): List<DhikrItem> =
+        customDhikrs.filter { folderIdsForDhikr(it).isEmpty() }
+
+    fun allAddableDhikrs(): List<DhikrItem> {
+        val customs = customDhikrs.map { it.copy(isBookmarked = bookmarkIds.contains(it.id)) }
+        val builtIns = BuiltInDhikrs.all.map { applyUserTargetCount(it).copy(isBookmarked = bookmarkIds.contains(it.id)) }
+        return customs + builtIns
     }
 
     fun itemsForReader(route: AppRoute.Reader): List<DhikrItem> {
         val raw = when {
             route.hisnulCategoryId != null -> BuiltInDhikrs.byHisnulCategory(route.hisnulCategoryId)
             route.bookmarksOnly -> bookmarkedDhikrs()
-            route.folderId != null -> settings.orderedItems(
-                DhikrCategory.CUSTOM.id,
-                customDhikrs.filter { it.folderId == route.folderId },
-            )
+            route.folderId != null -> itemsInFolder(route.folderId)
             route.category == DhikrCategory.CUSTOM -> settings.orderedItems(
                 DhikrCategory.CUSTOM.id,
                 customDhikrs,

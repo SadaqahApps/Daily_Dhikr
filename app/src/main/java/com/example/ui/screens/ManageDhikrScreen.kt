@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,16 +30,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,25 +56,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.example.R
+import kotlinx.coroutines.delay
 import com.example.data.model.AppLanguage
+import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
+import com.example.data.model.SalahPrayer
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
@@ -87,6 +103,7 @@ private val MANAGEABLE_CATEGORIES = listOf(
     Triple(DhikrCategory.MORNING, "Morning", Icons.Rounded.WbSunny),
     Triple(DhikrCategory.EVENING, "Evening", Icons.Rounded.Bedtime),
     Triple(DhikrCategory.BEDTIME, "Before bed", Icons.Rounded.AutoAwesome),
+    Triple(DhikrCategory.AFTER_SALAH, "After salah", Icons.Rounded.VolunteerActivism),
     Triple(DhikrCategory.CUSTOM, "Custom", Icons.Rounded.Favorite),
 )
 
@@ -99,12 +116,15 @@ fun ManageDhikrScreen(
     onToggleDhikrEnabled: (String) -> Unit,
     onToggleDhikrStreakIncluded: (DhikrItem) -> Unit,
     onMoveDhikr: (DhikrCategory, String, Int) -> Unit,
+    onReorderDhikr: (DhikrCategory, List<String>) -> Unit = { _, _ -> },
     onResetCategoryOrder: (DhikrCategory) -> Unit,
+    onReorderSalahDhikr: (SalahPrayer, List<String>) -> Unit = { _, _ -> },
+    onResetSalahOrder: (SalahPrayer) -> Unit = {},
     onSetMorningTahlilTarget: (Int) -> Unit = {},
     onSetDhikrCounterMode: (dhikrId: String, oneTapComplete: Boolean) -> Unit = { _, _ -> },
     onSaveCustomDhikr: (
         existingId: Long?,
-        folderId: Long?,
+        folderIds: Set<Long>,
         title: String,
         arabic: String,
         transliteration: String,
@@ -122,25 +142,118 @@ fun ManageDhikrScreen(
 
     val palette = LocalDhikrPalette.current
     val lang = state.settings.selectedLanguage
-    val safeInitial = if (initialCategory.includedInStreak || initialCategory == DhikrCategory.CUSTOM) {
+    val safeInitial = if (
+        initialCategory.includedInStreak ||
+        initialCategory == DhikrCategory.AFTER_SALAH ||
+        initialCategory == DhikrCategory.CUSTOM
+    ) {
         initialCategory
     } else {
         DhikrCategory.MORNING
     }
     var selectedCategory by remember(safeInitial) { mutableStateOf(safeInitial) }
+    var selectedSalahPrayer by remember { mutableStateOf(SalahPrayer.forCurrentTime()) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var editingDhikr by remember { mutableStateOf<DhikrItem?>(null) }
 
-    val items = state.allManageableItemsFor(selectedCategory)
+    val isSalahMode = selectedCategory == DhikrCategory.AFTER_SALAH
+    val listScopeKey = if (isSalahMode) BuiltInAfterSalah.orderKey(selectedSalahPrayer) else selectedCategory.id
+    val items = if (isSalahMode) {
+        state.allManageableItemsForSalah(selectedSalahPrayer)
+    } else {
+        state.allManageableItemsFor(selectedCategory)
+    }
     val enabledCount = items.count { !state.settings.disabledDhikrIds.contains(it.id) }
     val hiddenCount = items.size - enabledCount
-    val hasCustomOrder = !state.settings.dhikrOrderMap[selectedCategory.id].isNullOrEmpty()
-    val catLabel = DhikrTranslations.ui("cat_${selectedCategory.id}", lang, selectedCategory.shortTitle)
+    val hasCustomOrder = !state.settings.dhikrOrderMap[listScopeKey].isNullOrEmpty()
+    val salahLabel = DhikrTranslations.ui("cat_${DhikrCategory.AFTER_SALAH.id}", lang, DhikrCategory.AFTER_SALAH.shortTitle)
+    val prayerLabel = DhikrTranslations.ui(selectedSalahPrayer.titleKey, lang, selectedSalahPrayer.defaultTitle)
+    val catLabel = if (isSalahMode) {
+        "$salahLabel · $prayerLabel"
+    } else {
+        DhikrTranslations.ui("cat_${selectedCategory.id}", lang, selectedCategory.shortTitle)
+    }
+    val addButtonLabel = if (isSalahMode) {
+        DhikrTranslations.ui("cat_${DhikrCategory.CUSTOM.id}", lang, "Custom")
+    } else {
+        catLabel
+    }
     val listState = rememberLazyListState()
-    val tourTargetRowId = remember(items) {
-        items.firstOrNull { it.id == "m_la_ilaha_10" }?.id
-            ?: items.firstOrNull { it.targetCount >= 10 }?.id
-            ?: items.firstOrNull()?.id
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val autoScrollEdgePx = with(density) { 64.dp.toPx() }
+    val maxAutoScrollStepPx = with(density) { 14.dp.toPx() }
+
+    val displayItems = remember { mutableStateListOf<DhikrItem>() }
+    var draggedItemId by remember(listScopeKey) { mutableStateOf<String?>(null) }
+    var draggedOffsetY by remember(listScopeKey) { mutableFloatStateOf(0f) }
+    var autoScrollVelocity by remember(listScopeKey) { mutableFloatStateOf(0f) }
+    val currentOnReorder by rememberUpdatedState(onReorderDhikr)
+    val currentOnReorderSalah by rememberUpdatedState(onReorderSalahDhikr)
+    val currentIsSalahMode by rememberUpdatedState(isSalahMode)
+    val currentSalahPrayer by rememberUpdatedState(selectedSalahPrayer)
+    val currentSelectedCategory by rememberUpdatedState(selectedCategory)
+
+    fun swapIfNeeded(activeId: String): Float {
+        val layoutInfo = listState.layoutInfo
+        val prefix = "${listScopeKey}_"
+        val draggedKey = "$prefix$activeId"
+        val draggedInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == draggedKey }
+            ?: return 0f
+        val fromIdx = displayItems.indexOfFirst { it.id == activeId }
+        if (fromIdx < 0) return 0f
+        val draggedCenter = draggedInfo.offset + draggedOffsetY + draggedInfo.size / 2f
+
+        val swapTarget = layoutInfo.visibleItemsInfo.firstOrNull { info ->
+            val infoKey = info.key as? String ?: return@firstOrNull false
+            if (!infoKey.startsWith(prefix)) return@firstOrNull false
+            val otherId = infoKey.removePrefix(prefix)
+            if (otherId == activeId) return@firstOrNull false
+            val otherIdx = displayItems.indexOfFirst { it.id == otherId }
+            if (otherIdx < 0) return@firstOrNull false
+            val otherCenter = info.offset + info.size / 2f
+            (otherIdx > fromIdx && draggedCenter > otherCenter) ||
+                (otherIdx < fromIdx && draggedCenter < otherCenter)
+        }
+        if (swapTarget != null) {
+            val otherId = (swapTarget.key as String).removePrefix(prefix)
+            val toIdx = displayItems.indexOfFirst { it.id == otherId }
+            if (toIdx >= 0 && toIdx != fromIdx) {
+                val moved = displayItems.removeAt(fromIdx)
+                displayItems.add(toIdx, moved)
+                val step = swapTarget.size + layoutInfo.mainAxisItemSpacing
+                draggedOffsetY += if (toIdx > fromIdx) -step else step
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+        return draggedCenter
+    }
+
+    LaunchedEffect(items, listScopeKey, draggedItemId) {
+        if (draggedItemId == null) {
+            displayItems.clear()
+            displayItems.addAll(items)
+        }
+    }
+
+    LaunchedEffect(draggedItemId, autoScrollVelocity) {
+        val activeId = draggedItemId ?: return@LaunchedEffect
+        val velocity = autoScrollVelocity
+        if (velocity == 0f) return@LaunchedEffect
+        while (draggedItemId == activeId && autoScrollVelocity == velocity) {
+            val scrolled = listState.scrollBy(velocity)
+            if (scrolled != 0f) {
+                draggedOffsetY += scrolled
+                swapIfNeeded(activeId)
+            }
+            delay(16L)
+        }
+    }
+
+    val tourTargetRowId = remember(displayItems.toList()) {
+        displayItems.firstOrNull { it.id == "m_la_ilaha_10" }?.id
+            ?: displayItems.firstOrNull { it.targetCount >= 10 }?.id
+            ?: displayItems.firstOrNull()?.id
     }
 
     LaunchedEffect(activeTourTarget) {
@@ -149,9 +262,9 @@ fun ManageDhikrScreen(
         }
     }
 
-    LaunchedEffect(activeTourTarget, selectedCategory, tourTargetRowId, items.size) {
+    LaunchedEffect(activeTourTarget, selectedCategory, tourTargetRowId, displayItems.size) {
         if (activeTourTarget == GuidedTourTargetId.MANAGE_DHIKR_CARD && tourTargetRowId != null) {
-            val targetIdx = items.indexOfFirst { it.id == tourTargetRowId }
+            val targetIdx = displayItems.indexOfFirst { it.id == tourTargetRowId }
             if (targetIdx >= 0) {
                 listState.animateScrollToItem(targetIdx)
             }
@@ -210,7 +323,10 @@ fun ManageDhikrScreen(
                 }
                 if (hasCustomOrder) {
                     IconButton(
-                        onClick = { onResetCategoryOrder(selectedCategory) },
+                        onClick = {
+                            if (isSalahMode) onResetSalahOrder(selectedSalahPrayer)
+                            else onResetCategoryOrder(selectedCategory)
+                        },
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.cardBg)
@@ -225,7 +341,7 @@ fun ManageDhikrScreen(
                 }
             }
 
-            // Top segmented period selector: Morning / Evening / Before bed / Custom
+            // Top segmented period selector: Morning / Evening / Before bed / After Salah / Custom
             PeriodSwitcherRow(
                 selected = selectedCategory,
                 lang = lang,
@@ -234,7 +350,56 @@ fun ManageDhikrScreen(
                 tagPrefix = "manage_top_tab",
             )
 
-            Spacer(Modifier.height(10.dp))
+            // 5-prayer sub-menu when After Salah is selected
+            if (isSalahMode) {
+                Spacer(Modifier.height(8.dp))
+                SalahPrayerSubMenuRow(
+                    selected = selectedSalahPrayer,
+                    lang = lang,
+                    onSelect = { selectedSalahPrayer = it },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+
+            if (items.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.accent.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .testTag("manage_drag_hint_banner"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DragIndicator,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        AutoSizeText(
+                            text = DhikrTranslations.ui(
+                                "manage_drag_hint",
+                                lang,
+                                stringResource(R.string.manage_drag_hint),
+                            ),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                            color = palette.primaryText,
+                            maxLines = 2,
+                            minFontSize = 9.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
 
             if (items.isEmpty()) {
                 Box(
@@ -277,8 +442,9 @@ fun ManageDhikrScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    itemsIndexed(items, key = { _, it -> "${selectedCategory.id}_${it.id}" }) { index, item ->
+                    itemsIndexed(displayItems, key = { _, it -> "${listScopeKey}_${it.id}" }) { index, item ->
                         val enabled = !state.settings.disabledDhikrIds.contains(item.id)
+                        val isDragging = draggedItemId == item.id
                         val assignedCatId = state.settings.customDhikrPeriodMap[item.id]
                         val assignedLabel = assignedCatId?.let { id ->
                             DhikrCategory.entries.firstOrNull { it.id == id }?.let { c ->
@@ -289,12 +455,23 @@ fun ManageDhikrScreen(
                         GlassCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .alpha(if (enabled) 1f else 0.64f)
+                                .zIndex(if (isDragging) 1f else 0f)
+                                .then(if (!isDragging) Modifier.animateItem() else Modifier)
+                                .graphicsLayer {
+                                    if (isDragging) {
+                                        translationY = draggedOffsetY
+                                        scaleX = 1.02f
+                                        scaleY = 1.02f
+                                        shadowElevation = 14.dp.toPx()
+                                    }
+                                }
+                                .alpha(if (enabled || isDragging) 1f else 0.64f)
                                 .tourTarget(
                                     id = GuidedTourTargetId.MANAGE_DHIKR_CARD,
                                     enabled = item.id == tourTargetRowId,
                                 )
                                 .testTag("manage_dhikr_row_${item.id}"),
+                            borderColor = if (isDragging) palette.accent else palette.cardBorder,
                             shape = RoundedCornerShape(18.dp),
                             contentPadding = PaddingValues(start = 12.dp, end = 10.dp, top = 12.dp, bottom = 6.dp),
                         ) {
@@ -509,37 +686,79 @@ fun ManageDhikrScreen(
 
                                 HorizontalDivider(color = palette.divider.copy(alpha = 0.55f))
 
-                                // Action row: reorder up/down + streak toggle + custom edit/delete (stays uncrowded on Fold 3!)
+                                // Action row: drag handle to reorder + custom edit/delete
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { onMoveDhikr(selectedCategory, item.id, -1) },
-                                            enabled = index > 0,
-                                            modifier = Modifier.testTag("manage_move_up_${item.id}"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ArrowUpward,
-                                                contentDescription = "Move up",
-                                                tint = if (index > 0) palette.primaryText else palette.mutedText.copy(alpha = 0.3f),
-                                                modifier = Modifier.size(18.dp),
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                if (isDragging) palette.accent.copy(alpha = 0.18f)
+                                                else Color.Transparent
                                             )
-                                        }
-                                        IconButton(
-                                            onClick = { onMoveDhikr(selectedCategory, item.id, 1) },
-                                            enabled = index < items.lastIndex,
-                                            modifier = Modifier.testTag("manage_move_down_${item.id}"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ArrowDownward,
-                                                contentDescription = "Move down",
-                                                tint = if (index < items.lastIndex) palette.primaryText else palette.mutedText.copy(alpha = 0.3f),
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        }
+                                            .minimumInteractiveComponentSize()
+                                            .pointerInput(listScopeKey, item.id) {
+                                                detectVerticalDragGestures(
+                                                    onDragStart = {
+                                                        draggedItemId = item.id
+                                                        draggedOffsetY = 0f
+                                                        autoScrollVelocity = 0f
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    },
+                                                    onVerticalDrag = { change, dragAmount ->
+                                                        if (draggedItemId != item.id) return@detectVerticalDragGestures
+                                                        change.consume()
+                                                        draggedOffsetY += dragAmount
+                                                        val draggedCenter = swapIfNeeded(item.id)
+                                                        if (draggedCenter != 0f) {
+                                                            val layoutInfo = listState.layoutInfo
+                                                            val viewportTop = layoutInfo.viewportStartOffset.toFloat()
+                                                            val viewportBottom = layoutInfo.viewportEndOffset.toFloat()
+                                                            autoScrollVelocity = when {
+                                                                draggedCenter < viewportTop + autoScrollEdgePx -> -maxAutoScrollStepPx
+                                                                draggedCenter > viewportBottom - autoScrollEdgePx -> maxAutoScrollStepPx
+                                                                else -> 0f
+                                                            }
+                                                        }
+                                                    },
+                                                    onDragEnd = {
+                                                        autoScrollVelocity = 0f
+                                                        if (draggedItemId == item.id) {
+                                                            val finalIds = displayItems.map { it.id }
+                                                            draggedItemId = null
+                                                            draggedOffsetY = 0f
+                                                            if (currentIsSalahMode) {
+                                                                currentOnReorderSalah(currentSalahPrayer, finalIds)
+                                                            } else {
+                                                                currentOnReorder(currentSelectedCategory, finalIds)
+                                                            }
+                                                        }
+                                                    },
+                                                    onDragCancel = {
+                                                        autoScrollVelocity = 0f
+                                                        draggedItemId = null
+                                                        draggedOffsetY = 0f
+                                                    },
+                                                )
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                                            .testTag("manage_drag_handle_${item.id}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DragIndicator,
+                                            contentDescription = DhikrTranslations.ui(
+                                                "manage_drag_hint",
+                                                lang,
+                                                stringResource(R.string.manage_drag_hint),
+                                            ),
+                                            tint = if (isDragging) palette.accent else palette.secondaryText,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
 
                                     if (item.isCustom) {
@@ -620,7 +839,7 @@ fun ManageDhikrScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                         AutoSizeText(
-                            text = DhikrTranslations.uiFormat("add_dhikr_btn_fmt", lang, "Dhikr ({0})", catLabel),
+                            text = DhikrTranslations.uiFormat("add_dhikr_btn_fmt", lang, "Dhikr ({0})", addButtonLabel),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.onAccent,
                             minFontSize = 9.sp,
@@ -644,8 +863,11 @@ fun ManageDhikrScreen(
             selectedCategory.includedInStreak
         }
 
+        val initialFolders = currentEdit?.let { state.folderIdsForDhikr(it) } ?: emptySet()
+
         CustomDhikrEditorDialog(
             folders = state.folders,
+            initialFolderIds = initialFolders,
             lang = lang,
             initial = currentEdit,
             initialAssignedCategory = assignedCat,
@@ -654,11 +876,11 @@ fun ManageDhikrScreen(
                 showEditorDialog = false
                 editingDhikr = null
             },
-            onSave = { folderId, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
+            onSave = { folderIds, title, arabic, translit, translat, benefits, ref, count, nextCat, incStreak ->
                 val rawId = currentEdit?.id?.removePrefix(DhikrRepository.CUSTOM_PREFIX)?.toLongOrNull()
                 onSaveCustomDhikr(
                     rawId,
-                    folderId,
+                    folderIds,
                     title,
                     arabic,
                     translit,
@@ -689,7 +911,7 @@ private fun PeriodSwitcherRow(
     val palette = LocalDhikrPalette.current
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 5.dp),
     ) {
         MANAGEABLE_CATEGORIES.forEach { (cat, fallbackLabel, icon) ->
             val label = DhikrTranslations.ui("cat_${cat.id}", lang, fallbackLabel)
@@ -714,7 +936,7 @@ private fun PeriodSwitcherRow(
                     .testTag("${tagPrefix}_${cat.id}"),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -732,7 +954,60 @@ private fun PeriodSwitcherRow(
                         ),
                         color = if (isSelected) palette.onAccent else palette.primaryText,
                         textAlign = TextAlign.Center,
-                        minFontSize = 7.5.sp,
+                        maxLines = 1,
+                        minFontSize = 6.5.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SalahPrayerSubMenuRow(
+    selected: SalahPrayer,
+    lang: AppLanguage,
+    onSelect: (SalahPrayer) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("manage_salah_prayer_tabs"),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        SalahPrayer.entries.forEach { prayer ->
+            val label = DhikrTranslations.ui(prayer.titleKey, lang, prayer.defaultTitle)
+            val isSelected = selected == prayer
+            Surface(
+                onClick = { onSelect(prayer) },
+                shape = RoundedCornerShape(50),
+                color = if (isSelected) palette.accent else palette.cardBg,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isSelected) palette.accent else palette.cardBorder,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("manage_salah_tab_${prayer.id}"),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AutoSizeText(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        ),
+                        color = if (isSelected) palette.onAccent else palette.primaryText,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        minFontSize = 8.sp,
                     )
                 }
             }

@@ -1,8 +1,12 @@
 package com.example.data.translations
 
 import android.content.Context
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import androidx.core.os.ConfigurationCompat
 import com.example.data.model.AppLanguage
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -73,7 +77,9 @@ object DhikrTranslations {
         "e_ya_hayyu" to "ya_hayyu",
         "m_afwa_wal_afiyah" to "afwa_wal_afiyah",
         "e_afwa_wal_afiyah" to "afwa_wal_afiyah",
+        "m_alimal_ghayb" to "alimal_ghayb",
         "e_alimal_ghayb" to "alimal_ghayb",
+        "b_alimal_ghayb" to "alimal_ghayb",
         "m_bismillah_la_yadurru" to "bismillah_la_yadurru",
         "e_bismillah_la_yadurru" to "bismillah_la_yadurru",
         "m_subhanallah_wabihamdihi" to "subhanallah_wabihamdihi",
@@ -247,6 +253,59 @@ object DhikrTranslations {
         language: AppLanguage,
         englishFallback: String,
     ): String = ui("moon_$phaseKey", language, englishFallback)
+
+    fun uiRes(
+        key: String,
+        language: AppLanguage,
+        @StringRes defaultResId: Int,
+        context: Context? = appContext,
+    ): String {
+        val defaultText = (context ?: appContext)?.getString(defaultResId).orEmpty()
+        return ui(key, language, defaultText)
+    }
+
+    fun uiResFormat(
+        key: String,
+        language: AppLanguage,
+        @StringRes defaultResId: Int,
+        vararg args: Any,
+    ): String {
+        var result = uiRes(key, language, defaultResId)
+        args.forEachIndexed { idx, value ->
+            result = result.replace("{$idx}", value.toString())
+        }
+        return result
+    }
+
+    fun mapLocaleToAppLanguage(locale: Locale?): AppLanguage? {
+        if (locale == null) return null
+        val code = locale.language.lowercase(Locale.US)
+        if (code.isBlank()) return null
+        return when (code) {
+            "prs" -> AppLanguage.FARSI
+            "pus" -> AppLanguage.PASHTO
+            else -> AppLanguage.entries.firstOrNull { it.code == code }
+        }
+    }
+
+    fun detectSystemLanguage(context: Context? = appContext): AppLanguage {
+        val ctx = context ?: appContext
+        val ctxLocale = ctx?.let {
+            val locales = ConfigurationCompat.getLocales(it.resources.configuration)
+            if (!locales.isEmpty) locales[0] else null
+        }
+        val sysLocales = Resources.getSystem().configuration.locales
+        val sysLocale = if (!sysLocales.isEmpty) sysLocales[0] else null
+        val jvmLocale = Locale.getDefault()
+
+        val chosen = when {
+            ctxLocale != null && ctxLocale.language != Locale.ENGLISH.language -> ctxLocale
+            sysLocale != null && sysLocale.language != Locale.ENGLISH.language -> sysLocale
+            jvmLocale.language.isNotBlank() && jvmLocale.language != Locale.ENGLISH.language -> jvmLocale
+            else -> ctxLocale ?: sysLocale ?: jvmLocale
+        }
+        return mapLocaleToAppLanguage(chosen) ?: AppLanguage.ENGLISH
+    }
 
     fun localeFor(language: AppLanguage): java.util.Locale =
         java.util.Locale.forLanguageTag(language.code)

@@ -29,13 +29,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TextFields
@@ -306,9 +306,9 @@ internal fun ReadingDisplayPopupDialog(
 @Composable
 internal fun WidgetsGuidePopupDialog(
     settings: AppSettings,
-    pinnedDhikrs: List<DhikrItem>,
+    bookmarkedDhikrs: List<DhikrItem>,
     lang: AppLanguage,
-    onOpenPinPicker: () -> Unit,
+    onOpenBookmarkPicker: () -> Unit,
     onSetWidgetRotationHours: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -393,27 +393,27 @@ internal fun WidgetsGuidePopupDialog(
 
         HorizontalDivider(color = palette.divider)
 
-        // Currently pinned duas preview
+        // Currently bookmarked duas preview
         Text(
             text = DhikrTranslations.uiFormat(
-                "widget_pinned_available_fmt",
+                "widget_bookmarked_available_fmt",
                 lang,
-                "Pinned Duas Available ({0})",
-                pinnedDhikrs.size,
+                "Bookmarked Duas Available ({0})",
+                bookmarkedDhikrs.size,
             ),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             color = palette.primaryText,
         )
 
-        if (pinnedDhikrs.isEmpty()) {
+        if (bookmarkedDhikrs.isEmpty()) {
             Text(
-                text = DhikrTranslations.ui("widget2_pinned_none", lang, "Pinned: None selected yet"),
+                text = DhikrTranslations.ui("widget2_bookmarked_none", lang, "Bookmarked: None selected yet"),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.mutedText,
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                pinnedDhikrs.forEach { dhikr ->
+                bookmarkedDhikrs.forEach { dhikr ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -425,7 +425,7 @@ internal fun WidgetsGuidePopupDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PushPin,
+                                imageVector = Icons.Rounded.Bookmark,
                                 contentDescription = null,
                                 tint = palette.accent,
                                 modifier = Modifier.size(16.dp),
@@ -439,7 +439,7 @@ internal fun WidgetsGuidePopupDialog(
                                     maxLines = 1,
                                 )
                                 AutoSizeText(
-                                    text = "${DhikrTranslations.ui("cat_${dhikr.category.id}", lang, dhikr.category.shortTitle)} · ${dhikr.targetCount}×",
+                                    text = "${categoryLabelForDhikr(dhikr, lang)} · ${dhikr.targetCount}×",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.mutedText,
                                     maxLines = 1,
@@ -451,7 +451,7 @@ internal fun WidgetsGuidePopupDialog(
             }
         }
 
-        // Default rotation preference for pre-selected list
+        // Default rotation preference for widget rotation
         Text(
             text = if (settings.widgetRotationHours <= 0) {
                 DhikrTranslations.ui("auto_rotate_off", lang, "Auto-rotate: Off")
@@ -493,15 +493,15 @@ internal fun WidgetsGuidePopupDialog(
         }
 
         OutlinedButton(
-            onClick = onOpenPinPicker,
+            onClick = onOpenBookmarkPicker,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .testTag("widget_manage_pinned_btn"),
+                .testTag("widget_manage_bookmarked_btn"),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, palette.accent),
         ) {
-            Icon(Icons.Rounded.PushPin, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             AutoSizeText(
                 text = DhikrTranslations.ui("choose_duas", lang, "Choose Duas"),

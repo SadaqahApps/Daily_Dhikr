@@ -544,14 +544,29 @@
     "tour_stop_home_body": "Dodirnite Start ili odaberite jutarnji, večernji ili zikr pred spavanje ispod da započnete i održavate svoj niz.",
     "tour_stop_counter_title": "Brojanje i praćenje napretka",
     "tour_stop_counter_body": "Dodirujte prsten brojača dok učite—završene kartice automatski prelaze dalje. Za duže zikrove možete koristiti i završetak jednim dodirom.",
-    "tour_stop_dots_title": "Brza mapa tačkica",
-    "tour_stop_dots_body": "Dodirnite bilo koju tačkicu ili prevucite prstom preko trake da brzo skočite na bilo koji zikr.",
+    "tour_stop_dots_title": "Klizni meni s tačkicama",
+    "tour_stop_dots_body": "Prevucite vodoravno preko kliznog menija s tačkicama—ili dodirnite bilo koju tačkicu ili strelicu—da otkrijete više kartica i brzo skočite na bilo koji zikr.",
     "tour_stop_audio_title": "Audio učenje i mini plejer",
     "tour_stop_audio_body": "Slušajte ili preuzmite snimke za rad bez interneta, ili koristite Pusti sve iznad. Tokom reprodukcije dodirnite Podesi za brzinu, ponavljanje i tajmer, ili ↓ za umanjenje.",
     "tour_stop_manage_title": "Upravljanje dnevnim zikrovima",
-    "tour_stop_manage_body": "Uključite ili isključite stavke, mijenjajte redoslijed strelicama ↑/↓, podesite jutarnji tehlil na 10× ili 100× i odaberite brojač dodira ili završetak jednim dodirom.",
-    "tour_stop_collections_title": "Oznake i kolekcije",
-    "tour_stop_collections_body": "Otvorite sačuvane oznake u bilo koje vrijeme i organizujte vlastite fascikle ili zakačene dove za vidžet."
+    "tour_stop_manage_body": "Uključite ili isključite stavke, prevucite ručku da promijenite redoslijed, podesite jutarnji tehlil na 10× ili 100× i odaberite brojač dodira ili završetak jednim dodirom.",
+    "tour_stop_collections_title": "Napravite vlastiti zikr",
+    "tour_stop_collections_body": "Otvorite Prilagođeno i kolekcije iz odjeljka Više zikra na početnom ekranu, a zatim dodirnite Dodaj zikr ovdje da napravite svoj lični zikr s arapskim tekstom, prijevodom, ciljnim brojem i folderima.",
+    "tap_to_complete_btn": "Dodirnite za završetak",
+    "completed_btn": "Završeno",
+    "exact_alarm_title": "Tačno vrijeme podsjetnika",
+    "exact_alarm_sub": "Dozvolite alarme i podsjetnike kako bi obavještenja stizala tačno u odabranu minutu.",
+    "exact_alarm_allow_btn": "Dozvoli tačno vrijeme",
+    "manage_drag_hint": "Prevucite ručku na bilo kojoj kartici da promijenite redoslijed",
+    "collections_folders_custom_fmt": "{0} fascikli · {1} vlastitih",
+    "bookmarks_saved_widget_fmt": "{0} sačuvano · prikazano na widgetu",
+    "widget2_bookmarked_fmt": "Sačuvano ({0}): {1}",
+    "widget_bookmarked_available_fmt": "Sačuvane dove za widget ({0})",
+    "widget2_bookmarked_none": "Sačuvano: ništa nije odabrano",
+    "bookmark_picker_title": "Sačuvane dove za widget ({0})",
+    "widget_tag_bookmarked_fmt": "Sačuvano · {0}",
+    "msg_cleared_bookmarks_widget": "Očišćene sačuvane dove za widget",
+    "msg_saved_bookmarks_widget_fmt": "Sačuvano {0} dova za widget"
   },
   "titles": {
     "ayat_kursi": "Ajetul-Kursija",
@@ -1103,6 +1118,7 @@
     "b_takbir_fatimah": "Upotpunjuje 100 pred spavanje (33 + 33 + 34). Sjećanje na Allahovu veličinu uklanja svaku brigu.",
     "b_qini_adhabaka": "Poslanik ﷺ bi stavio desnu ruku pod desni obraz i proučio ovu dovu tri puta pred spavanje.",
     "b_alhamdulillah_atamana": "Njeguje poniznost i zahvalnost pred spavanje za hranu, opskrbu i siguran krov nad glavom.",
+    "b_alimal_ghayb": "Poslanik ﷺ je ovome podučio Ebu Bekra da uči ujutro, uveče i pred spavanje.",
     "s_istighfar_salam": "Nakon svakog farz-namaza Poslanik ﷺ bi odmah rekao Estagfirullah tri puta i proučio ovaj zikr.",
     "s_tahlil_la_mania": "Uči se nakon svakog farz-namaza radi potvrde apsolutnog tevhida i zadovoljstva Allahovom odredbom.",
     "s_subhanallah_33": "Dio tesbiha poslije namaza: 33 SubhanAllah, 33 Elhamdulillah, 33 Allahu Ekber i dopuna do 100 sa La ilahe illallah briše male grijehe makar bili kao morska pjena.",
@@ -1318,6 +1334,7 @@
     "h_grt_aslih_dini": "Jedna od najpotpunijih poslaničkih dova.",
     "h_prs_huda_tuqa": "Kratka i sveobuhvatna poslanička dova.",
     "h_prs_four_refuges": "Čuva iskrenost i poniznost.",
-    "h_ref_afiyah_loss": "Moli za trajnost Allahovih darova."
+    "h_ref_afiyah_loss": "Moli za trajnost Allahovih darova.",
+    "m_alimal_ghayb": "Poslanik ﷺ je ovome podučio Ebu Bekra da uči ujutro, uveče i pred spavanje."
   }
 }

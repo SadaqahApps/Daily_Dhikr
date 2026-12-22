@@ -254,7 +254,17 @@ class AfterSalahAudioAndUpdateL10nTest {
     @Test
     fun `morning tahlil cards are combined with default 10x and audio defaults to 1x`() {
         val morning = com.example.data.model.BuiltInDhikrs.byCategory(DhikrCategory.MORNING)
-        assertEquals(21, morning.size)
+        val evening = com.example.data.model.BuiltInDhikrs.byCategory(DhikrCategory.EVENING)
+        val bedtime = com.example.data.model.BuiltInDhikrs.byCategory(DhikrCategory.BEDTIME)
+        assertEquals(22, morning.size)
+        assertEquals(21, evening.size)
+        assertEquals(10, bedtime.size)
+        assertTrue(morning.any { it.id == "m_alimal_ghayb" })
+        assertTrue(evening.any { it.id == "e_alimal_ghayb" })
+        assertTrue(bedtime.any { it.id == "b_alimal_ghayb" })
+        assertEquals("entry-000085", OpenDuaMapping.refFor("m_alimal_ghayb")?.entryId)
+        assertEquals("entry-000085", OpenDuaMapping.refFor("e_alimal_ghayb")?.entryId)
+        assertEquals("entry-000085", OpenDuaMapping.refFor("b_alimal_ghayb")?.entryId)
         assertTrue(morning.none { it.id == "m_la_ilaha_100" })
 
         val tahlil = morning.first { it.id == "m_la_ilaha_10" }
@@ -467,8 +477,8 @@ class AfterSalahAudioAndUpdateL10nTest {
         assertEquals(202, totalNonSalah)
 
         val allBuiltIns = com.example.data.model.BuiltInDhikrs.all
-        assertEquals(267, allBuiltIns.size)
-        assertEquals(267, allBuiltIns.map { it.id }.toSet().size)
+        assertEquals(269, allBuiltIns.size)
+        assertEquals(269, allBuiltIns.map { it.id }.toSet().size)
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         DhikrTranslations.init(context)
@@ -544,6 +554,8 @@ class AfterSalahAudioAndUpdateL10nTest {
             "counter_mode_tap" to "Tap counter",
             "counter_mode_done" to "1-tap complete",
             "complete_btn" to "Complete",
+            "tap_to_complete_btn" to "Tap to Complete",
+            "completed_btn" to "Completed",
         )
         assertFalse(
             "Default per-dhikr counter mode should be Tap counter",
@@ -577,14 +589,14 @@ class AfterSalahAudioAndUpdateL10nTest {
             "tour_stop_home_body" to "Tap Start or choose Morning, Evening, or Bedtime below to begin your daily remembrances and build your streak.",
             "tour_stop_counter_title" to "Count & Track Progress",
             "tour_stop_counter_body" to "Tap the counter ring as you recite—completed cards advance automatically. Long adhkar can also use 1-tap complete.",
-            "tour_stop_dots_title" to "Fast-Scroll Dot Map",
-            "tour_stop_dots_body" to "Tap any dot or drag across the strip to jump quickly to any remembrance in your session.",
+            "tour_stop_dots_title" to "Scrolling Dot Menu",
+            "tour_stop_dots_body" to "Swipe sideways across the scrolling dot menu—or tap any dot or arrow—to reveal more cards and jump quickly to any remembrance.",
             "tour_stop_audio_title" to "Recitation Audio & Mini Player",
             "tour_stop_audio_body" to "Stream or save recitations offline, or use Play All above. While playing, tap Adjust on the mini player for speed, repeat, and sleep timer, or ↓ to minimize it.",
             "tour_stop_manage_title" to "Manage Daily Adhkar",
             "tour_stop_manage_body" to "Toggle items on or off, reorder with ↑/↓ arrows, set Morning Tahlil to 10× or 100×, and choose Tap counter or 1-tap complete for finger counting.",
-            "tour_stop_collections_title" to "Bookmarks & Collections",
-            "tour_stop_collections_body" to "Open your saved bookmarks anytime and organize custom folders or pinned widget duas right here.",
+            "tour_stop_collections_title" to "Create Custom Dhikr",
+            "tour_stop_collections_body" to "Access Custom & Collections from More dhikr on Home, then tap Add Dhikr here to create your own personal dhikr with custom Arabic, translation, target count, and folders.",
         )
         for (lang in AppLanguage.entries.filter { it != AppLanguage.ENGLISH }) {
             for ((key, fallback) in tourKeys) {
@@ -678,5 +690,44 @@ class AfterSalahAudioAndUpdateL10nTest {
         )
         assertTrue(ratio(guardedNight.primaryText, guardedNight.cardBg) >= 10.0)
         assertTrue(ratio(guardedNight.secondaryText, guardedNight.cardBg) >= 7.0)
+    }
+
+    @Test
+    fun `after salah manage state supports per prayer ordering and 10 plus one tap mode`() {
+        val salah = com.example.data.model.BuiltInAfterSalah
+        val fajrDefault = salah.itemsFor(com.example.data.model.SalahPrayer.FAJR).map { it.id }
+        val dhuhrDefault = salah.itemsFor(com.example.data.model.SalahPrayer.DHUHR).map { it.id }
+
+        val customFajrOrder = listOf("s_ayat_kursi", "s_subhanallah_33") +
+            fajrDefault.filter { it != "s_ayat_kursi" && it != "s_subhanallah_33" }
+
+        val settings = com.example.data.model.AppSettings(
+            dhikrOrderMap = mapOf(
+                salah.orderKey(com.example.data.model.SalahPrayer.FAJR) to customFajrOrder,
+            ),
+            oneTapCompleteDhikrIds = setOf("s_subhanallah_33", "s_tahlil_yuhyi_yumit_10"),
+        )
+        val uiState = com.example.ui.viewmodel.MainUiState(settings = settings)
+
+        val fajrManaged = uiState.allManageableItemsForSalah(com.example.data.model.SalahPrayer.FAJR)
+        val dhuhrManaged = uiState.allManageableItemsForSalah(com.example.data.model.SalahPrayer.DHUHR)
+
+        assertEquals(customFajrOrder, fajrManaged.map { it.id })
+        assertEquals(dhuhrDefault, dhuhrManaged.map { it.id })
+
+        com.example.data.model.SalahPrayer.entries.forEach { prayer ->
+            val items = uiState.allManageableItemsForSalah(prayer)
+            val tenPlusIds = items.filter { it.targetCount >= 10 }.map { it.id }.toSet()
+            assertTrue("Missing 33x tasbih in $prayer", tenPlusIds.contains("s_subhanallah_33"))
+            assertTrue("Missing 33x tahmid in $prayer", tenPlusIds.contains("s_alhamdulillah_33"))
+            assertTrue("Missing 33x takbir in $prayer", tenPlusIds.contains("s_allahu_akbar_33"))
+            if (prayer == com.example.data.model.SalahPrayer.FAJR || prayer == com.example.data.model.SalahPrayer.MAGHRIB) {
+                assertTrue("Missing 10x tahlil in $prayer", tenPlusIds.contains("s_tahlil_yuhyi_yumit_10"))
+            }
+        }
+
+        assertTrue(settings.isOneTapComplete("s_subhanallah_33"))
+        assertTrue(settings.isOneTapComplete("s_tahlil_yuhyi_yumit_10"))
+        assertFalse(settings.isOneTapComplete("s_alhamdulillah_33"))
     }
 }

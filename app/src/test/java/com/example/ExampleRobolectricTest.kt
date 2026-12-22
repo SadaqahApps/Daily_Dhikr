@@ -59,7 +59,7 @@ class ExampleRobolectricTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     DhikrTranslations.init(context)
     val builtIns = BuiltInDhikrs.all
-    assertEquals(267, builtIns.size)
+    assertEquals(269, builtIns.size)
     AppLanguage.entries.forEach { lang ->
       val moon = IslamicLunarCalendar.currentMoonInfo(lang, correctionDays = 0)
       assertTrue("Empty Hijri month for ${lang.code}", moon.hijriMonthName.isNotBlank())

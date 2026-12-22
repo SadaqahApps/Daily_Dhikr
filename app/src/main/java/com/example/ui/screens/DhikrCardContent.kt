@@ -7,8 +7,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,16 +42,16 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TouchApp
@@ -68,6 +70,7 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +92,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,17 +102,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
 import com.example.data.model.HisnulCategory
 import com.example.data.model.SalahPrayer
+import com.example.data.model.WordByWordCompleter
 import com.example.data.opendua.AudioPlaybackState
 import com.example.data.opendua.AudioPlayerUiMode
 import com.example.data.opendua.OpenDuaMapping
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
+import com.example.data.translations.TransliterationLocalizer
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.CircularProgressRing
 import com.example.ui.components.GlassCard
@@ -137,11 +144,12 @@ internal fun DhikrCardContent(
     showCounter: Boolean = true,
     useOneTapComplete: Boolean = false,
     isCurrentPage: Boolean = false,
+    inFolderCount: Int = 0,
     onIncrementTap: () -> Unit,
     onResetTap: () -> Unit,
     onOpenBenefits: () -> Unit,
     onToggleBookmark: () -> Unit,
-    onPinToWidget: () -> Unit,
+    onManageFolders: () -> Unit = {},
     onOpenPictureStudio: () -> Unit,
     onEditCustom: () -> Unit,
     onToggleAudioPlayPause: () -> Unit,
@@ -155,7 +163,6 @@ internal fun DhikrCardContent(
     val hideTranslationAndTranslit = lang.hidesTranslationAndTransliteration
     val showTranslitEffective = state.settings.showTransliteration && !hideTranslationAndTranslit
     val showTranslationEffective = state.settings.showTranslation && !hideTranslationAndTranslit
-    val isPinned = state.settings.pinnedWidgetDhikrIds.contains(item.id)
     val cardScrollState = rememberScrollState()
 
     val hasBottomBar = showCounter || item.benefits.isNotBlank() || item.reference.isNotBlank()
@@ -173,10 +180,23 @@ internal fun DhikrCardContent(
         borderColor = if (isDone) palette.accent.copy(alpha = 0.72f) else palette.cardBorder,
         contentPadding = PaddingValues(0.dp),
     ) {
+        val tapAnywhereEnabled = showCounter && !useOneTapComplete
+        val cardTapInteraction = remember { MutableInteractionSource() }
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (tapAnywhereEnabled) {
+                            Modifier.clickable(
+                                interactionSource = cardTapInteraction,
+                                indication = ripple(color = palette.accent.copy(alpha = 0.14f)),
+                                onClick = onIncrementTap,
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
                     .verticalScroll(cardScrollState)
                     .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = cardBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -207,7 +227,7 @@ internal fun DhikrCardContent(
                 )
             }
 
-            // 2. Action row below title: Share / Pin / Bookmark / Picture left-justified, Recite xx right-justified
+            // 2. Action row below title: Share / Bookmark / Folders / Picture left-justified, Recite xx right-justified
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -227,9 +247,14 @@ internal fun DhikrCardContent(
                                 appendLine(localizedTitle)
                                 appendLine()
                                 appendLine(item.arabic)
-                                if (!hideTranslationAndTranslit && item.transliteration.isNotBlank()) {
+                                val localizedTranslit = TransliterationLocalizer.localize(
+                                    item.transliteration,
+                                    lang,
+                                    item.arabic,
+                                )
+                                if (!hideTranslationAndTranslit && localizedTranslit.isNotBlank()) {
                                     appendLine()
-                                    appendLine(item.transliteration)
+                                    appendLine(localizedTranslit)
                                 }
                                 if (!hideTranslationAndTranslit && localizedTranslation.isNotBlank()) {
                                     appendLine()
@@ -259,19 +284,6 @@ internal fun DhikrCardContent(
                         )
                     }
 
-                    // Pin
-                    IconButton(
-                        onClick = onPinToWidget,
-                        modifier = Modifier.testTag("reader_pin_widget_button"),
-                    ) {
-                        Icon(
-                            imageVector = if (isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = "Pin to Custom Dua widget",
-                            tint = if (isPinned) palette.streakBedtime else palette.secondaryText,
-                            modifier = Modifier.size(21.dp),
-                        )
-                    }
-
                     // Bookmark
                     IconButton(
                         onClick = onToggleBookmark,
@@ -281,6 +293,19 @@ internal fun DhikrCardContent(
                             imageVector = if (item.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = if (item.isBookmarked) "Remove bookmark" else "Bookmark dhikr",
                             tint = if (item.isBookmarked) palette.accent else palette.secondaryText,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+
+                    // Add to custom folders (supports multiple folders for any dhikr)
+                    IconButton(
+                        onClick = onManageFolders,
+                        modifier = Modifier.testTag("reader_folders_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (inFolderCount > 0) Icons.Rounded.Folder else Icons.Outlined.Folder,
+                            contentDescription = DhikrTranslations.ui("assign_folders_title", lang, "Add to Folders"),
+                            tint = if (inFolderCount > 0) palette.accent else palette.secondaryText,
                             modifier = Modifier.size(21.dp),
                         )
                     }
@@ -357,12 +382,19 @@ internal fun DhikrCardContent(
                 )
             }
 
+            val completeWbw = remember(item.id, item.arabic, item.wordByWord) {
+                if (item.wordByWord.isEmpty()) emptyList() else WordByWordCompleter.complete(item)
+            }
+            val translitIsRtl = TransliterationLocalizer.usesRtlScript(lang)
+            val translitUsesArabicFont = TransliterationLocalizer.usesArabicFont(lang)
+            val translitNonLatin = translitUsesArabicFont || lang == AppLanguage.BENGALI || lang == AppLanguage.RUSSIAN
+
             // Arabic Text / Word-by-Word (uses dedicated wbwFontSizeSp!)
-            if (state.settings.showWordByWord && !hideTranslationAndTranslit && item.wordByWord.isNotEmpty()) {
-                val wordSections = remember(item.wordByWord) {
+            if (state.settings.showWordByWord && !hideTranslationAndTranslit && completeWbw.isNotEmpty()) {
+                val wordSections = remember(completeWbw) {
                     val sections = mutableListOf<List<com.example.data.model.WordMeaning>>()
                     val current = mutableListOf<com.example.data.model.WordMeaning>()
-                    for (w in item.wordByWord) {
+                    for (w in completeWbw) {
                         if (w.isSectionBreak) {
                             if (current.isNotEmpty()) {
                                 sections += current.toList()
@@ -409,17 +441,27 @@ internal fun DhikrCardContent(
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         if (showTranslitEffective) {
-                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                                Text(
-                                                    text = word.transliteration,
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontStyle = FontStyle.Italic,
-                                                        fontSize = state.settings.wbwFontSizeSp.sp,
-                                                        lineHeight = (state.settings.wbwFontSizeSp * 1.25f).sp,
-                                                    ),
-                                                    color = palette.accent,
-                                                    textAlign = TextAlign.Center,
-                                                )
+                                            val localizedWordTranslit = TransliterationLocalizer.localize(
+                                                word.transliteration,
+                                                lang,
+                                                word.arabic,
+                                            )
+                                            if (localizedWordTranslit.isNotBlank()) {
+                                                CompositionLocalProvider(
+                                                    LocalLayoutDirection provides if (translitIsRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                                                ) {
+                                                    Text(
+                                                        text = localizedWordTranslit,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontFamily = if (translitUsesArabicFont) ArabicFont else MaterialTheme.typography.labelSmall.fontFamily,
+                                                            fontStyle = if (translitNonLatin) FontStyle.Normal else FontStyle.Italic,
+                                                            fontSize = (if (translitUsesArabicFont) state.settings.wbwFontSizeSp + 2f else state.settings.wbwFontSizeSp).sp,
+                                                            lineHeight = ((if (translitUsesArabicFont) state.settings.wbwFontSizeSp + 2f else state.settings.wbwFontSizeSp) * 1.3f).sp,
+                                                        ),
+                                                        color = palette.accent,
+                                                        textAlign = TextAlign.Center,
+                                                    )
+                                                }
                                             }
                                         }
                                         val localizedWordMeaning = DhikrTranslations.wordMeaningFor(word.meaning, lang)
@@ -474,22 +516,36 @@ internal fun DhikrCardContent(
                 }
             }
 
-            if (showTranslitEffective && item.transliteration.isNotBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = DhikrTranslations.ui("transliteration_label", lang, "TRANSLITERATION"),
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                        color = palette.accent,
-                    )
-                    Text(
-                        text = item.transliteration,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = state.settings.transliterationFontSizeSp.sp,
-                            lineHeight = (state.settings.transliterationFontSizeSp * 1.48f).sp,
-                            fontStyle = FontStyle.Italic,
-                        ),
-                        color = palette.translitText,
-                    )
+            val localizedTransliteration = remember(item.id, item.transliteration, item.arabic, lang) {
+                TransliterationLocalizer.localize(item.transliteration, lang, item.arabic)
+            }
+            if (showTranslitEffective && localizedTransliteration.isNotBlank()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    CompositionLocalProvider(
+                        LocalLayoutDirection provides if (translitIsRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                    ) {
+                        Text(
+                            text = DhikrTranslations.ui("transliteration_label", lang, "TRANSLITERATION"),
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+                            color = palette.accent,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = localizedTransliteration,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = if (translitUsesArabicFont) ArabicFont else MaterialTheme.typography.bodyLarge.fontFamily,
+                                fontSize = (if (translitUsesArabicFont) state.settings.transliterationFontSizeSp + 3f else state.settings.transliterationFontSizeSp).sp,
+                                lineHeight = ((if (translitUsesArabicFont) state.settings.transliterationFontSizeSp + 3f else state.settings.transliterationFontSizeSp) * 1.55f).sp,
+                                fontStyle = if (translitNonLatin) FontStyle.Normal else FontStyle.Italic,
+                            ),
+                            color = palette.translitText,
+                            textAlign = if (translitIsRtl) TextAlign.Right else TextAlign.Left,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
 
@@ -558,11 +614,23 @@ internal fun DhikrCardContent(
                                 )
                             )
                     )
+                    val bottomBarTapInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = if (showCounter) 84.dp else 68.dp)
-                            .background(palette.cardBgElevated.copy(alpha = 0.97f)),
+                            .background(palette.cardBgElevated.copy(alpha = 0.97f))
+                            .then(
+                                if (tapAnywhereEnabled) {
+                                    Modifier.clickable(
+                                        interactionSource = bottomBarTapInteraction,
+                                        indication = ripple(color = palette.accent.copy(alpha = 0.12f)),
+                                        onClick = onIncrementTap,
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            ),
                     ) {
                         HorizontalDivider(
                             color = palette.divider.copy(alpha = 0.72f),
@@ -651,11 +719,12 @@ internal fun DhikrCardContent(
                                             }
                                         }
 
-                                        if (useOneTapComplete && !isDone) {
+                                        if (useOneTapComplete) {
                                             Surface(
                                                 onClick = onIncrementTap,
                                                 shape = RoundedCornerShape(18.dp),
-                                                color = palette.accent,
+                                                color = if (isDone) palette.accent else Color.Transparent,
+                                                border = if (isDone) null else BorderStroke(1.25.dp, palette.accent.copy(alpha = 0.55f)),
                                                 modifier = Modifier
                                                     .heightIn(min = 52.dp)
                                                     .minimumInteractiveComponentSize()
@@ -665,20 +734,29 @@ internal fun DhikrCardContent(
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                                 ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = palette.onAccent,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
+                                                    if (isDone) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Check,
+                                                            contentDescription = null,
+                                                            tint = palette.onAccent,
+                                                            modifier = Modifier.size(20.dp),
+                                                        )
+                                                    }
                                                     AutoSizeText(
-                                                        text = DhikrTranslations.ui("complete_btn", lang, "Complete"),
-                                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                                        color = palette.onAccent,
-                                                        maxLines = 1,
-                                                        minFontSize = 10.sp,
+                                                        text = if (isDone) {
+                                                            DhikrTranslations.ui("completed_btn", lang, stringResource(R.string.completed_btn))
+                                                        } else {
+                                                            DhikrTranslations.ui("tap_to_complete_btn", lang, stringResource(R.string.tap_to_complete_btn))
+                                                        },
+                                                        style = MaterialTheme.typography.labelLarge.copy(
+                                                            fontWeight = if (isDone) FontWeight.Bold else FontWeight.SemiBold,
+                                                        ),
+                                                        color = if (isDone) palette.onAccent else palette.primaryText,
+                                                        maxLines = 2,
+                                                        textAlign = TextAlign.Center,
+                                                        minFontSize = 9.sp,
                                                     )
                                                 }
                                             }
