@@ -19,18 +19,61 @@ import com.example.data.model.DhikrCategory
 import com.example.ui.navigation.AppRoute
 
 /**
- * Semantic targets highlighted during the interactive 3D-hand guided tour.
- * All positions are measured live via [Modifier.tourTarget] (`boundsInRoot()`) so
- * the spotlight and pointing hand adapt dynamically across screen sizes, foldables,
- * tablets, and RTL layouts.
+ * Semantic targets anchored onto real existing composables via [Modifier.tourTarget] (`boundsInRoot()`)
+ * so the transparent overlay positions the 3D SVG hand and spotlight accurately across phone,
+ * foldable, tablet, and RTL layouts without modifying any underlying screen's UI.
  */
 enum class GuidedTourTargetId {
     HOME_START_DAILY,
+    HOME_SETTINGS,
+    SETTINGS_MANAGE_DHIKR,
+    READER_PAGER,
     READER_COUNTER,
     READER_DOTS_MAP,
     READER_AUDIO,
+    READER_AUDIO_PLAY,
+    READER_BOOKMARK,
+    READER_BENEFITS,
     MANAGE_DHIKR_CARD,
+    MANAGE_SECOND_CARD,
+    MANAGE_DRAG_HANDLE,
+    MANAGE_TAHLIL_100,
+    MANAGE_ONE_TAP_BUTTON,
+    COLLECTIONS_NEW_FOLDER,
     CUSTOM_DHIKR_ADD,
+    BOOKMARKS_DROPDOWN,
+}
+
+/**
+ * The four major interactive sections of the Daily Dhikr guided tour.
+ * Users navigate between major sections with Back / Next (and Finish on the final section);
+ * sub-demonstrations within each section progress automatically.
+ */
+enum class GuidedTourSection(
+    @StringRes val titleRes: Int,
+    val titleKey: String,
+    val entryRoute: AppRoute,
+) {
+    MORNING_ADHKAR(
+        titleRes = R.string.tour_section_morning_title,
+        titleKey = "tour_section_morning_title",
+        entryRoute = AppRoute.Home,
+    ),
+    MANAGE_ADHKAR(
+        titleRes = R.string.tour_section_manage_title,
+        titleKey = "tour_section_manage_title",
+        entryRoute = AppRoute.Home,
+    ),
+    CUSTOM_FOLDERS_DHIKR(
+        titleRes = R.string.tour_section_collections_title,
+        titleKey = "tour_section_collections_title",
+        entryRoute = AppRoute.Collections,
+    ),
+    BOOKMARKS(
+        titleRes = R.string.tour_section_bookmarks_title,
+        titleKey = "tour_section_bookmarks_title",
+        entryRoute = AppRoute.Bookmarks,
+    ),
 }
 
 enum class GuidedTourGesture {
@@ -40,6 +83,7 @@ enum class GuidedTourGesture {
 
 data class GuidedTourStep(
     val id: GuidedTourTargetId,
+    val section: GuidedTourSection,
     val titleKey: String,
     @StringRes val titleRes: Int,
     val bodyKey: String,
@@ -53,102 +97,83 @@ data class GuidedTourStep(
 
 data class GuidedTourState(
     val isActive: Boolean = false,
-    val stepIndex: Int = 0,
+    val sectionIndex: Int = 0,
     val isManualReplay: Boolean = false,
-    val steps: List<GuidedTourStep> = GuidedTourSteps,
+    val runToken: Int = 0,
+    val sections: List<GuidedTourSection> = GuidedTourSection.entries,
 ) {
-    val currentStep: GuidedTourStep?
-        get() = if (isActive) steps.getOrNull(stepIndex) else null
+    val currentSection: GuidedTourSection?
+        get() = if (isActive) sections.getOrNull(sectionIndex) else null
+
+    val totalSections: Int
+        get() = sections.size
+
+    // Compatibility helpers preserved for callers checking current target/step index
+    val stepIndex: Int
+        get() = sectionIndex
 
     val totalSteps: Int
-        get() = steps.size
+        get() = totalSections
+
+    val isFirstSection: Boolean
+        get() = sectionIndex <= 0
+
+    val isLastSection: Boolean
+        get() = sectionIndex >= sections.lastIndex
+
+    val currentStep: GuidedTourStep?
+        get() = currentSection?.let { GuidedTourSteps.getOrNull(sectionIndex) }
 }
 
 val GuidedTourSteps: List<GuidedTourStep> = listOf(
     GuidedTourStep(
         id = GuidedTourTargetId.HOME_START_DAILY,
-        titleKey = "tour_stop_home_title",
-        titleRes = R.string.tour_stop_home_title,
+        section = GuidedTourSection.MORNING_ADHKAR,
+        titleKey = "tour_section_morning_title",
+        titleRes = R.string.tour_section_morning_title,
         bodyKey = "tour_stop_home_body",
         bodyRes = R.string.tour_stop_home_body,
         route = AppRoute.Home,
         gesture = GuidedTourGesture.TAP,
-        anchorFractionX = 0.52f,
-        anchorFractionY = 0.54f,
-        spotlightPaddingDp = 10f,
-    ),
-    GuidedTourStep(
-        id = GuidedTourTargetId.READER_COUNTER,
-        titleKey = "tour_stop_counter_title",
-        titleRes = R.string.tour_stop_counter_title,
-        bodyKey = "tour_stop_counter_body",
-        bodyRes = R.string.tour_stop_counter_body,
-        route = AppRoute.Reader(category = DhikrCategory.MORNING),
-        gesture = GuidedTourGesture.TAP,
-        anchorFractionX = 0.50f,
-        anchorFractionY = 0.52f,
-        spotlightPaddingDp = 10f,
-    ),
-    GuidedTourStep(
-        id = GuidedTourTargetId.READER_DOTS_MAP,
-        titleKey = "tour_stop_dots_title",
-        titleRes = R.string.tour_stop_dots_title,
-        bodyKey = "tour_stop_dots_body",
-        bodyRes = R.string.tour_stop_dots_body,
-        route = AppRoute.Reader(category = DhikrCategory.MORNING),
-        gesture = GuidedTourGesture.HORIZONTAL_SWIPE,
-        anchorFractionX = 0.50f,
-        anchorFractionY = 0.52f,
-        spotlightPaddingDp = 8f,
-    ),
-    GuidedTourStep(
-        id = GuidedTourTargetId.READER_AUDIO,
-        titleKey = "tour_stop_audio_title",
-        titleRes = R.string.tour_stop_audio_title,
-        bodyKey = "tour_stop_audio_body",
-        bodyRes = R.string.tour_stop_audio_body,
-        route = AppRoute.Reader(category = DhikrCategory.MORNING),
-        gesture = GuidedTourGesture.TAP,
-        anchorFractionX = 0.14f,
-        anchorFractionY = 0.52f,
-        spotlightPaddingDp = 10f,
     ),
     GuidedTourStep(
         id = GuidedTourTargetId.MANAGE_DHIKR_CARD,
-        titleKey = "tour_stop_manage_title",
-        titleRes = R.string.tour_stop_manage_title,
-        bodyKey = "tour_stop_manage_body",
-        bodyRes = R.string.tour_stop_manage_body,
+        section = GuidedTourSection.MANAGE_ADHKAR,
+        titleKey = "tour_section_manage_title",
+        titleRes = R.string.tour_section_manage_title,
+        bodyKey = "tour_manage_reorder_caption",
+        bodyRes = R.string.tour_manage_reorder_caption,
         route = AppRoute.ManageDhikr(DhikrCategory.MORNING),
         gesture = GuidedTourGesture.TAP,
-        anchorFractionX = 0.36f,
-        anchorFractionY = 0.58f,
-        spotlightPaddingDp = 8f,
     ),
     GuidedTourStep(
         id = GuidedTourTargetId.CUSTOM_DHIKR_ADD,
-        titleKey = "tour_stop_collections_title",
-        titleRes = R.string.tour_stop_collections_title,
-        bodyKey = "tour_stop_collections_body",
-        bodyRes = R.string.tour_stop_collections_body,
+        section = GuidedTourSection.CUSTOM_FOLDERS_DHIKR,
+        titleKey = "tour_section_collections_title",
+        titleRes = R.string.tour_section_collections_title,
+        bodyKey = "tour_custom_folder_caption",
+        bodyRes = R.string.tour_custom_folder_caption,
         route = AppRoute.Collections,
         gesture = GuidedTourGesture.TAP,
-        anchorFractionX = 0.50f,
-        anchorFractionY = 0.54f,
-        spotlightPaddingDp = 10f,
+    ),
+    GuidedTourStep(
+        id = GuidedTourTargetId.BOOKMARKS_DROPDOWN,
+        section = GuidedTourSection.BOOKMARKS,
+        titleKey = "tour_section_bookmarks_title",
+        titleRes = R.string.tour_section_bookmarks_title,
+        bodyKey = "tour_bookmarks_filter_caption",
+        bodyRes = R.string.tour_bookmarks_filter_caption,
+        route = AppRoute.Bookmarks,
+        gesture = GuidedTourGesture.TAP,
     ),
 )
 
 /**
- * Live coordinate registry mapping [GuidedTourTargetId] to its current window-root [Rect],
- * plus an optional synchronized horizontal swipe fraction (`0f..1f`) when the tour is
- * demonstrating the scrolling dot menu gesture.
+ * Live coordinate registry mapping [GuidedTourTargetId] to its current window-root [Rect].
  */
 class TourTargetRegistry {
     private val boundsMap = mutableStateMapOf<GuidedTourTargetId, Rect>()
     private val ownerTokens = mutableMapOf<GuidedTourTargetId, Any>()
-
-    var dotsMenuSwipeFraction by mutableStateOf<Float?>(null)
 
     fun register(id: GuidedTourTargetId, bounds: Rect, token: Any) {
         if (bounds.width <= 1f || bounds.height <= 1f) return

@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -122,6 +123,7 @@ fun ManageDhikrScreen(
     onResetSalahOrder: (SalahPrayer) -> Unit = {},
     onSetMorningTahlilTarget: (Int) -> Unit = {},
     onSetDhikrCounterMode: (dhikrId: String, oneTapComplete: Boolean) -> Unit = { _, _ -> },
+    onSetCategoryOneTapModes: (enabledIds: List<String>, disabledIds: List<String>) -> Unit = { _, _ -> },
     onSaveCustomDhikr: (
         existingId: Long?,
         folderIds: Set<Long>,
@@ -155,6 +157,7 @@ fun ManageDhikrScreen(
     var selectedSalahPrayer by remember { mutableStateOf(SalahPrayer.forCurrentTime()) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var editingDhikr by remember { mutableStateOf<DhikrItem?>(null) }
+    var showOneTapDialog by remember { mutableStateOf(false) }
 
     val isSalahMode = selectedCategory == DhikrCategory.AFTER_SALAH
     val listScopeKey = if (isSalahMode) BuiltInAfterSalah.orderKey(selectedSalahPrayer) else selectedCategory.id
@@ -271,7 +274,9 @@ fun ManageDhikrScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val compactHeight = maxHeight < 620.dp
+        val chromeGap = if (compactHeight) 4.dp else 8.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -283,7 +288,7 @@ fun ManageDhikrScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = if (compactHeight) 6.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
@@ -352,7 +357,7 @@ fun ManageDhikrScreen(
 
             // 5-prayer sub-menu when After Salah is selected
             if (isSalahMode) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(chromeGap))
                 SalahPrayerSubMenuRow(
                     selected = selectedSalahPrayer,
                     lang = lang,
@@ -361,8 +366,23 @@ fun ManageDhikrScreen(
                 )
             }
 
+            // Single-line 1-tap complete button directly under the top category switcher
+            Spacer(Modifier.height(chromeGap))
+            val activeOneTapCount = remember(state.settings.oneTapCompleteDhikrIds) {
+                state.settings.oneTapCompleteDhikrIds.size
+            }
+            OneTapCompleteBannerButton(
+                activeCount = activeOneTapCount,
+                lang = lang,
+                onClick = { showOneTapDialog = true },
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .tourTarget(id = GuidedTourTargetId.MANAGE_ONE_TAP_BUTTON)
+                    .testTag("manage_one_tap_button"),
+            )
+
             if (items.size > 1) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(chromeGap))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = palette.accent.copy(alpha = 0.12f),
@@ -373,7 +393,10 @@ fun ManageDhikrScreen(
                         .testTag("manage_drag_hint_banner"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(
+                            horizontal = 12.dp,
+                            vertical = if (compactHeight) 6.dp else 9.dp,
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -399,7 +422,7 @@ fun ManageDhikrScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(chromeGap))
 
             if (items.isEmpty()) {
                 Box(
@@ -452,350 +475,110 @@ fun ManageDhikrScreen(
                             }
                         }
 
-                        GlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .zIndex(if (isDragging) 1f else 0f)
-                                .then(if (!isDragging) Modifier.animateItem() else Modifier)
-                                .graphicsLayer {
-                                    if (isDragging) {
-                                        translationY = draggedOffsetY
-                                        scaleX = 1.02f
-                                        scaleY = 1.02f
-                                        shadowElevation = 14.dp.toPx()
-                                    }
-                                }
-                                .alpha(if (enabled || isDragging) 1f else 0.64f)
-                                .tourTarget(
-                                    id = GuidedTourTargetId.MANAGE_DHIKR_CARD,
-                                    enabled = item.id == tourTargetRowId,
-                                )
-                                .testTag("manage_dhikr_row_${item.id}"),
-                            borderColor = if (isDragging) palette.accent else palette.cardBorder,
-                            shape = RoundedCornerShape(18.dp),
-                            contentPadding = PaddingValues(start = 12.dp, end = 10.dp, top = 12.dp, bottom = 6.dp),
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                // Main info row: index badge + title/arabic + enable switch
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (enabled) palette.accent.copy(alpha = 0.22f)
-                                                else palette.subtleChipBg
-                                            )
-                                            .border(
-                                                1.dp,
-                                                if (enabled) palette.accent.copy(alpha = 0.55f) else palette.cardBorder,
-                                                CircleShape,
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        AutoSizeText(
-                                            text = "${index + 1}",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = if (enabled) palette.accent else palette.mutedText,
-                                            minFontSize = 8.sp,
-                                        )
-                                    }
-
-                                    Spacer(Modifier.width(10.dp))
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            AutoSizeText(
-                                                text = DhikrTranslations.titleFor(item.id, lang, item.title),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = palette.primaryText,
-                                                modifier = Modifier.weight(1f, fill = false),
-                                                minFontSize = 10.sp,
-                                            )
-                                            if (item.isCustom) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(50),
-                                                    color = palette.accent.copy(alpha = 0.22f),
-                                                ) {
-                                                    AutoSizeText(
-                                                        text = DhikrTranslations.ui("custom_badge", lang, "Custom"),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = palette.accent,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                        minFontSize = 7.5.sp,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Spacer(Modifier.height(2.dp))
-                                        if (item.arabic.isNotBlank()) {
-                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                                Text(
-                                                    text = item.arabic,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontFamily = ArabicFont,
-                                                        fontSize = 16.sp,
-                                                    ),
-                                                    color = palette.secondaryText,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    textAlign = TextAlign.Right,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                )
-                                            }
-                                        }
-                                        val metaText = buildString {
-                                            if (item.id == "m_la_ilaha_10") {
-                                                append(DhikrTranslations.ui("tahlil_recite_range", lang, "Recite 10× or 100×"))
-                                            } else {
-                                                append("${DhikrTranslations.ui("recite_prefix", lang, "Recite")} ${item.targetCount}×")
-                                            }
-                                            if (selectedCategory == DhikrCategory.CUSTOM && assignedLabel != null) {
-                                                append(" · $assignedLabel")
-                                            }
-                                            if (item.reference.isNotBlank()) {
-                                                append(" · ${item.reference}")
-                                            }
-                                        }
-                                        AutoSizeText(
-                                            text = metaText,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.mutedText,
-                                            minFontSize = 8.sp,
-                                        )
-                                    }
-
-                                    Switch(
-                                        checked = enabled,
-                                        onCheckedChange = { onToggleDhikrEnabled(item.id) },
-                                        modifier = Modifier.testTag("manage_dhikr_switch_${item.id}"),
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = palette.onAccent,
-                                            checkedTrackColor = palette.accent,
-                                        ),
-                                    )
-                                }
-
-                                // Morning Tahlil 10× / 100× count selector
-                                if (item.id == "m_la_ilaha_10") {
-                                    val activeTarget = if (state.settings.morningTahlilTargetCount == 100) 100 else 10
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        AutoSizeText(
-                                            text = DhikrTranslations.ui("tahlil_count_switch_label", lang, "Daily target:"),
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                                            color = palette.secondaryText,
-                                            maxLines = 1,
-                                            minFontSize = 8.5.sp,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        listOf(10, 100).forEach { option ->
-                                            val selected = activeTarget == option
-                                            Surface(
-                                                onClick = { onSetMorningTahlilTarget(option) },
-                                                shape = RoundedCornerShape(50),
-                                                color = if (selected) palette.accent else palette.subtleChipBg,
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (selected) palette.accent else palette.cardBorder,
-                                                ),
-                                                modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .testTag("manage_tahlil_target_$option"),
-                                            ) {
-                                                AutoSizeText(
-                                                    text = "${option}×",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                    ),
-                                                    color = if (selected) palette.onAccent else palette.primaryText,
-                                                    maxLines = 1,
-                                                    minFontSize = 9.sp,
-                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Individual 10+ count counter mode selector: Tap counter (default) vs 1-tap complete
-                                if (item.targetCount >= 10) {
-                                    val oneTapSelected = state.settings.isOneTapComplete(item.id)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        listOf(
-                                            Triple(false, Icons.Rounded.TouchApp, "counter_mode_tap" to "Tap counter"),
-                                            Triple(true, Icons.Rounded.DoneAll, "counter_mode_done" to "1-tap complete"),
-                                        ).forEach { (isOneTap, icon, labelPair) ->
-                                            val selected = oneTapSelected == isOneTap
-                                            val tagSuffix = if (isOneTap) "done" else "tap"
-                                            Surface(
-                                                onClick = { onSetDhikrCounterMode(item.id, isOneTap) },
-                                                shape = RoundedCornerShape(50),
-                                                color = if (selected) palette.accent else palette.subtleChipBg,
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (selected) palette.accent else palette.cardBorder,
-                                                ),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .minimumInteractiveComponentSize()
-                                                    .testTag("manage_counter_${tagSuffix}_${item.id}"),
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = icon,
-                                                        contentDescription = null,
-                                                        tint = if (selected) palette.onAccent else palette.primaryText,
-                                                        modifier = Modifier.size(14.dp),
-                                                    )
-                                                    AutoSizeText(
-                                                        text = DhikrTranslations.ui(labelPair.first, lang, labelPair.second),
-                                                        style = MaterialTheme.typography.labelMedium.copy(
-                                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                        ),
-                                                        color = if (selected) palette.onAccent else palette.primaryText,
-                                                        maxLines = 1,
-                                                        minFontSize = 8.5.sp,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                HorizontalDivider(color = palette.divider.copy(alpha = 0.55f))
-
-                                // Action row: drag handle to reorder + custom edit/delete
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                if (isDragging) palette.accent.copy(alpha = 0.18f)
-                                                else Color.Transparent
-                                            )
-                                            .minimumInteractiveComponentSize()
-                                            .pointerInput(listScopeKey, item.id) {
-                                                detectVerticalDragGestures(
-                                                    onDragStart = {
-                                                        draggedItemId = item.id
-                                                        draggedOffsetY = 0f
-                                                        autoScrollVelocity = 0f
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    },
-                                                    onVerticalDrag = { change, dragAmount ->
-                                                        if (draggedItemId != item.id) return@detectVerticalDragGestures
-                                                        change.consume()
-                                                        draggedOffsetY += dragAmount
-                                                        val draggedCenter = swapIfNeeded(item.id)
-                                                        if (draggedCenter != 0f) {
-                                                            val layoutInfo = listState.layoutInfo
-                                                            val viewportTop = layoutInfo.viewportStartOffset.toFloat()
-                                                            val viewportBottom = layoutInfo.viewportEndOffset.toFloat()
-                                                            autoScrollVelocity = when {
-                                                                draggedCenter < viewportTop + autoScrollEdgePx -> -maxAutoScrollStepPx
-                                                                draggedCenter > viewportBottom - autoScrollEdgePx -> maxAutoScrollStepPx
-                                                                else -> 0f
-                                                            }
-                                                        }
-                                                    },
-                                                    onDragEnd = {
-                                                        autoScrollVelocity = 0f
-                                                        if (draggedItemId == item.id) {
-                                                            val finalIds = displayItems.map { it.id }
-                                                            draggedItemId = null
-                                                            draggedOffsetY = 0f
-                                                            if (currentIsSalahMode) {
-                                                                currentOnReorderSalah(currentSalahPrayer, finalIds)
-                                                            } else {
-                                                                currentOnReorder(currentSelectedCategory, finalIds)
-                                                            }
-                                                        }
-                                                    },
-                                                    onDragCancel = {
-                                                        autoScrollVelocity = 0f
-                                                        draggedItemId = null
-                                                        draggedOffsetY = 0f
-                                                    },
-                                                )
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                                            .testTag("manage_drag_handle_${item.id}"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DragIndicator,
-                                            contentDescription = DhikrTranslations.ui(
-                                                "manage_drag_hint",
-                                                lang,
-                                                stringResource(R.string.manage_drag_hint),
-                                            ),
-                                            tint = if (isDragging) palette.accent else palette.secondaryText,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-
-                                    if (item.isCustom) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(
-                                                onClick = {
-                                                    editingDhikr = item
-                                                    showEditorDialog = true
-                                                },
-                                                modifier = Modifier.testTag("manage_edit_custom_${item.id}"),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Edit,
-                                                    contentDescription = "Edit custom dhikr",
-                                                    tint = palette.accent,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = {
-                                                    val rawId = item.id.removePrefix(DhikrRepository.CUSTOM_PREFIX).toLongOrNull()
-                                                    if (rawId != null) onDeleteCustomDhikr(rawId)
-                                                },
-                                                modifier = Modifier.testTag("manage_delete_custom_${item.id}"),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Delete,
-                                                    contentDescription = "Delete custom dhikr",
-                                                    tint = palette.mutedText,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        }
-                                    }
+                        val draggedModifier = Modifier
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .then(if (!isDragging) Modifier.animateItem() else Modifier)
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationY = draggedOffsetY
+                                    scaleX = 1.02f
+                                    scaleY = 1.02f
+                                    shadowElevation = 14.dp.toPx()
                                 }
                             }
-                        }
+                            .alpha(if (enabled || isDragging) 1f else 0.64f)
+                            .tourTarget(
+                                id = GuidedTourTargetId.MANAGE_DHIKR_CARD,
+                                enabled = item.id == tourTargetRowId,
+                            )
+                            .tourTarget(
+                                id = GuidedTourTargetId.MANAGE_SECOND_CARD,
+                                enabled = index == 1,
+                            )
+                            .testTag("manage_dhikr_row_${item.id}")
+
+                        val dragHandleModifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isDragging) palette.accent.copy(alpha = 0.18f)
+                                else Color.Transparent
+                            )
+                            .minimumInteractiveComponentSize()
+                            .tourTarget(
+                                id = GuidedTourTargetId.MANAGE_DRAG_HANDLE,
+                                enabled = item.id == tourTargetRowId,
+                            )
+                            .testTag("manage_drag_handle_${item.id}")
+                            .pointerInput(listScopeKey, item.id) {
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        draggedItemId = item.id
+                                        draggedOffsetY = 0f
+                                        autoScrollVelocity = 0f
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        if (draggedItemId != item.id) return@detectVerticalDragGestures
+                                        change.consume()
+                                        draggedOffsetY += dragAmount
+                                        val draggedCenter = swapIfNeeded(item.id)
+                                        if (draggedCenter != 0f) {
+                                            val layoutInfo = listState.layoutInfo
+                                            val viewportTop = layoutInfo.viewportStartOffset.toFloat()
+                                            val viewportBottom = layoutInfo.viewportEndOffset.toFloat()
+                                            autoScrollVelocity = when {
+                                                draggedCenter < viewportTop + autoScrollEdgePx -> -maxAutoScrollStepPx
+                                                draggedCenter > viewportBottom - autoScrollEdgePx -> maxAutoScrollStepPx
+                                                else -> 0f
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        autoScrollVelocity = 0f
+                                        if (draggedItemId == item.id) {
+                                            val finalIds = displayItems.map { it.id }
+                                            draggedItemId = null
+                                            draggedOffsetY = 0f
+                                            if (currentIsSalahMode) {
+                                                currentOnReorderSalah(currentSalahPrayer, finalIds)
+                                            } else {
+                                                currentOnReorder(currentSelectedCategory, finalIds)
+                                            }
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        autoScrollVelocity = 0f
+                                        draggedItemId = null
+                                        draggedOffsetY = 0f
+                                    },
+                                )
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+
+                        ManageDhikrRowCard(
+                            item = item,
+                            index = index,
+                            lang = lang,
+                            enabled = enabled,
+                            isDragging = isDragging,
+                            morningTahlilTargetCount = state.settings.morningTahlilTargetCount,
+                            assignedLabel = if (selectedCategory == DhikrCategory.CUSTOM) assignedLabel else null,
+                            onToggleEnabled = { onToggleDhikrEnabled(item.id) },
+                            onSetMorningTahlilTarget = onSetMorningTahlilTarget,
+                            dragHandleModifier = dragHandleModifier,
+                            onEditCustom = if (item.isCustom) ({
+                                editingDhikr = item
+                                showEditorDialog = true
+                            }) else null,
+                            onDeleteCustom = if (item.isCustom) ({
+                                val rawId = item.id.removePrefix(DhikrRepository.CUSTOM_PREFIX).toLongOrNull()
+                                if (rawId != null) onDeleteCustomDhikr(rawId)
+                            }) else null,
+                            enableTourTargets = true,
+                            enableTestTags = true,
+                            modifier = draggedModifier,
+                        )
+
                     }
                 }
             }
@@ -805,18 +588,23 @@ fun ManageDhikrScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = if (compactHeight) 6.dp else 10.dp),
                 shape = RoundedCornerShape(24.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(
+                    horizontal = 10.dp,
+                    vertical = if (compactHeight) 6.dp else 10.dp,
+                ),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PeriodSwitcherRow(
-                        selected = selectedCategory,
-                        lang = lang,
-                        onSelect = { selectedCategory = it },
-                        tagPrefix = "manage_bottom_tab",
-                        compact = true,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(if (compactHeight) 6.dp else 10.dp)) {
+                    if (!compactHeight) {
+                        PeriodSwitcherRow(
+                            selected = selectedCategory,
+                            lang = lang,
+                            onSelect = { selectedCategory = it },
+                            tagPrefix = "manage_bottom_tab",
+                            compact = true,
+                        )
+                    }
                     Button(
                         onClick = {
                             editingDhikr = null
@@ -896,6 +684,335 @@ fun ManageDhikrScreen(
                 editingDhikr = null
             },
         )
+    }
+
+    if (showOneTapDialog) {
+        OneTapCompleteSetupDialog(
+            initialCategory = selectedCategory,
+            state = state,
+            lang = lang,
+            onDismiss = { showOneTapDialog = false },
+            onApply = { enabledIds, disabledIds ->
+                onSetCategoryOneTapModes(enabledIds, disabledIds)
+            },
+        )
+    }
+}
+
+@Composable
+fun ManageDhikrRowCard(
+    item: DhikrItem,
+    index: Int,
+    lang: AppLanguage,
+    enabled: Boolean,
+    isDragging: Boolean,
+    morningTahlilTargetCount: Int,
+    assignedLabel: String?,
+    onToggleEnabled: () -> Unit,
+    onSetMorningTahlilTarget: (Int) -> Unit,
+    dragHandleModifier: Modifier = Modifier,
+    onEditCustom: (() -> Unit)? = null,
+    onDeleteCustom: (() -> Unit)? = null,
+    enableTourTargets: Boolean = false,
+    enableTestTags: Boolean = false,
+    containerColor: Color = LocalDhikrPalette.current.cardBg,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = containerColor,
+        borderColor = if (isDragging) palette.accent else palette.cardBorder,
+        shape = RoundedCornerShape(18.dp),
+        contentPadding = PaddingValues(start = 8.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Unified card row: index badge with drag handle directly underneath + title/arabic + trailing controls
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (enabled) palette.accent.copy(alpha = 0.22f)
+                                else palette.subtleChipBg
+                            )
+                            .border(
+                                1.dp,
+                                if (enabled) palette.accent.copy(alpha = 0.55f) else palette.cardBorder,
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AutoSizeText(
+                            text = "${index + 1}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (enabled) palette.accent else palette.mutedText,
+                            minFontSize = 8.sp,
+                        )
+                    }
+                    Box(
+                        modifier = dragHandleModifier,
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DragIndicator,
+                            contentDescription = DhikrTranslations.ui(
+                                "manage_drag_hint",
+                                lang,
+                                stringResource(R.string.manage_drag_hint),
+                            ),
+                            tint = if (isDragging) palette.accent else palette.secondaryText,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AutoSizeText(
+                            text = DhikrTranslations.titleFor(item.id, lang, item.title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.primaryText,
+                            modifier = Modifier.weight(1f, fill = false),
+                            minFontSize = 10.sp,
+                        )
+                        if (item.isCustom) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = palette.accent.copy(alpha = 0.22f),
+                            ) {
+                                AutoSizeText(
+                                    text = DhikrTranslations.ui("custom_badge", lang, "Custom"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.accent,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    minFontSize = 7.5.sp,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    if (item.arabic.isNotBlank()) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                            Text(
+                                text = item.arabic,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = ArabicFont,
+                                    fontSize = 16.sp,
+                                ),
+                                color = palette.secondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Right,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    val metaText = buildString {
+                        if (item.id == "m_la_ilaha_10") {
+                            append(DhikrTranslations.ui("tahlil_recite_range", lang, "Recite 10× or 100×"))
+                        } else {
+                            append("${DhikrTranslations.ui("recite_prefix", lang, "Recite")} ${item.targetCount}×")
+                        }
+                        if (assignedLabel != null) {
+                            append(" · $assignedLabel")
+                        }
+                        if (item.reference.isNotBlank()) {
+                            append(" · ${item.reference}")
+                        }
+                    }
+                    AutoSizeText(
+                        text = metaText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.mutedText,
+                        minFontSize = 8.sp,
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { onToggleEnabled() },
+                        modifier = if (enableTestTags) Modifier.testTag("manage_dhikr_switch_${item.id}") else Modifier,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = palette.onAccent,
+                            checkedTrackColor = palette.accent,
+                        ),
+                    )
+                    if (item.isCustom && (onEditCustom != null || onDeleteCustom != null)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (onEditCustom != null) {
+                                IconButton(
+                                    onClick = onEditCustom,
+                                    modifier = if (enableTestTags) Modifier.testTag("manage_edit_custom_${item.id}") else Modifier,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = "Edit custom dhikr",
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            if (onDeleteCustom != null) {
+                                IconButton(
+                                    onClick = onDeleteCustom,
+                                    modifier = if (enableTestTags) Modifier.testTag("manage_delete_custom_${item.id}") else Modifier,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Delete,
+                                        contentDescription = "Delete custom dhikr",
+                                        tint = palette.mutedText,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Morning Tahlil 10× / 100× count selector
+            if (item.id == "m_la_ilaha_10") {
+                val activeTarget = if (morningTahlilTargetCount == 100) 100 else 10
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AutoSizeText(
+                        text = DhikrTranslations.ui("tahlil_count_switch_label", lang, "Daily target:"),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                        color = palette.secondaryText,
+                        maxLines = 1,
+                        minFontSize = 8.5.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    listOf(10, 100).forEach { option ->
+                        val selected = activeTarget == option
+                        ManageTahlilTargetPill(
+                            option = option,
+                            selected = selected,
+                            onClick = { onSetMorningTahlilTarget(option) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .then(
+                                    if (enableTourTargets) {
+                                        Modifier.tourTarget(
+                                            id = GuidedTourTargetId.MANAGE_TAHLIL_100,
+                                            enabled = option == 100,
+                                        )
+                                    } else Modifier
+                                )
+                                .then(
+                                    if (enableTestTags) Modifier.testTag("manage_tahlil_target_$option")
+                                    else Modifier
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ManageTahlilTargetPill(
+    option: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) palette.accent else palette.subtleChipBg,
+        border = BorderStroke(
+            1.dp,
+            if (selected) palette.accent else palette.cardBorder,
+        ),
+        modifier = modifier,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            AutoSizeText(
+                text = "${option}×",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                ),
+                color = if (selected) palette.onAccent else palette.primaryText,
+                maxLines = 1,
+                minFontSize = 9.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun ManageCounterModePill(
+    isOneTap: Boolean,
+    selected: Boolean,
+    lang: AppLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    val icon = if (isOneTap) Icons.Rounded.DoneAll else Icons.Rounded.TouchApp
+    val labelPair = if (isOneTap) {
+        "counter_mode_done" to "1-tap complete"
+    } else {
+        "counter_mode_tap" to "Tap counter"
+    }
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) palette.accent else palette.subtleChipBg,
+        border = BorderStroke(
+            1.dp,
+            if (selected) palette.accent else palette.cardBorder,
+        ),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) palette.onAccent else palette.primaryText,
+                modifier = Modifier.size(14.dp),
+            )
+            AutoSizeText(
+                text = DhikrTranslations.ui(labelPair.first, lang, labelPair.second),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                ),
+                color = if (selected) palette.onAccent else palette.primaryText,
+                maxLines = 1,
+                minFontSize = 8.5.sp,
+            )
+        }
     }
 }
 

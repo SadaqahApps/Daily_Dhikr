@@ -527,7 +527,7 @@ fun AboutScreen(
                                 text = DhikrTranslations.ui(
                                     "legal_row_sub",
                                     language,
-                                    "Zero data collection, open-source licences & audio credits",
+                                    "Zero data collection, app licence (ISL-C 1.2) & credits",
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.mutedText,

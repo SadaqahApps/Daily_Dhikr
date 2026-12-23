@@ -692,7 +692,7 @@ available.
 
 You may obtain a copy of the License at:
 
-  [URL to license]
+  https://islamiclicense.org/licenses
 
 This Software is provided "AS IS", without warranty of any kind.
 ```
@@ -704,5 +704,3 @@ software licensing with Islamic ethical principles and universal human rights. I
 source-available, ethically restricted license. It is not certified by the Open Source
 Initiative or the Free Software Foundation and does not claim to be an open-source or
 free software license.
-
-*This license is provided as a legal template

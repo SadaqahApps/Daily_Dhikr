@@ -7,6 +7,15 @@ val StreakMorningColor = Color(0xFFFFB648)
 val StreakEveningColor = Color(0xFF9C9BFF)
 val StreakBedtimeColor = Color(0xFF4FD1C5)
 
+fun salahStreakColor(prayer: com.example.data.model.SalahPrayer, isLightContainer: Boolean): Color =
+    when (prayer) {
+        com.example.data.model.SalahPrayer.FAJR -> if (isLightContainer) Color(0xFF9B5A00) else Color(0xFFFFB648)
+        com.example.data.model.SalahPrayer.DHUHR -> if (isLightContainer) Color(0xFF1B5E9A) else Color(0xFF64B5F6)
+        com.example.data.model.SalahPrayer.ASR -> if (isLightContainer) Color(0xFF1E7A34) else Color(0xFF63D471)
+        com.example.data.model.SalahPrayer.MAGHRIB -> if (isLightContainer) Color(0xFFB23C17) else Color(0xFFFF8A65)
+        com.example.data.model.SalahPrayer.ISHA -> if (isLightContainer) Color(0xFF423AA8) else Color(0xFF9C9BFF)
+    }
+
 // High-visibility Day Palette (over bright golden sunrise bg_day.png)
 val DayCardBg85 = Color(0xD90E1B2B)            // 85% opaque deep twilight slate
 val DayCardBgElevated85 = Color(0xE016273B)    // slightly stronger for nested pills/headers

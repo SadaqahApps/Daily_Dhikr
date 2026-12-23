@@ -2,8 +2,13 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -72,8 +77,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +126,8 @@ fun FloatingAudioOverlay(
     onPlayAllCurrentSession: () -> Unit,
     playAllLabel: String? = null,
     modifier: Modifier = Modifier,
+    forcedShowOptionsMenu: Boolean? = null,
+    onTourLayoutBounds: ((String, Rect) -> Unit)? = null,
 ) {
     val visible = audioState.uiMode != AudioPlayerUiMode.HIDDEN &&
         (audioState.isActive || audioState.currentDhikrId != null)
@@ -135,7 +145,14 @@ fun FloatingAudioOverlay(
     Box(modifier = modifier.widthIn(max = 560.dp)) {
         AnimatedContent(
             targetState = audioState.uiMode,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                if (forcedShowOptionsMenu != null) {
+                    (fadeIn(tween(80)) togetherWith fadeOut(tween(80)))
+                        .using(SizeTransform(clip = false) { _, _ -> snap() })
+                } else {
+                    fadeIn() togetherWith fadeOut()
+                }
+            },
             label = "floating_audio_mode",
         ) { mode ->
             when (mode) {
@@ -169,9 +186,10 @@ fun FloatingAudioOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .reportTourBounds("mini_bar", onTourLayoutBounds)
                             .testTag("audio_mini_bar"),
                         shape = RoundedCornerShape(50),
-                        containerColor = palette.cardBgElevated.copy(alpha = 0.94f),
+                        containerColor = palette.cardBgElevated.copy(alpha = 1f),
                         borderColor = palette.accent.copy(alpha = 0.55f),
                         contentPadding = PaddingValues(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     ) {
@@ -187,6 +205,7 @@ fun FloatingAudioOverlay(
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable { onSetUiMode(AudioPlayerUiMode.EXPANDED) }
                                     .padding(vertical = 2.dp)
+                                    .reportTourBounds("mini_expand", onTourLayoutBounds)
                                     .testTag("audio_mini_expand_target"),
                             ) {
                                 AutoSizeText(
@@ -240,18 +259,19 @@ fun FloatingAudioOverlay(
                                     .minimumInteractiveComponentSize()
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(palette.primaryText)
+                                    .background(palette.accent)
                                     .clickable(onClick = onTogglePauseResume)
+                                    .reportTourBounds("mini_play", onTourLayoutBounds)
                                     .testTag("audio_mini_play_pause"),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isLoading) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF0E1420))
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.onAccent)
                                 } else {
                                     Icon(
                                         imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                         contentDescription = if (isPlaying) "Pause" else "Play",
-                                        tint = Color(0xFF0E1420),
+                                        tint = palette.onAccent,
                                         modifier = Modifier.size(22.dp),
                                     )
                                 }
@@ -284,7 +304,8 @@ fun FloatingAudioOverlay(
 
                 AudioPlayerUiMode.EXPANDED -> {
                     var showSpeedMenu by remember { mutableStateOf(false) }
-                    var showOptionsMenu by remember { mutableStateOf(false) }
+                    var localShowOptionsMenu by remember { mutableStateOf(false) }
+                    val showOptionsMenu = forcedShowOptionsMenu ?: localShowOptionsMenu
                     var showSleepPicker by remember { mutableStateOf(false) }
                     var selectedSleepMins by remember { mutableStateOf<Int?>(null) }
 
@@ -294,15 +315,22 @@ fun FloatingAudioOverlay(
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                     ) {
                         val isNarrowExpanded = maxWidth < 360.dp
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            modifier = Modifier.reportTourBounds("expanded_container", onTourLayoutBounds),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             // Inline options menu card (matching screenshot 3)
-                            AnimatedVisibility(visible = showOptionsMenu) {
+                            AnimatedVisibility(
+                                visible = showOptionsMenu,
+                                enter = if (forcedShowOptionsMenu != null) fadeIn(tween(80)) else fadeIn() + expandVertically(),
+                                exit = if (forcedShowOptionsMenu != null) fadeOut(tween(80)) else fadeOut() + shrinkVertically(),
+                            ) {
                                 GlassCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("audio_options_card"),
                                     shape = RoundedCornerShape(22.dp),
-                                    containerColor = palette.cardBgElevated.copy(alpha = 0.96f),
+                                    containerColor = palette.cardBgElevated.copy(alpha = 1f),
                                     borderColor = palette.cardBorder,
                                     contentPadding = PaddingValues(14.dp),
                                 ) {
@@ -409,6 +437,7 @@ fun FloatingAudioOverlay(
                                                 checked = audioState.repeatToFullCount,
                                                 onCheckedChange = { onSetRepeatFullCount(it) },
                                                 colors = CheckboxDefaults.colors(checkedColor = palette.accent, checkmarkColor = palette.onAccent),
+                                                modifier = Modifier.reportTourBounds("repeat_checkbox", onTourLayoutBounds),
                                             )
                                         }
 
@@ -456,7 +485,7 @@ fun FloatingAudioOverlay(
                                     .fillMaxWidth()
                                     .testTag("audio_expanded_panel"),
                                 shape = RoundedCornerShape(26.dp),
-                                containerColor = palette.cardBgElevated.copy(alpha = 0.96f),
+                                containerColor = palette.cardBgElevated.copy(alpha = 1f),
                                 borderColor = palette.accent.copy(alpha = 0.55f),
                                 contentPadding = PaddingValues(16.dp),
                             ) {
@@ -473,7 +502,9 @@ fun FloatingAudioOverlay(
                                                     shape = RoundedCornerShape(50),
                                                     color = palette.subtleChipBg,
                                                     border = BorderStroke(0.8.dp, palette.cardBorder),
-                                                    modifier = Modifier.testTag("audio_speed_button"),
+                                                    modifier = Modifier
+                                                        .reportTourBounds("speed_pill", onTourLayoutBounds)
+                                                        .testTag("audio_speed_button"),
                                                 ) {
                                                     Row(
                                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -511,8 +542,10 @@ fun FloatingAudioOverlay(
                                             }
 
                                             IconButton(
-                                                onClick = { showOptionsMenu = !showOptionsMenu },
-                                                modifier = Modifier.testTag("audio_more_options_button"),
+                                                onClick = { localShowOptionsMenu = !localShowOptionsMenu },
+                                                modifier = Modifier
+                                                    .reportTourBounds("more_options", onTourLayoutBounds)
+                                                    .testTag("audio_more_options_button"),
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.Tune,
@@ -727,5 +760,18 @@ private fun ReciterInitialsAvatar(
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = palette.primaryText,
         )
+    }
+}
+
+private fun Modifier.reportTourBounds(
+    key: String,
+    reporter: ((String, Rect) -> Unit)?,
+): Modifier = if (reporter == null) {
+    this
+} else {
+    onGloballyPositioned { coords ->
+        if (coords.isAttached) {
+            reporter(key, coords.boundsInRoot())
+        }
     }
 }

@@ -634,7 +634,7 @@ internal fun AboutLegalPopupDialog(
                     minFontSize = 11.sp,
                 )
                 AutoSizeText(
-                    text = DhikrTranslations.ui("legal_row_sub", lang, "Zero data collection, licences & audio credits"),
+                    text = DhikrTranslations.ui("legal_row_sub", lang, "Zero data collection, app licence (ISL-C 1.2) & credits"),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.mutedText,
                     maxLines = 2,

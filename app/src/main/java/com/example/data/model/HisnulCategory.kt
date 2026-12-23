@@ -1,5 +1,6 @@
 package com.example.data.model
 
+import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.R
 
 /**
  * Full Hisnul Muslim (Greentech Apps Dua & Zikr structure) category catalogue
@@ -34,6 +36,8 @@ enum class HisnulCategory(
     val defaultTitle: String,
     val icon: ImageVector,
     val accentColor: Color,
+    @DrawableRes val dayIconRes: Int,
+    @DrawableRes val nightIconRes: Int,
     val usesCustomKaabaIcon: Boolean = false,
 ) {
     TRAVEL(
@@ -42,6 +46,8 @@ enum class HisnulCategory(
         defaultTitle = "Travel",
         icon = Icons.Rounded.FlightTakeoff,
         accentColor = Color(0xFF38BDF8),
+        dayIconRes = R.drawable.ic_hisnul_travel_day,
+        nightIconRes = R.drawable.ic_hisnul_travel_night,
     ),
     HAJJ_UMRAH(
         id = "hajj_umrah",
@@ -49,6 +55,8 @@ enum class HisnulCategory(
         defaultTitle = "Hajj & Umrah",
         icon = Icons.Rounded.Mosque,
         accentColor = Color(0xFFEAB308),
+        dayIconRes = R.drawable.ic_hisnul_hajj_umrah_day,
+        nightIconRes = R.drawable.ic_hisnul_hajj_umrah_night,
         usesCustomKaabaIcon = true,
     ),
     WELLNESS(
@@ -57,6 +65,8 @@ enum class HisnulCategory(
         defaultTitle = "Wellness & Healing",
         icon = Icons.Rounded.Healing,
         accentColor = Color(0xFF34D399),
+        dayIconRes = R.drawable.ic_hisnul_wellness_day,
+        nightIconRes = R.drawable.ic_hisnul_wellness_night,
     ),
     RUQYAH(
         id = "ruqyah",
@@ -64,6 +74,8 @@ enum class HisnulCategory(
         defaultTitle = "Ruqyah",
         icon = Icons.Rounded.Shield,
         accentColor = Color(0xFF2DD4BF),
+        dayIconRes = R.drawable.ic_hisnul_ruqyah_day,
+        nightIconRes = R.drawable.ic_hisnul_ruqyah_night,
     ),
     SEEKING_REFUGE(
         id = "seeking_refuge",
@@ -71,6 +83,8 @@ enum class HisnulCategory(
         defaultTitle = "Seeking Refuge",
         icon = Icons.Rounded.VerifiedUser,
         accentColor = Color(0xFF818CF8),
+        dayIconRes = R.drawable.ic_hisnul_seeking_refuge_day,
+        nightIconRes = R.drawable.ic_hisnul_seeking_refuge_night,
     ),
     QURANIC_DUAS(
         id = "quranic_duas",
@@ -78,6 +92,8 @@ enum class HisnulCategory(
         defaultTitle = "Quranic Duas",
         icon = Icons.AutoMirrored.Rounded.MenuBook,
         accentColor = Color(0xFFF59E0B),
+        dayIconRes = R.drawable.ic_hisnul_quranic_duas_day,
+        nightIconRes = R.drawable.ic_hisnul_quranic_duas_night,
     ),
     SALAH_DUAS(
         id = "salah_duas",
@@ -85,6 +101,8 @@ enum class HisnulCategory(
         defaultTitle = "Salah",
         icon = Icons.Rounded.Mosque,
         accentColor = Color(0xFF60A5FA),
+        dayIconRes = R.drawable.ic_hisnul_salah_duas_day,
+        nightIconRes = R.drawable.ic_hisnul_salah_duas_night,
     ),
     RAMADAN(
         id = "ramadan",
@@ -92,6 +110,8 @@ enum class HisnulCategory(
         defaultTitle = "Ramadan",
         icon = Icons.Rounded.NightsStay,
         accentColor = Color(0xFFFBBF24),
+        dayIconRes = R.drawable.ic_hisnul_ramadan_day,
+        nightIconRes = R.drawable.ic_hisnul_ramadan_night,
     ),
     FASTING(
         id = "fasting",
@@ -99,6 +119,8 @@ enum class HisnulCategory(
         defaultTitle = "Fasting",
         icon = Icons.Rounded.DarkMode,
         accentColor = Color(0xFFA78BFA),
+        dayIconRes = R.drawable.ic_hisnul_fasting_day,
+        nightIconRes = R.drawable.ic_hisnul_fasting_night,
     ),
     FOOD_DRINK(
         id = "food_drink",
@@ -106,6 +128,8 @@ enum class HisnulCategory(
         defaultTitle = "Food & Drink",
         icon = Icons.Rounded.Restaurant,
         accentColor = Color(0xFFFB923C),
+        dayIconRes = R.drawable.ic_hisnul_food_drink_day,
+        nightIconRes = R.drawable.ic_hisnul_food_drink_night,
     ),
     FAMILY_HOME(
         id = "family_home",
@@ -113,6 +137,8 @@ enum class HisnulCategory(
         defaultTitle = "Family & Home",
         icon = Icons.Rounded.Home,
         accentColor = Color(0xFFF472B6),
+        dayIconRes = R.drawable.ic_hisnul_family_home_day,
+        nightIconRes = R.drawable.ic_hisnul_family_home_night,
     ),
     RIZQ(
         id = "rizq",
@@ -120,6 +146,8 @@ enum class HisnulCategory(
         defaultTitle = "Rizq",
         icon = Icons.Rounded.VolunteerActivism,
         accentColor = Color(0xFF4ADE80),
+        dayIconRes = R.drawable.ic_hisnul_rizq_day,
+        nightIconRes = R.drawable.ic_hisnul_rizq_night,
     ),
     GRATITUDE(
         id = "gratitude",
@@ -127,6 +155,8 @@ enum class HisnulCategory(
         defaultTitle = "Gratitude & Repentance",
         icon = Icons.Rounded.Favorite,
         accentColor = Color(0xFFFB7185),
+        dayIconRes = R.drawable.ic_hisnul_gratitude_day,
+        nightIconRes = R.drawable.ic_hisnul_gratitude_night,
     ),
     PURIFICATION(
         id = "purification",
@@ -134,6 +164,8 @@ enum class HisnulCategory(
         defaultTitle = "Purification",
         icon = Icons.Rounded.WaterDrop,
         accentColor = Color(0xFF22D3EE),
+        dayIconRes = R.drawable.ic_hisnul_purification_day,
+        nightIconRes = R.drawable.ic_hisnul_purification_night,
     ),
     CLOTHES(
         id = "clothes",
@@ -141,6 +173,8 @@ enum class HisnulCategory(
         defaultTitle = "Clothes",
         icon = Icons.Rounded.Checkroom,
         accentColor = Color(0xFF93C5FD),
+        dayIconRes = R.drawable.ic_hisnul_clothes_day,
+        nightIconRes = R.drawable.ic_hisnul_clothes_night,
     ),
     SOCIAL_MANNERS(
         id = "social_manners",
@@ -148,6 +182,8 @@ enum class HisnulCategory(
         defaultTitle = "Social Manners",
         icon = Icons.Rounded.Groups,
         accentColor = Color(0xFFFDBA74),
+        dayIconRes = R.drawable.ic_hisnul_social_manners_day,
+        nightIconRes = R.drawable.ic_hisnul_social_manners_night,
     ),
     NATURE(
         id = "nature",
@@ -155,6 +191,8 @@ enum class HisnulCategory(
         defaultTitle = "Nature",
         icon = Icons.Rounded.Cloud,
         accentColor = Color(0xFF7DD3FC),
+        dayIconRes = R.drawable.ic_hisnul_nature_day,
+        nightIconRes = R.drawable.ic_hisnul_nature_night,
     ),
     JOY_DISTRESS(
         id = "joy_distress",
@@ -162,6 +200,8 @@ enum class HisnulCategory(
         defaultTitle = "Joy & Distress",
         icon = Icons.Rounded.WbSunny,
         accentColor = Color(0xFFFACC15),
+        dayIconRes = R.drawable.ic_hisnul_joy_distress_day,
+        nightIconRes = R.drawable.ic_hisnul_joy_distress_night,
     ),
     PRAISING_ALLAH(
         id = "praising_allah",
@@ -169,6 +209,8 @@ enum class HisnulCategory(
         defaultTitle = "Praising Allah",
         icon = Icons.Rounded.AutoAwesome,
         accentColor = Color(0xFFE879F9),
+        dayIconRes = R.drawable.ic_hisnul_praising_allah_day,
+        nightIconRes = R.drawable.ic_hisnul_praising_allah_night,
     ),
     DEATH_FUNERAL(
         id = "death_funeral",
@@ -176,6 +218,8 @@ enum class HisnulCategory(
         defaultTitle = "Death & Funeral",
         icon = Icons.Rounded.LocalFlorist,
         accentColor = Color(0xFFC084FC),
+        dayIconRes = R.drawable.ic_hisnul_death_funeral_day,
+        nightIconRes = R.drawable.ic_hisnul_death_funeral_night,
     ),
     MOSQUE_ADHAN(
         id = "mosque_adhan",
@@ -183,6 +227,8 @@ enum class HisnulCategory(
         defaultTitle = "Mosque & Adhan",
         icon = Icons.Rounded.Mosque,
         accentColor = Color(0xFF14B8A6),
+        dayIconRes = R.drawable.ic_hisnul_mosque_adhan_day,
+        nightIconRes = R.drawable.ic_hisnul_mosque_adhan_night,
     ),
     INSIDE_SALAH(
         id = "inside_salah",
@@ -190,7 +236,12 @@ enum class HisnulCategory(
         defaultTitle = "During Salah",
         icon = Icons.Rounded.AutoAwesome,
         accentColor = Color(0xFF6366F1),
+        dayIconRes = R.drawable.ic_hisnul_inside_salah_day,
+        nightIconRes = R.drawable.ic_hisnul_inside_salah_night,
     );
+
+    @DrawableRes
+    fun iconResFor(isDay: Boolean): Int = if (isDay) dayIconRes else nightIconRes
 
     companion object {
         fun byId(id: String?): HisnulCategory? =

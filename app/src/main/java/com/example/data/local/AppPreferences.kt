@@ -2,6 +2,8 @@ package com.example.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import com.example.BuildConfig
 import com.example.data.model.AppFontOption
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppSettings
@@ -292,15 +294,31 @@ class AppPreferences(context: Context) {
         }.apply()
     }
 
-    // ── Guided Tour Completion (Versioned Feature-Set Tracking) ──────────────
+    // ── Guided Tour Completion (Version-Based One-Time Launch Tracking) ────
+
+    fun currentAppVersionKey(): String {
+        return runCatching {
+            val pInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+            val vName = pInfo.versionName?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
+            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                pInfo.versionCode.toLong()
+            }
+            "$vName+$vCode"
+        }.getOrElse {
+            "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}"
+        }
+    }
 
     fun getGuidedTourCompletedVersion(): String? =
         prefs.getString(KEY_GUIDED_TOUR_COMPLETED_VERSION, null)?.takeIf { it.isNotBlank() }
 
-    fun shouldAutoShowGuidedTour(): Boolean =
-        getGuidedTourCompletedVersion() != CURRENT_GUIDED_TOUR_VERSION
+    fun shouldAutoShowGuidedTour(installedVersion: String = currentAppVersionKey()): Boolean =
+        getGuidedTourCompletedVersion() != installedVersion
 
-    fun markGuidedTourCompleted(version: String = CURRENT_GUIDED_TOUR_VERSION) {
+    fun markGuidedTourCompleted(version: String = currentAppVersionKey()) {
         update { cur ->
             if (cur.guidedTourCompletedVersion == version) cur
             else cur.copy(guidedTourCompletedVersion = version)

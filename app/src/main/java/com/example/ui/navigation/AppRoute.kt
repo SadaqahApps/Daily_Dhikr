@@ -14,6 +14,7 @@ sealed interface AppRoute {
     data object MoreAdhkar : AppRoute
     data object StreakHistory : AppRoute
     data object Achievements : AppRoute
+    data object SalahAchievements : AppRoute
     data object Bookmarks : AppRoute
     data object Collections : AppRoute
     data class FolderDetail(val folderId: Long) : AppRoute
@@ -24,5 +25,6 @@ sealed interface AppRoute {
     data object CustomTheme : AppRoute
     data class DuaPictureStudio(val dhikrId: String) : AppRoute
     data object Legal : AppRoute
+    data object AppLicense : AppRoute
     data object About : AppRoute
 }

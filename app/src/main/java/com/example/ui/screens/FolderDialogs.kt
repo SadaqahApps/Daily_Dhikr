@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -49,7 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,7 +145,6 @@ fun CategoryFilterDropdown(
     dropdownTestTag: String = "folder_picker_category_dropdown",
     itemTestTagPrefix: String = "folder_picker_cat_",
 ) {
-    val palette = LocalDhikrPalette.current
     var expanded by remember { mutableStateOf(false) }
 
     ExposedDropdownMenuBox(
@@ -147,68 +152,26 @@ fun CategoryFilterDropdown(
         onExpandedChange = { expanded = it },
         modifier = modifier.fillMaxWidth(),
     ) {
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = palette.cardBg,
-            border = BorderStroke(
-                1.dp,
-                if (expanded) palette.accent else palette.cardBorder,
-            ),
+        CategoryFilterDropdownTrigger(
+            selectedFilter = selectedFilter,
+            count = filterCounts[selectedFilter] ?: 0,
+            expanded = expanded,
+            lang = lang,
             modifier = Modifier
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth()
-                .height(44.dp)
                 .testTag(dropdownTestTag),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "${selectedFilter.label(lang)} (${filterCounts[selectedFilter] ?: 0})",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-            }
-        }
+        )
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.heightIn(max = 320.dp),
         ) {
             FolderPickerCategoryFilter.allFilters.forEach { filter ->
-                val isSelected = selectedFilter == filter
-                val count = filterCounts[filter] ?: 0
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = filter.label(lang),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                ),
-                                color = if (isSelected) palette.accent else palette.primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "$count",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) palette.accent else palette.mutedText,
-                            )
-                        }
-                    },
+                CategoryFilterDropdownRowItem(
+                    filter = filter,
+                    count = filterCounts[filter] ?: 0,
+                    isSelected = selectedFilter == filter,
+                    lang = lang,
                     onClick = {
                         onSelectFilter(filter)
                         expanded = false
@@ -218,6 +181,87 @@ fun CategoryFilterDropdown(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CategoryFilterDropdownTrigger(
+    selectedFilter: FolderPickerCategoryFilter,
+    count: Int,
+    expanded: Boolean,
+    lang: AppLanguage,
+    modifier: Modifier = Modifier,
+    containerColor: Color = LocalDhikrPalette.current.cardBg,
+    borderColor: Color? = null,
+) {
+    val palette = LocalDhikrPalette.current
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = containerColor,
+        border = BorderStroke(
+            1.dp,
+            borderColor ?: if (expanded) palette.accent else palette.cardBorder,
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${selectedFilter.label(lang)} ($count)",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+        }
+    }
+}
+
+@Composable
+fun CategoryFilterDropdownRowItem(
+    filter: FolderPickerCategoryFilter,
+    count: Int,
+    isSelected: Boolean,
+    lang: AppLanguage,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    DropdownMenuItem(
+        text = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = filter.label(lang),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    ),
+                    color = if (isSelected) palette.accent else palette.primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "$count",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSelected) palette.accent else palette.mutedText,
+                )
+            }
+        },
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 fun formatFolderCountSummary(folder: CustomFolder, lang: AppLanguage): String {
@@ -472,179 +516,21 @@ fun AddDhikrToFolderDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.cardBgElevated,
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                AutoSizeText(
-                    text = DhikrTranslations.ui("add_existing_dhikr_title", lang, "Add Dhikrs to Folder"),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = palette.primaryText,
-                    maxLines = 1,
-                    minFontSize = 14.sp,
-                )
-                AutoSizeText(
-                    text = folderName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.accent,
-                    maxLines = 1,
-                    minFontSize = 9.sp,
-                )
-            }
+            AddDhikrToFolderTitle(folderName = folderName, lang = lang)
         },
         text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // Compact search bar
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = palette.cardBg,
-                    border = BorderStroke(1.dp, palette.cardBorder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(38.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            tint = palette.secondaryText,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = DhikrTranslations.ui("search_dhikrs_hint", lang, "Search..."),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.mutedText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            BasicTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodySmall.copy(color = palette.primaryText),
-                                cursorBrush = SolidColor(palette.accent),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("folder_picker_search_input"),
-                            )
-                        }
-                        if (query.isNotEmpty()) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Clear search",
-                                tint = palette.mutedText,
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clickable { query = "" },
-                            )
-                        }
-                    }
-                }
-
-                // Category headers dropdown covering every category in the app
-                CategoryFilterDropdown(
-                    selectedFilter = selectedFilter,
-                    filterCounts = filterCounts,
-                    lang = lang,
-                    onSelectFilter = { selectedFilter = it },
-                )
-
-                if (filtered.isEmpty()) {
-                    Text(
-                        text = DhikrTranslations.ui("no_matching_dhikrs", lang, "No matching dhikrs found."),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.secondaryText,
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 340.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        items(filtered, key = { it.id }) { item ->
-                            val isMember = item.id in initialMemberIds
-                            val localizedTitle = DhikrTranslations.titleFor(item.id, lang, item.title)
-                            val catBadge = categoryLabelForDhikr(item, lang)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isMember) palette.accent.copy(alpha = 0.16f) else palette.cardBg,
-                                border = BorderStroke(
-                                    width = if (isMember) 1.5.dp else 1.dp,
-                                    color = if (isMember) palette.accent.copy(alpha = 0.65f) else palette.cardBorder,
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onToggleMember(item.id) }
-                                    .testTag("folder_picker_item_${item.id}"),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = localizedTitle,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isMember) FontWeight.SemiBold else FontWeight.Medium,
-                                            ),
-                                            color = palette.primaryText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = "$catBadge · ${item.targetCount}×" +
-                                                if (item.reference.isNotBlank()) " · ${item.reference}" else "",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.mutedText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isMember) palette.accent else palette.subtleChipBg)
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (isMember) palette.accent else palette.cardBorder,
-                                                shape = RoundedCornerShape(8.dp),
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (isMember) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = "Added",
-                                                tint = palette.onAccent,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            AddDhikrToFolderBody(
+                filtered = filtered,
+                memberIds = initialMemberIds,
+                query = query,
+                onQueryChange = { query = it },
+                selectedFilter = selectedFilter,
+                filterCounts = filterCounts,
+                onSelectFilter = { selectedFilter = it },
+                onToggleMember = onToggleMember,
+                lang = lang,
+                enableTestTags = true,
+            )
         },
         confirmButton = {
             Button(
@@ -659,6 +545,274 @@ fun AddDhikrToFolderDialog(
             }
         },
     )
+}
+
+@Composable
+fun AddDhikrToFolderDialogCard(
+    folderName: String,
+    allDhikrs: List<DhikrItem>,
+    memberIds: Set<String>,
+    lang: AppLanguage = AppLanguage.ENGLISH,
+    highlightItemId: String? = null,
+    modifier: Modifier = Modifier,
+    confirmButtonModifier: Modifier = Modifier,
+    onHighlightCheckboxBounds: ((Rect) -> Unit)? = null,
+) {
+    val palette = LocalDhikrPalette.current
+    val filterCounts = remember(allDhikrs) {
+        FolderPickerCategoryFilter.allFilters.associateWith { filter ->
+            allDhikrs.count { filter.matches(it) }
+        }
+    }
+
+    ModalAlertDialogCard(
+        modifier = modifier,
+        title = { AddDhikrToFolderTitle(folderName = folderName, lang = lang) },
+        text = {
+            AddDhikrToFolderBody(
+                filtered = allDhikrs,
+                memberIds = memberIds,
+                query = "",
+                onQueryChange = {},
+                selectedFilter = FolderPickerCategoryFilter.All,
+                filterCounts = filterCounts,
+                onSelectFilter = {},
+                onToggleMember = {},
+                lang = lang,
+                enableTestTags = false,
+                readOnlySearch = true,
+                highlightItemId = highlightItemId,
+                onHighlightCheckboxBounds = onHighlightCheckboxBounds,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {},
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accent,
+                    contentColor = palette.onAccent,
+                ),
+                modifier = confirmButtonModifier,
+            ) {
+                Text(DhikrTranslations.ui("done_btn", lang, "Done"))
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddDhikrToFolderTitle(
+    folderName: String,
+    lang: AppLanguage,
+) {
+    val palette = LocalDhikrPalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        AutoSizeText(
+            text = DhikrTranslations.ui("add_existing_dhikr_title", lang, "Add Dhikrs to Folder"),
+            style = MaterialTheme.typography.headlineSmall,
+            color = palette.primaryText,
+            maxLines = 1,
+            minFontSize = 14.sp,
+        )
+        AutoSizeText(
+            text = folderName,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.accent,
+            maxLines = 1,
+            minFontSize = 9.sp,
+        )
+    }
+}
+
+@Composable
+private fun AddDhikrToFolderBody(
+    filtered: List<DhikrItem>,
+    memberIds: Set<String>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedFilter: FolderPickerCategoryFilter,
+    filterCounts: Map<FolderPickerCategoryFilter, Int>,
+    onSelectFilter: (FolderPickerCategoryFilter) -> Unit,
+    onToggleMember: (String) -> Unit,
+    lang: AppLanguage,
+    enableTestTags: Boolean,
+    readOnlySearch: Boolean = false,
+    highlightItemId: String? = null,
+    onHighlightCheckboxBounds: ((Rect) -> Unit)? = null,
+) {
+    val palette = LocalDhikrPalette.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Compact search bar
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = palette.cardBg,
+            border = BorderStroke(1.dp, palette.cardBorder),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = palette.secondaryText,
+                    modifier = Modifier.size(16.dp),
+                )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = DhikrTranslations.ui("search_dhikrs_hint", lang, "Search..."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.mutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        readOnly = readOnlySearch,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall.copy(color = palette.primaryText),
+                        cursorBrush = SolidColor(palette.accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (enableTestTags) Modifier.testTag("folder_picker_search_input") else Modifier),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Clear search",
+                        tint = palette.mutedText,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { onQueryChange("") },
+                    )
+                }
+            }
+        }
+
+        // Category headers dropdown covering every category in the app
+        if (enableTestTags) {
+            CategoryFilterDropdown(
+                selectedFilter = selectedFilter,
+                filterCounts = filterCounts,
+                lang = lang,
+                onSelectFilter = onSelectFilter,
+            )
+        } else {
+            CategoryFilterDropdownTrigger(
+                selectedFilter = selectedFilter,
+                count = filterCounts[selectedFilter] ?: 0,
+                expanded = false,
+                lang = lang,
+            )
+        }
+
+        if (filtered.isEmpty()) {
+            Text(
+                text = DhikrTranslations.ui("no_matching_dhikrs", lang, "No matching dhikrs found."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.secondaryText,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 340.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(filtered, key = { it.id }) { item ->
+                    val isMember = item.id in memberIds
+                    val localizedTitle = DhikrTranslations.titleFor(item.id, lang, item.title)
+                    val catBadge = categoryLabelForDhikr(item, lang)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isMember) palette.accent.copy(alpha = 0.16f) else palette.cardBg,
+                        border = BorderStroke(
+                            width = if (isMember) 1.5.dp else 1.dp,
+                            color = if (isMember) palette.accent.copy(alpha = 0.65f) else palette.cardBorder,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onToggleMember(item.id) }
+                            .then(if (enableTestTags) Modifier.testTag("folder_picker_item_${item.id}") else Modifier),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = localizedTitle,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (isMember) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = palette.primaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "$catBadge · ${item.targetCount}×" +
+                                        if (item.reference.isNotBlank()) " · ${item.reference}" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.mutedText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isMember) palette.accent else palette.subtleChipBg)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isMember) palette.accent else palette.cardBorder,
+                                        shape = RoundedCornerShape(8.dp),
+                                    )
+                                    .then(
+                                        if (item.id == highlightItemId && onHighlightCheckboxBounds != null) {
+                                            Modifier.onGloballyPositioned { coords ->
+                                                if (coords.isAttached) onHighlightCheckboxBounds(coords.boundsInRoot())
+                                            }
+                                        } else Modifier
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isMember) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Added",
+                                        tint = palette.onAccent,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

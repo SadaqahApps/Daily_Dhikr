@@ -348,6 +348,8 @@ object BuiltInAfterSalah {
 
     fun orderKey(prayer: SalahPrayer): String = "${DhikrCategory.AFTER_SALAH.id}_${prayer.id}"
 
+    fun progressKey(prayer: SalahPrayer, dhikrId: String): String = "${dhikrId}__${prayer.id}"
+
     fun itemsFor(prayer: SalahPrayer, sourceItems: List<DhikrItem> = items): List<DhikrItem> {
         val byId = sourceItems.associateBy { it.id }
         val targetIds = idsByPrayer[prayer] ?: idsByPrayer.getValue(SalahPrayer.DHUHR)

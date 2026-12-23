@@ -1,3 +1,23 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-ISL-C-1.2
+ *
+ * Copyright (c) 2026 SadaqahApps
+ *
+ * Licensed under the Islamic Software License - Copyleft (ISL-C), Version 1.2
+ * (the "License"). You may use, copy, modify, merge, publish, distribute,
+ * sublicense, and sell copies of this Software, for commercial or
+ * non-commercial purposes, subject to the Ethical Use Restrictions in
+ * Sections 4 and 5 of the License and the copyleft obligations in Section
+ * 3.5, which require any derivative work you distribute to be licensed
+ * under ISL-C 1.2 (or a later version) with Corresponding Source made
+ * available.
+ *
+ * You may obtain a copy of the License at:
+ *
+ *   https://islamiclicense.org/licenses
+ *
+ * This Software is provided "AS IS", without warranty of any kind.
+ */
 package com.example
 
 import android.content.Intent
@@ -39,6 +59,8 @@ import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AchievementsScreen
+import com.example.ui.screens.SalahAchievementsScreen
+import com.example.ui.screens.AppLicenseScreen
 import com.example.ui.screens.BookmarksScreen
 import com.example.ui.screens.CollectionsScreen
 import com.example.ui.screens.CustomThemeScreen
@@ -111,6 +133,7 @@ class MainActivity : ComponentActivity() {
                 is AppRoute.CustomTheme,
                 is AppRoute.About,
                 is AppRoute.Legal,
+                is AppRoute.AppLicense,
                 -> FontTargetPage.SETTINGS
                 is AppRoute.Bookmarks,
                 is AppRoute.Collections,
@@ -118,7 +141,10 @@ class MainActivity : ComponentActivity() {
                 is AppRoute.ManageDhikr,
                 is AppRoute.MoreAdhkar,
                 -> FontTargetPage.COLLECTIONS
-                is AppRoute.StreakHistory, is AppRoute.Achievements -> FontTargetPage.PROGRESS
+                is AppRoute.StreakHistory,
+                is AppRoute.Achievements,
+                is AppRoute.SalahAchievements,
+                -> FontTargetPage.PROGRESS
             }
 
             DailyDhikrTheme(
@@ -162,11 +188,17 @@ class MainActivity : ComponentActivity() {
                                 onMarkComplete = { viewModel.markDhikrComplete(it) },
                                 onResetSingle = { viewModel.resetDhikrCount(it) },
                                 onResetSession = { viewModel.resetCategoryProgress(it) },
+                                onIncrementForKey = { item, key -> viewModel.incrementDhikrCount(item, key) },
+                                onMarkCompleteForKey = { item, key -> viewModel.markDhikrComplete(item, key) },
+                                onResetSingleForKey = { item, key -> viewModel.resetDhikrCount(item, key) },
+                                onResetSalahPrayer = { prayer -> viewModel.resetSalahPrayerProgress(prayer) },
                                 onToggleBookmark = { viewModel.toggleBookmark(it) },
                                 onSetDhikrFolders = { id, fids -> viewModel.setDhikrFolders(id, fids) },
                                 onCreateFolder = { n, d, i, c, pid -> viewModel.createFolder(n, d, i, c, pid) },
                                 onDismissBanner = { viewModel.dismissBanner() },
                                 onOpenManage = { cat -> viewModel.navigateTo(AppRoute.ManageDhikr(cat)) },
+                                onOpenAchievements = { viewModel.navigateTo(AppRoute.SalahAchievements) },
+                                onOpenStreakHistory = { viewModel.navigateTo(AppRoute.StreakHistory) },
                                 onSaveCustomDhikr = { id, fids, t, a, tl, tr, b, r, cnt, cat, incStreak ->
                                     viewModel.saveCustomDhikr(
                                         existingId = id,
@@ -221,6 +253,11 @@ class MainActivity : ComponentActivity() {
                             )
 
                             is AppRoute.Achievements -> AchievementsScreen(
+                                state = state,
+                                onBack = { viewModel.navigateBack() },
+                            )
+
+                            is AppRoute.SalahAchievements -> SalahAchievementsScreen(
                                 state = state,
                                 onBack = { viewModel.navigateBack() },
                             )
@@ -345,6 +382,14 @@ class MainActivity : ComponentActivity() {
                                         currentSettings.copy(oneTapCompleteDhikrIds = nextIds)
                                     }
                                 },
+                                onSetCategoryOneTapModes = { enabledIds, disabledIds ->
+                                    viewModel.updateSettings { currentSettings ->
+                                        val nextIds = currentSettings.oneTapCompleteDhikrIds.toMutableSet()
+                                        nextIds.removeAll(disabledIds.toSet())
+                                        nextIds.addAll(enabledIds)
+                                        currentSettings.copy(oneTapCompleteDhikrIds = nextIds)
+                                    }
+                                },
                             )
 
                             is AppRoute.Settings -> SettingsScreen(
@@ -416,6 +461,13 @@ class MainActivity : ComponentActivity() {
                             )
 
                             is AppRoute.Legal -> LegalScreen(
+                                onBack = { viewModel.navigateBack() },
+                                onOpenAppLicense = { viewModel.navigateTo(AppRoute.AppLicense) },
+                                onShowMessage = { viewModel.showMessage(it) },
+                                language = state.settings.selectedLanguage,
+                            )
+
+                            is AppRoute.AppLicense -> AppLicenseScreen(
                                 onBack = { viewModel.navigateBack() },
                                 onShowMessage = { viewModel.showMessage(it) },
                                 language = state.settings.selectedLanguage,
@@ -511,6 +563,8 @@ class MainActivity : ComponentActivity() {
                             onPrevious = { viewModel.previousTourStep() },
                             onSkip = { viewModel.skipGuidedTour() },
                             onFinish = { viewModel.finishGuidedTour() },
+                            onNavigateSubRoute = { viewModel.navigateTourSubRoute(it) },
+                            onStopDemoAudio = { viewModel.stopAudio() },
                         )
                         }
                     }

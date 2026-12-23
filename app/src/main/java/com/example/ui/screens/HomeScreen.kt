@@ -222,6 +222,7 @@ private fun HomeTopBar(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(palette.cardBg)
+                    .tourTarget(GuidedTourTargetId.HOME_SETTINGS)
                     .testTag("home_settings_button"),
             ) {
                 Icon(

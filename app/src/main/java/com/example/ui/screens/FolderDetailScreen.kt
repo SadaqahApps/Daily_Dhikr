@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.AppLanguage
 import com.example.data.model.CustomFolder
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
@@ -148,215 +149,52 @@ fun FolderDetailScreen(
     ) {
         // Header
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(palette.cardBg)
-                        .testTag("folder_detail_back_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Navigate back",
-                        tint = palette.primaryText,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(color.copy(alpha = 0.24f))
-                        .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = FolderIconHelper.iconFor(folder?.iconKey ?: "folder"),
-                        contentDescription = null,
-                        tint = color,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    AutoSizeText(
-                        text = folder?.name ?: DhikrTranslations.ui("collections_title", lang, "Collection"),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = palette.primaryText,
-                        minFontSize = 12.sp,
-                    )
-                    val summary = folder?.let { formatFolderCountSummary(it, lang) }
-                        ?: DhikrTranslations.uiFormat("items_count_fmt", lang, "{0} items", folderItems.size)
-                    AutoSizeText(
-                        text = summary + if (!folder?.description.isNullOrBlank()) " · ${folder?.description}" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.mutedText,
-                        minFontSize = 8.sp,
-                    )
-                }
-                if (folder != null) {
-                    IconButton(
-                        onClick = { editingFolder = folder; showFolderEditor = true },
-                        modifier = Modifier.testTag("folder_edit_current_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Edit folder",
-                            tint = palette.secondaryText,
-                        )
-                    }
-                }
-            }
+            FolderDetailHeaderRow(
+                folder = folder,
+                itemCount = folderItems.size,
+                lang = lang,
+                onBack = onBack,
+                onEdit = if (folder != null) ({ editingFolder = folder; showFolderEditor = true }) else null,
+                backButtonTag = "folder_detail_back_button",
+                editButtonTag = "folder_edit_current_button",
+            )
         }
 
         // Breadcrumb trail for nested folders
         if (breadcrumbs.size > 1) {
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .testTag("folder_breadcrumb_row"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = DhikrTranslations.ui("collections_title", lang, "Collections"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenCollectionsRoot)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    )
-                    breadcrumbs.forEachIndexed { idx, crumb ->
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = palette.mutedText,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        val isCurrent = idx == breadcrumbs.lastIndex
-                        Text(
-                            text = crumb.name,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                            ),
-                            color = if (isCurrent) palette.primaryText else palette.accent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .then(
-                                    if (!isCurrent) {
-                                        Modifier.clickable { onOpenFolder(crumb.id) }
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
-                    }
-                }
+                FolderBreadcrumbRow(
+                    breadcrumbs = breadcrumbs,
+                    lang = lang,
+                    onOpenCollectionsRoot = onOpenCollectionsRoot,
+                    onOpenFolder = onOpenFolder,
+                    modifier = Modifier.testTag("folder_breadcrumb_row"),
+                )
             }
         }
 
         // Primary actions
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = { showAddExistingDialog = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("folder_add_existing_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = color,
-                            contentColor = palette.onAccent,
-                        ),
-                    ) {
-                        Icon(Icons.Rounded.LibraryAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        AutoSizeText(
-                            text = DhikrTranslations.ui("add_existing_btn", lang, "Add Dhikrs"),
-                            color = palette.onAccent,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            FolderActionButtonsBar(
+                accentColor = color,
+                hasItems = folderItems.isNotEmpty(),
+                lang = lang,
+                onAddExisting = { showAddExistingDialog = true },
+                onNewCustom = { editingItem = null; showEditor = true },
+                onNewSubfolder = { editingFolder = null; showFolderEditor = true },
+                onReciteAll = {
+                    onOpenReader(
+                        AppRoute.Reader(
+                            category = DhikrCategory.CUSTOM,
+                            folderId = folderId,
                         )
-                    }
-                    OutlinedButton(
-                        onClick = { editingItem = null; showEditor = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("folder_add_dhikr_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, palette.accent),
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        AutoSizeText(
-                            text = DhikrTranslations.ui("new_custom_short", lang, "New Custom"),
-                            color = palette.primaryText,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { editingFolder = null; showFolderEditor = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("folder_new_subfolder_button"),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, palette.cardBorder),
-                    ) {
-                        Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        AutoSizeText(
-                            text = DhikrTranslations.ui("new_subfolder", lang, "New Subfolder"),
-                            color = palette.primaryText,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                        )
-                    }
-                    if (folderItems.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = {
-                                onOpenReader(
-                                    AppRoute.Reader(
-                                        category = DhikrCategory.CUSTOM,
-                                        folderId = folderId,
-                                    )
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("folder_recite_all_button"),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, palette.accent),
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.primaryText)
-                            Spacer(Modifier.width(4.dp))
-                            AutoSizeText(
-                                text = DhikrTranslations.ui("recite_all", lang, "Recite All"),
-                                color = palette.primaryText,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                            )
-                        }
-                    }
-                }
-            }
+                    )
+                },
+                addExistingModifier = Modifier.testTag("folder_add_existing_button"),
+                newCustomModifier = Modifier.testTag("folder_add_dhikr_button"),
+                newSubfolderModifier = Modifier.testTag("folder_new_subfolder_button"),
+                reciteAllModifier = Modifier.testTag("folder_recite_all_button"),
+            )
         }
 
         // Subfolders section
@@ -370,66 +208,21 @@ fun FolderDetailScreen(
                 )
             }
             items(subfolders, key = { "subfolder_${it.id}" }) { sub ->
-                val subColor = FolderIconHelper.colorFor(sub.colorIndex)
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("subfolder_card_${sub.id}"),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                CollectionFolderCard(
+                    folder = sub,
+                    lang = lang,
+                    isSubfolder = true,
                     onClick = { onOpenFolder(sub.id) },
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(subColor.copy(alpha = 0.24f))
-                                .border(1.dp, subColor.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = FolderIconHelper.iconFor(sub.iconKey),
-                                contentDescription = null,
-                                tint = subColor,
-                                modifier = Modifier.size(22.dp),
-                            )
+                    onEdit = { editingFolder = sub; showFolderEditor = true },
+                    onDelete = {
+                        if (sub.subfolderCount > 0 || sub.itemCount > 0) {
+                            folderPendingDelete = sub
+                        } else {
+                            onDeleteFolder(sub.id)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            AutoSizeText(
-                                text = sub.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.primaryText,
-                                minFontSize = 11.sp,
-                            )
-                            val countText = formatFolderCountSummary(sub, lang)
-                            AutoSizeText(
-                                text = if (sub.description.isNotBlank()) "$countText · ${sub.description}" else countText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.mutedText,
-                                minFontSize = 8.5.sp,
-                            )
-                        }
-                        IconButton(onClick = { editingFolder = sub; showFolderEditor = true }) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit subfolder", tint = palette.secondaryText)
-                        }
-                        IconButton(
-                            onClick = {
-                                if (sub.subfolderCount > 0 || sub.itemCount > 0) {
-                                    folderPendingDelete = sub
-                                } else {
-                                    onDeleteFolder(sub.id)
-                                }
-                            },
-                        ) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Delete subfolder", tint = palette.mutedText)
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.mutedText)
-                    }
-                }
+                    },
+                    modifier = Modifier.testTag("subfolder_card_${sub.id}"),
+                )
             }
         }
 
@@ -594,5 +387,239 @@ fun FolderDetailScreen(
                 showEditor = false
             },
         )
+    }
+}
+
+@Composable
+fun FolderDetailHeaderRow(
+    folder: CustomFolder?,
+    itemCount: Int,
+    lang: AppLanguage,
+    onBack: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+    backButtonTag: String? = null,
+    editButtonTag: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    val color = FolderIconHelper.colorFor(folder?.colorIndex ?: 0)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(palette.cardBg)
+                .then(if (backButtonTag != null) Modifier.testTag(backButtonTag) else Modifier),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Navigate back",
+                tint = palette.primaryText,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(color.copy(alpha = 0.24f))
+                .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = FolderIconHelper.iconFor(folder?.iconKey ?: "folder"),
+                contentDescription = null,
+                tint = color,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            AutoSizeText(
+                text = folder?.name ?: DhikrTranslations.ui("collections_title", lang, "Collection"),
+                style = MaterialTheme.typography.headlineSmall,
+                color = palette.primaryText,
+                minFontSize = 12.sp,
+            )
+            val summary = folder?.let { formatFolderCountSummary(it, lang) }
+                ?: DhikrTranslations.uiFormat("items_count_fmt", lang, "{0} items", itemCount)
+            AutoSizeText(
+                text = summary + if (!folder?.description.isNullOrBlank()) " · ${folder?.description}" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.mutedText,
+                minFontSize = 8.sp,
+            )
+        }
+        if (onEdit != null) {
+            IconButton(
+                onClick = onEdit,
+                modifier = if (editButtonTag != null) Modifier.testTag(editButtonTag) else Modifier,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Edit folder",
+                    tint = palette.secondaryText,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun FolderBreadcrumbRow(
+    breadcrumbs: List<CustomFolder>,
+    lang: AppLanguage,
+    onOpenCollectionsRoot: () -> Unit,
+    onOpenFolder: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = DhikrTranslations.ui("collections_title", lang, "Collections"),
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.accent,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onOpenCollectionsRoot)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        )
+        breadcrumbs.forEachIndexed { idx, crumb ->
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = palette.mutedText,
+                modifier = Modifier.size(16.dp),
+            )
+            val isCurrent = idx == breadcrumbs.lastIndex
+            Text(
+                text = crumb.name,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                ),
+                color = if (isCurrent) palette.primaryText else palette.accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .then(
+                        if (!isCurrent) {
+                            Modifier.clickable { onOpenFolder(crumb.id) }
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun FolderActionButtonsBar(
+    accentColor: androidx.compose.ui.graphics.Color,
+    hasItems: Boolean,
+    lang: AppLanguage,
+    onAddExisting: () -> Unit,
+    onNewCustom: () -> Unit,
+    onNewSubfolder: () -> Unit,
+    onReciteAll: () -> Unit,
+    addExistingModifier: Modifier = Modifier,
+    newCustomModifier: Modifier = Modifier,
+    newSubfolderModifier: Modifier = Modifier,
+    reciteAllModifier: Modifier = Modifier,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = onAddExisting,
+                modifier = addExistingModifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accentColor,
+                    contentColor = palette.onAccent,
+                ),
+            ) {
+                Icon(Icons.Rounded.LibraryAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                AutoSizeText(
+                    text = DhikrTranslations.ui("add_existing_btn", lang, "Add Dhikrs"),
+                    color = palette.onAccent,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+            OutlinedButton(
+                onClick = onNewCustom,
+                modifier = newCustomModifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, palette.accent),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = palette.primaryText, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                AutoSizeText(
+                    text = DhikrTranslations.ui("new_custom_short", lang, "New Custom"),
+                    color = palette.primaryText,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = onNewSubfolder,
+                modifier = newSubfolderModifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, palette.cardBorder),
+            ) {
+                Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                AutoSizeText(
+                    text = DhikrTranslations.ui("new_subfolder", lang, "New Subfolder"),
+                    color = palette.primaryText,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                )
+            }
+            if (hasItems) {
+                OutlinedButton(
+                    onClick = onReciteAll,
+                    modifier = reciteAllModifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, palette.accent),
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = palette.primaryText)
+                    Spacer(Modifier.width(4.dp))
+                    AutoSizeText(
+                        text = DhikrTranslations.ui("recite_all", lang, "Recite All"),
+                        color = palette.primaryText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    )
+                }
+            }
+        }
     }
 }

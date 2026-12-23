@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.AppLanguage
 import com.example.data.model.DhikrItem
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
@@ -55,6 +56,8 @@ import com.example.ui.components.GlassCard
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.ArabicFont
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 import com.example.ui.viewmodel.MainUiState
 
 @Composable
@@ -135,6 +138,7 @@ fun BookmarksScreen(
                 filterCounts = filterCounts,
                 lang = lang,
                 onSelectFilter = { selectedFilter = it },
+                modifier = Modifier.tourTarget(GuidedTourTargetId.BOOKMARKS_DROPDOWN),
                 dropdownTestTag = "bookmarks_category_dropdown",
                 itemTestTagPrefix = "bookmarks_cat_",
             )
@@ -179,11 +183,10 @@ fun BookmarksScreen(
             }
         } else {
             items(filtered, key = { it.id }) { item ->
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("bookmark_card_${item.id}"),
-                    contentPadding = PaddingValues(16.dp),
+                BookmarkDhikrCard(
+                    item = item,
+                    lang = lang,
+                    folderCount = state.folderIdsForDhikr(item).size,
                     onClick = {
                         onOpenReader(
                             AppRoute.Reader(
@@ -193,97 +196,9 @@ fun BookmarksScreen(
                             )
                         )
                     },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                AutoSizeText(
-                                    text = DhikrTranslations.titleFor(item.id, lang, item.title),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = palette.primaryText,
-                                    maxLines = 2,
-                                    minFontSize = 12.sp,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = palette.subtleChipBg,
-                                ) {
-                                    val catLabel = categoryLabelForDhikr(item, lang)
-                                    AutoSizeText(
-                                        text = "$catLabel · ${item.targetCount}×",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.accent,
-                                        maxLines = 1,
-                                        minFontSize = 8.sp,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                    )
-                                }
-                            }
-                            val folderCount = state.folderIdsForDhikr(item).size
-                            IconButton(
-                                onClick = { folderAssignItem = item },
-                                modifier = Modifier.testTag("bookmark_folders_${item.id}"),
-                            ) {
-                                Icon(
-                                    imageVector = if (folderCount > 0) Icons.Rounded.Folder else Icons.Outlined.Folder,
-                                    contentDescription = DhikrTranslations.ui("assign_folders_title", lang, "Add to Folders"),
-                                    tint = if (folderCount > 0) palette.accent else palette.secondaryText,
-                                )
-                            }
-                            IconButton(
-                                onClick = { onToggleBookmark(item.id) },
-                                modifier = Modifier.testTag("bookmark_remove_${item.id}"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.BookmarkRemove,
-                                    contentDescription = "Remove bookmark",
-                                    tint = palette.accent,
-                                )
-                            }
-                        }
-
-                        if (item.arabic.isNotBlank()) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                                Text(
-                                    text = item.arabic,
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = ArabicFont,
-                                        fontSize = 20.sp,
-                                        lineHeight = 32.sp,
-                                    ),
-                                    color = palette.primaryText,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Right,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-
-                        val localizedTranslation = remember(item.id, item.translation, lang) {
-                            DhikrTranslations.translationFor(item.id, lang, item.translation)
-                        }
-                        if (!lang.hidesTranslationAndTransliteration && localizedTranslation.isNotBlank()) {
-                            CompositionLocalProvider(
-                                LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-                            ) {
-                                Text(
-                                    text = localizedTranslation,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.secondaryText,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = if (lang.isRtl) TextAlign.Right else TextAlign.Left,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                }
+                    onManageFolders = { folderAssignItem = item },
+                    onRemoveBookmark = { onToggleBookmark(item.id) },
+                )
             }
         }
     }
@@ -301,5 +216,121 @@ fun BookmarksScreen(
                 folderAssignItem = null
             },
         )
+    }
+}
+
+@Composable
+fun BookmarkDhikrCard(
+    item: DhikrItem,
+    lang: AppLanguage,
+    folderCount: Int,
+    onClick: () -> Unit,
+    onManageFolders: () -> Unit,
+    onRemoveBookmark: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = LocalDhikrPalette.current.cardBg,
+    enableTestTags: Boolean = true,
+) {
+    val palette = LocalDhikrPalette.current
+    GlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .let { if (enableTestTags) it.testTag("bookmark_card_${item.id}") else it },
+        containerColor = containerColor,
+        contentPadding = PaddingValues(16.dp),
+        onClick = onClick,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    AutoSizeText(
+                        text = DhikrTranslations.titleFor(item.id, lang, item.title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = palette.primaryText,
+                        maxLines = 2,
+                        minFontSize = 12.sp,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.subtleChipBg,
+                    ) {
+                        val catLabel = categoryLabelForDhikr(item, lang)
+                        AutoSizeText(
+                            text = "$catLabel · ${item.targetCount}×",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.accent,
+                            maxLines = 1,
+                            minFontSize = 8.sp,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onManageFolders,
+                    modifier = Modifier.let {
+                        if (enableTestTags) it.testTag("bookmark_folders_${item.id}") else it
+                    },
+                ) {
+                    Icon(
+                        imageVector = if (folderCount > 0) Icons.Rounded.Folder else Icons.Outlined.Folder,
+                        contentDescription = DhikrTranslations.ui("assign_folders_title", lang, "Add to Folders"),
+                        tint = if (folderCount > 0) palette.accent else palette.secondaryText,
+                    )
+                }
+                IconButton(
+                    onClick = onRemoveBookmark,
+                    modifier = Modifier.let {
+                        if (enableTestTags) it.testTag("bookmark_remove_${item.id}") else it
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BookmarkRemove,
+                        contentDescription = "Remove bookmark",
+                        tint = palette.accent,
+                    )
+                }
+            }
+
+            if (item.arabic.isNotBlank()) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Text(
+                        text = item.arabic,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = ArabicFont,
+                            fontSize = 20.sp,
+                            lineHeight = 32.sp,
+                        ),
+                        color = palette.primaryText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Right,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            val localizedTranslation = remember(item.id, item.translation, lang) {
+                DhikrTranslations.translationFor(item.id, lang, item.translation)
+            }
+            if (!lang.hidesTranslationAndTransliteration && localizedTranslation.isNotBlank()) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                ) {
+                    Text(
+                        text = localizedTranslation,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.secondaryText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = if (lang.isRtl) TextAlign.Right else TextAlign.Left,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
     }
 }

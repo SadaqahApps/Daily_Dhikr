@@ -33,6 +33,7 @@ import com.example.notifications.NotificationHelper
 import com.example.notifications.ReminderScheduler
 import com.example.BuildConfig
 import com.example.ui.navigation.AppRoute
+import com.example.ui.tour.GuidedTourSection
 import com.example.ui.tour.GuidedTourState
 import com.example.ui.tour.GuidedTourSteps
 import com.example.update.ApkDownloadEvent
@@ -130,6 +131,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         repository.totalCompletedDhikrs,
         _banner,
         _statusMessage,
+        repository.completedAfterSalahProgress,
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val period = arr[0] as DhikrPeriod
@@ -148,6 +150,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val totalCompleted = arr[8] as Int
         val banner = arr[9] as DhikrCategory?
         val statusMsg = arr[10] as String?
+        @Suppress("UNCHECKED_CAST")
+        val completedSalah = arr[11] as List<ProgressEntity>
 
         val enrichedCustoms = rawCustoms.map { it.copy(isBookmarked = bookmarks.contains(it.id)) }
         val validFolderIds = rawFolders.map { it.id }.toSet()
@@ -172,6 +176,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val stats = repository.calculateStreakStats(streaks)
+        val salahRecords = repository.buildSalahStreakRecords(completedSalah, settings.disabledDhikrIds)
+        val salahStats = repository.calculateSalahStreakStats(salahRecords)
+        val salahSuffixes = SalahPrayer.entries.map { "__${it.id}" }
+        val totalSalahCompleted = completedSalah.count { row ->
+            salahSuffixes.any { suffix -> row.dhikrId.endsWith(suffix) }
+        }
 
         MainUiState(
             currentPeriod = period,
@@ -183,14 +193,21 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             customDhikrs = enrichedCustoms,
             streakRecords = streaks,
             streakStats = stats,
+            salahStreakRecords = salahRecords,
+            salahStreakStats = salahStats,
             totalCompletedDhikrs = totalCompleted,
+            totalCompletedSalahDhikrs = totalSalahCompleted,
             sessionCompletedBanner = banner,
             statusMessage = statusMsg,
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = MainUiState(),
+        initialValue = MainUiState(
+            currentPeriod = _currentPeriod.value,
+            todayDateKey = _todayKey.value,
+            settings = preferences.current(),
+        ),
     )
 
     init {
@@ -272,14 +289,15 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         _statusMessage.value = msg
     }
 
-    fun incrementDhikrCount(item: DhikrItem) {
+    fun incrementDhikrCount(item: DhikrItem, progressKey: String = item.id) {
         viewModelScope.launch {
-            val current = uiState.value.currentCountFor(item)
+            val current = uiState.value.currentCountFor(item, progressKey)
             if (current >= item.targetCount) return@launch
             val justCompletedCategory = repository.updateDhikrProgress(
                 dateKey = _todayKey.value,
                 item = item,
                 newCount = current + 1,
+                progressKey = progressKey,
             )
             if (justCompletedCategory) {
                 _banner.value = item.category
@@ -288,14 +306,15 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun markDhikrComplete(item: DhikrItem) {
+    fun markDhikrComplete(item: DhikrItem, progressKey: String = item.id) {
         viewModelScope.launch {
-            val current = uiState.value.currentCountFor(item)
+            val current = uiState.value.currentCountFor(item, progressKey)
             if (current >= item.targetCount) return@launch
             val justCompletedCategory = repository.updateDhikrProgress(
                 dateKey = _todayKey.value,
                 item = item,
                 newCount = item.targetCount,
+                progressKey = progressKey,
             )
             if (justCompletedCategory) {
                 _banner.value = item.category
@@ -304,12 +323,13 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun resetDhikrCount(item: DhikrItem) {
+    fun resetDhikrCount(item: DhikrItem, progressKey: String = item.id) {
         viewModelScope.launch {
             repository.updateDhikrProgress(
                 dateKey = _todayKey.value,
                 item = item,
                 newCount = 0,
+                progressKey = progressKey,
             )
             DhikrReminderWidgetProvider.updateAll(appContext)
         }
@@ -326,6 +346,21 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                 lang,
                 "Progress reset for {0}",
                 catLabel,
+            )
+        }
+    }
+
+    fun resetSalahPrayerProgress(prayer: SalahPrayer) {
+        viewModelScope.launch {
+            repository.resetSalahPrayerProgress(_todayKey.value, prayer)
+            DhikrReminderWidgetProvider.updateAll(appContext)
+            val lang = preferences.current().selectedLanguage
+            val prayerLabel = DhikrTranslations.ui(prayer.titleKey, lang, prayer.defaultTitle)
+            _statusMessage.value = DhikrTranslations.uiFormat(
+                "msg_progress_reset_fmt",
+                lang,
+                "Progress reset for {0}",
+                prayerLabel,
             )
         }
     }
@@ -727,21 +762,21 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ── Animated Interactive Guided Tour (v1.1.0) ────────────────────────────
+    // ── Animated Interactive Guided Tour ─────────────────────────────────────
 
-    fun maybeAutoStartGuidedTour() {
+    fun maybeAutoStartGuidedTour(installedVersion: String = preferences.currentAppVersionKey()) {
         if (autoTourEvaluatedThisSession || openedFromExternalIntent) return
         autoTourEvaluatedThisSession = true
         if (_guidedTourState.value.isActive) return
-        if (!preferences.shouldAutoShowGuidedTour()) return
+        if (!preferences.shouldAutoShowGuidedTour(installedVersion)) return
         preTourBackStack = listOf(AppRoute.Home)
         _guidedTourState.value = GuidedTourState(
             isActive = true,
-            stepIndex = 0,
+            sectionIndex = 0,
             isManualReplay = false,
-            steps = GuidedTourSteps,
+            runToken = _guidedTourState.value.runToken + 1,
         )
-        navigateToTourStep(0)
+        navigateToTourSection(0)
     }
 
     fun replayGuidedTour() {
@@ -749,58 +784,97 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         preTourBackStack = _backStack.value.ifEmpty { listOf(AppRoute.Home) }
         _guidedTourState.value = GuidedTourState(
             isActive = true,
-            stepIndex = 0,
+            sectionIndex = 0,
             isManualReplay = true,
-            steps = GuidedTourSteps,
+            runToken = _guidedTourState.value.runToken + 1,
         )
-        navigateToTourStep(0)
+        navigateToTourSection(0)
     }
 
     fun nextTourStep() {
         val current = _guidedTourState.value
         if (!current.isActive) return
-        val nextIdx = current.stepIndex + 1
-        if (nextIdx >= current.steps.size) {
+        audioPlayer.stop()
+        val nextIdx = current.sectionIndex + 1
+        if (nextIdx >= current.totalSections) {
             finishGuidedTour()
         } else {
-            _guidedTourState.value = current.copy(stepIndex = nextIdx)
-            navigateToTourStep(nextIdx)
+            _guidedTourState.value = current.copy(
+                sectionIndex = nextIdx,
+                runToken = current.runToken + 1,
+            )
+            navigateToTourSection(nextIdx)
         }
     }
 
     fun previousTourStep() {
         val current = _guidedTourState.value
         if (!current.isActive) return
-        val prevIdx = (current.stepIndex - 1).coerceAtLeast(0)
-        if (prevIdx != current.stepIndex) {
-            _guidedTourState.value = current.copy(stepIndex = prevIdx)
-            navigateToTourStep(prevIdx)
+        if (current.sectionIndex <= 0) return
+        audioPlayer.stop()
+        val prevIdx = current.sectionIndex - 1
+        _guidedTourState.value = current.copy(
+            sectionIndex = prevIdx,
+            runToken = current.runToken + 1,
+        )
+        navigateToTourSection(prevIdx)
+    }
+
+    /**
+     * Allows a section choreography (e.g. Manage Adhkar brief Home -> Settings -> ManageDhikr
+     * transition) to step through real app screens while the overlay stays active.
+     */
+    fun navigateTourSubRoute(route: AppRoute) {
+        if (!_guidedTourState.value.isActive) return
+        _backStack.value = when (route) {
+            AppRoute.Home -> listOf(AppRoute.Home)
+            AppRoute.Settings -> listOf(AppRoute.Home, AppRoute.Settings)
+            is AppRoute.ManageDhikr -> listOf(AppRoute.Home, AppRoute.Settings, route)
+            else -> listOf(AppRoute.Home, route)
         }
     }
 
+    /**
+     * Closes/exits the tour before finishing without marking the current version completed,
+     * so it remains eligible on the next launch.
+     */
     fun skipGuidedTour() {
-        endGuidedTour()
-    }
-
-    fun finishGuidedTour() {
-        endGuidedTour()
-    }
-
-    private fun endGuidedTour() {
-        val wasManual = _guidedTourState.value.isManualReplay
-        _guidedTourState.value = GuidedTourState(isActive = false, stepIndex = 0, isManualReplay = false)
+        audioPlayer.stop()
+        _guidedTourState.value = GuidedTourState(
+            isActive = false,
+            sectionIndex = 0,
+            isManualReplay = false,
+            runToken = _guidedTourState.value.runToken + 1,
+        )
         _backStack.value = preTourBackStack.ifEmpty { listOf(AppRoute.Home) }
+    }
+
+    /**
+     * Completes the tour when Finish is pressed on the final section, records the version
+     * as completed (when launched automatically or if not yet recorded), and returns Home.
+     */
+    fun finishGuidedTour(installedVersion: String = preferences.currentAppVersionKey()) {
+        val wasManual = _guidedTourState.value.isManualReplay
+        audioPlayer.stop()
+        _guidedTourState.value = GuidedTourState(
+            isActive = false,
+            sectionIndex = 0,
+            isManualReplay = false,
+            runToken = _guidedTourState.value.runToken + 1,
+        )
+        _backStack.value = listOf(AppRoute.Home)
         if (!wasManual) {
-            preferences.markGuidedTourCompleted()
+            preferences.markGuidedTourCompleted(installedVersion)
         }
     }
 
-    private fun navigateToTourStep(index: Int) {
-        val step = _guidedTourState.value.steps.getOrNull(index) ?: return
-        _backStack.value = if (step.route == AppRoute.Home) {
+    private fun navigateToTourSection(index: Int) {
+        val section = _guidedTourState.value.sections.getOrNull(index) ?: return
+        val route = section.entryRoute
+        _backStack.value = if (route == AppRoute.Home) {
             listOf(AppRoute.Home)
         } else {
-            listOf(AppRoute.Home, step.route)
+            listOf(AppRoute.Home, route)
         }
     }
 

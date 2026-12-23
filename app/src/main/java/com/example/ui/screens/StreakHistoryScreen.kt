@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,15 +53,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.TimeSchedule
+import com.example.data.model.SalahPrayer
+import com.example.data.model.SalahStreakDay
 import com.example.data.model.StreakDay
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.theme.salahStreakColor
 import com.example.ui.viewmodel.MainUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StreakHistoryScreen(
     state: MainUiState,
@@ -70,6 +77,7 @@ fun StreakHistoryScreen(
     val lang = state.settings.selectedLanguage
     val locale = remember(lang) { DhikrTranslations.localeFor(lang) }
     var monthOffset by remember { mutableIntStateOf(0) }
+    var salahMonthOffset by remember { mutableIntStateOf(0) }
 
     val displayCal = remember(monthOffset) {
         Calendar.getInstance().apply {
@@ -300,6 +308,320 @@ fun StreakHistoryScreen(
                 }
             }
         }
+
+        // ── After Salah Streak History Section ──────────────────────────────────
+        item {
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(color = palette.divider)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.testTag("salah_history_header"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Mosque,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(22.dp),
+                )
+                AutoSizeText(
+                    text = DhikrTranslations.ui("after_salah_title", lang, "After salah"),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = palette.primaryText,
+                    minFontSize = 14.sp,
+                )
+            }
+        }
+
+        // Row 1: Current streak then Longest streak
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("salah_streak_stats_row"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatTile(
+                    title = DhikrTranslations.ui("current_streak", lang, "Current streak"),
+                    value = DhikrTranslations.uiFormat("days_fmt", lang, "{0} days", state.salahStreakStats.currentStreakDays),
+                    accent = salahStreakColor(SalahPrayer.FAJR, palette.isLightContainer),
+                    icon = {
+                        Icon(
+                            Icons.Rounded.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = salahStreakColor(SalahPrayer.FAJR, palette.isLightContainer),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                StatTile(
+                    title = DhikrTranslations.ui("longest_streak", lang, "Longest streak"),
+                    value = DhikrTranslations.uiFormat("days_fmt", lang, "{0} days", state.salahStreakStats.longestStreakDays),
+                    accent = salahStreakColor(SalahPrayer.ISHA, palette.isLightContainer),
+                    icon = {
+                        Icon(
+                            Icons.Rounded.EmojiEvents,
+                            contentDescription = null,
+                            tint = salahStreakColor(SalahPrayer.ISHA, palette.isLightContainer),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // Row 2: Fajr, Dhuhr, Asr, Maghrib, Isha, All 5 counts
+        item {
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("salah_five_prayers_row"),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    SalahPrayer.entries.forEach { prayer ->
+                        CategoryCountCol(
+                            label = DhikrTranslations.ui(prayer.titleKey, lang, prayer.defaultTitle),
+                            count = state.salahStreakStats.totalFor(prayer),
+                            color = salahStreakColor(prayer, palette.isLightContainer),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    CategoryCountCol(
+                        label = DhikrTranslations.ui("all_five", lang, "All 5"),
+                        count = state.salahStreakStats.totalAllFive,
+                        color = palette.primaryText,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        // Row 3: Weekly calendar with 5 dots upon completion
+        item {
+            val salahWeekDays = remember(state.todayDateKey, locale) {
+                val dayFmt = SimpleDateFormat("EEE", locale)
+                val cal = Calendar.getInstance()
+                cal.add(Calendar.DAY_OF_YEAR, -6)
+                List(7) { offset ->
+                    val key = TimeSchedule.todayDateKey(cal)
+                    val label = dayFmt.format(cal.time)
+                    val isToday = offset == 6
+                    cal.add(Calendar.DAY_OF_YEAR, 1)
+                    Triple(key, label, isToday)
+                }
+            }
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("salah_weekly_card"),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        salahWeekDays.forEach { (dateKey, label, isToday) ->
+                            val rec = state.salahStreakRecords[dateKey] ?: SalahStreakDay(dateKey)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isToday) palette.todayHighlight else Color.Transparent)
+                                    .padding(horizontal = 1.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                AutoSizeText(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (isToday) palette.primaryText else palette.secondaryText,
+                                    textAlign = TextAlign.Center,
+                                    minFontSize = 7.sp,
+                                )
+                                SalahPrayer.entries.forEach { prayer ->
+                                    MiniDot(
+                                        filled = rec.isDone(prayer),
+                                        color = salahStreakColor(prayer, palette.isLightContainer),
+                                        sizeDp = 8f,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = palette.divider)
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        SalahPrayer.entries.forEach { prayer ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                MiniDot(
+                                    filled = true,
+                                    color = salahStreakColor(prayer, palette.isLightContainer),
+                                    sizeDp = 7f,
+                                )
+                                Text(
+                                    text = DhikrTranslations.ui(prayer.titleKey, lang, prayer.defaultTitle),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.secondaryText,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Row 4: Monthly calendar for After Salah history
+        item {
+            val salahDisplayCal = remember(salahMonthOffset) {
+                Calendar.getInstance().apply {
+                    set(Calendar.DAY_OF_MONTH, 1)
+                    add(Calendar.MONTH, salahMonthOffset)
+                }
+            }
+            val salahMonthTitle = remember(salahDisplayCal, locale) {
+                SimpleDateFormat("MMMM yyyy", locale).format(salahDisplayCal.time)
+            }
+            val salahFirstDayOfWeek = salahDisplayCal.get(Calendar.DAY_OF_WEEK) - 1
+            val salahDaysInMonth = salahDisplayCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+            val salahYear = salahDisplayCal.get(Calendar.YEAR)
+            val salahMonth = salahDisplayCal.get(Calendar.MONTH)
+
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("salah_monthly_calendar_card"),
+                contentPadding = PaddingValues(16.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = { salahMonthOffset-- },
+                            modifier = Modifier.testTag("salah_prev_month"),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                contentDescription = "Previous month",
+                                tint = palette.primaryText,
+                            )
+                        }
+                        AutoSizeText(
+                            text = salahMonthTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = palette.primaryText,
+                            minFontSize = 11.sp,
+                        )
+                        IconButton(
+                            onClick = { if (salahMonthOffset < 0) salahMonthOffset++ },
+                            enabled = salahMonthOffset < 0,
+                            modifier = Modifier.testTag("salah_next_month"),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Next month",
+                                tint = if (salahMonthOffset < 0) palette.primaryText else palette.mutedText.copy(alpha = 0.35f),
+                            )
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        weekdayLabels.forEach { d ->
+                            AutoSizeText(
+                                text = d,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = palette.mutedText,
+                                textAlign = TextAlign.Center,
+                                minFontSize = 7.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    val totalCells = salahFirstDayOfWeek + salahDaysInMonth
+                    val rows = (totalCells + 6) / 7
+                    for (r in 0 until rows) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            for (c in 0..6) {
+                                val cellIdx = r * 7 + c
+                                val dayNum = cellIdx - salahFirstDayOfWeek + 1
+                                if (dayNum in 1..salahDaysInMonth) {
+                                    val dateKey = TimeSchedule.dateKeyFor(salahYear, salahMonth, dayNum)
+                                    val isToday = dateKey == state.todayDateKey
+                                    val rec = state.salahStreakRecords[dateKey] ?: SalahStreakDay(dateKey)
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (isToday) palette.todayHighlight else Color.Transparent)
+                                            .padding(vertical = 5.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        AutoSizeText(
+                                            text = "$dayNum",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                            ),
+                                            color = if (isToday) palette.primaryText else palette.secondaryText,
+                                            minFontSize = 7.5.sp,
+                                        )
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.5.dp),
+                                        ) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                listOf(SalahPrayer.FAJR, SalahPrayer.DHUHR, SalahPrayer.ASR).forEach { prayer ->
+                                                    MiniDot(
+                                                        filled = rec.isDone(prayer),
+                                                        color = salahStreakColor(prayer, palette.isLightContainer),
+                                                        sizeDp = 6.5f,
+                                                    )
+                                                }
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                listOf(SalahPrayer.MAGHRIB, SalahPrayer.ISHA).forEach { prayer ->
+                                                    MiniDot(
+                                                        filled = rec.isDone(prayer),
+                                                        color = salahStreakColor(prayer, palette.isLightContainer),
+                                                        sizeDp = 6.5f,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Box(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -362,15 +684,15 @@ private fun CategoryCountCol(
             style = MaterialTheme.typography.labelSmall,
             color = palette.secondaryText,
             textAlign = TextAlign.Center,
-            minFontSize = 7.sp,
+            minFontSize = 6.sp,
         )
     }
 }
 
 @Composable
-private fun MiniDot(filled: Boolean, color: Color) {
+private fun MiniDot(filled: Boolean, color: Color, sizeDp: Float = 6f) {
     val palette = LocalDhikrPalette.current
-    Canvas(modifier = Modifier.size(6.dp)) {
+    Canvas(modifier = Modifier.size(sizeDp.dp)) {
         if (filled) {
             drawCircle(color = color)
         } else {

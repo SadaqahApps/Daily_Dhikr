@@ -155,8 +155,6 @@ internal fun SidewaysScrollDotsMap(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val tourRegistry = LocalTourRegistry.current
-    val tourSwipeFraction = if (isTourDotsHighlighted) tourRegistry?.dotsMenuSwipeFraction else null
     val dotRootCenterXs = remember(items.size) { mutableStateMapOf<Int, Float>() }
     var viewportLeftRootPx by remember { mutableFloatStateOf(0f) }
     var viewportWidthPx by remember { mutableFloatStateOf(1f) }
@@ -178,16 +176,9 @@ internal fun SidewaysScrollDotsMap(
         label = "active_dot_width",
     )
 
-    // During Guided Tour horizontal swipe demonstration, scroll the real dot strip in 1:1 sync
-    LaunchedEffect(tourSwipeFraction, scrollState.maxValue) {
-        val frac = tourSwipeFraction ?: return@LaunchedEffect
-        val target = (frac.coerceIn(0f, 1f) * scrollState.maxValue).roundToInt()
-        scrollState.scrollTo(target)
-    }
-
     // Keep dot strip synced 1:1 with live HorizontalPager card swipes and settled position
-    LaunchedEffect(items.size, scrollState.maxValue, tourSwipeFraction != null, isScrubbing) {
-        if (tourSwipeFraction != null || isScrubbing) return@LaunchedEffect
+    LaunchedEffect(items.size, scrollState.maxValue, isScrubbing) {
+        if (isScrubbing) return@LaunchedEffect
         snapshotFlow { latestProgressProvider() }.collect { progress ->
             val maxScroll = scrollState.maxValue
             if (maxScroll <= 0) return@collect
@@ -364,105 +355,124 @@ internal fun BenefitsPopupDialog(
         CompositionLocalProvider(
             LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
-            GlassCard(
+            BenefitsPopupCard(
+                localizedTitle = localizedTitle,
+                localizedBenefits = localizedBenefits,
+                reference = item.reference,
+                lang = lang,
+                onDismiss = onDismiss,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(horizontal = 22.dp)
                     .testTag("benefits_popup_dialog"),
-                shape = RoundedCornerShape(24.dp),
-                containerColor = palette.cardBgElevated,
-                borderColor = palette.accent.copy(alpha = 0.4f),
-                contentPadding = PaddingValues(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun BenefitsPopupCard(
+    localizedTitle: String,
+    localizedBenefits: String,
+    reference: String,
+    lang: AppLanguage,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        containerColor = palette.cardBgElevated.copy(alpha = 1f),
+        borderColor = palette.accent.copy(alpha = 0.4f),
+        contentPadding = PaddingValues(20.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                AutoSizeText(
+                    text = DhikrTranslations.ui("benefits_title", lang, "Benefits & Virtues"),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = palette.primaryText,
+                    maxLines = 1,
+                    minFontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("benefits_dialog_close"),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = palette.accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        AutoSizeText(
-                            text = DhikrTranslations.ui("benefits_title", lang, "Benefits & Virtues"),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.primaryText,
-                            maxLines = 1,
-                            minFontSize = 12.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("benefits_dialog_close"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = DhikrTranslations.ui("close_btn", lang, "Close"),
-                                tint = palette.secondaryText,
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = localizedTitle,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.accent,
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = DhikrTranslations.ui("close_btn", lang, "Close"),
+                        tint = palette.secondaryText,
                     )
+                }
+            }
 
-                    HorizontalDivider(color = palette.divider)
+            Text(
+                text = localizedTitle,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.accent,
+            )
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+            HorizontalDivider(color = palette.divider)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = localizedBenefits,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                    color = palette.primaryText,
+                    textAlign = if (lang.isRtl) TextAlign.Right else TextAlign.Left,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (reference.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = palette.accent.copy(alpha = 0.14f),
                     ) {
                         Text(
-                            text = localizedBenefits,
-                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                            color = palette.primaryText,
-                            textAlign = if (lang.isRtl) TextAlign.Right else TextAlign.Left,
-                            modifier = Modifier.fillMaxWidth(),
+                            text = "${DhikrTranslations.ui("source_label", lang, "Source")}: $reference",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = palette.accent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         )
-                        if (item.reference.isNotBlank()) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = palette.accent.copy(alpha = 0.14f),
-                            ) {
-                                Text(
-                                    text = "${DhikrTranslations.ui("source_label", lang, "Source")}: ${item.reference}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                    color = palette.accent,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                )
-                            }
-                        }
                     }
+                }
+            }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("benefits_dialog_ok"),
-                        ) {
-                            AutoSizeText(
-                                text = DhikrTranslations.ui("close_btn", lang, "Close"),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = palette.accent,
-                                maxLines = 1,
-                                minFontSize = 10.sp,
-                            )
-                        }
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("benefits_dialog_ok"),
+                ) {
+                    AutoSizeText(
+                        text = DhikrTranslations.ui("close_btn", lang, "Close"),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.accent,
+                        maxLines = 1,
+                        minFontSize = 10.sp,
+                    )
                 }
             }
         }

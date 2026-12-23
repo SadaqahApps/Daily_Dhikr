@@ -99,6 +99,8 @@ import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 import com.example.ui.theme.accentForTheme
+import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 import com.example.ui.viewmodel.MainUiState
 import com.example.update.GitHubReleaseInfo
 import com.example.update.UpdateStatus
@@ -228,6 +230,7 @@ fun SettingsScreen(
                 title = DhikrTranslations.ui("manage_daily_title", lang, "Manage Daily Dhikr Lists"),
                 subtitle = DhikrTranslations.ui("manage_daily_subtitle", lang, "Reorder, toggle items, swipe/scroll mode & custom dhikrs"),
                 testTag = "settings_manage_dhikr_card",
+                cardModifier = Modifier.tourTarget(GuidedTourTargetId.SETTINGS_MANAGE_DHIKR),
                 onClick = onOpenManageDhikr,
             )
         }
@@ -599,11 +602,12 @@ private fun SettingsMenuCard(
     subtitle: String,
     testTag: String,
     badgeText: String? = null,
+    cardModifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val palette = LocalDhikrPalette.current
     GlassCard(
-        modifier = Modifier
+        modifier = cardModifier
             .fillMaxWidth()
             .testTag(testTag),
         shape = RoundedCornerShape(18.dp),

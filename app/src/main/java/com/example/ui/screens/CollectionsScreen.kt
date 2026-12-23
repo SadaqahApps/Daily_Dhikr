@@ -175,6 +175,7 @@ fun CollectionsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .tourTarget(GuidedTourTargetId.COLLECTIONS_NEW_FOLDER)
                         .testTag("new_folder_button"),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -240,70 +241,21 @@ fun CollectionsScreen(
             }
         } else {
             items(rootFolders, key = { "folder_${it.id}" }) { folder ->
-                val color = FolderIconHelper.colorFor(folder.colorIndex)
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("folder_card_${folder.id}"),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                CollectionFolderCard(
+                    folder = folder,
+                    lang = lang,
+                    isSubfolder = false,
                     onClick = { onOpenFolder(folder.id) },
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(color.copy(alpha = 0.24f))
-                                .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(14.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = FolderIconHelper.iconFor(folder.iconKey),
-                                contentDescription = null,
-                                tint = color,
-                                modifier = Modifier.size(24.dp),
-                            )
+                    onEdit = { editingFolder = folder; showFolderDialog = true },
+                    onDelete = {
+                        if (folder.subfolderCount > 0 || folder.itemCount > 0) {
+                            folderPendingDelete = folder
+                        } else {
+                            onDeleteFolder(folder.id)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            AutoSizeText(
-                                text = folder.name,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = palette.primaryText,
-                                minFontSize = 11.sp,
-                            )
-                            val countText = formatFolderCountSummary(folder, lang)
-                            AutoSizeText(
-                                text = if (folder.description.isNotBlank()) {
-                                    "$countText · ${folder.description}"
-                                } else {
-                                    countText
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.mutedText,
-                                minFontSize = 8.5.sp,
-                            )
-                        }
-                        IconButton(onClick = { editingFolder = folder; showFolderDialog = true }) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit folder", tint = palette.secondaryText)
-                        }
-                        IconButton(
-                            onClick = {
-                                if (folder.subfolderCount > 0 || folder.itemCount > 0) {
-                                    folderPendingDelete = folder
-                                } else {
-                                    onDeleteFolder(folder.id)
-                                }
-                            },
-                        ) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Delete folder", tint = palette.mutedText)
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.mutedText)
-                    }
-                }
+                    },
+                    modifier = Modifier.testTag("folder_card_${folder.id}"),
+                )
             }
         }
 
@@ -438,6 +390,90 @@ fun CollectionsScreen(
                 showDhikrDialog = false
             },
         )
+    }
+}
+
+@Composable
+fun CollectionFolderCard(
+    folder: CustomFolder,
+    lang: AppLanguage,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    isSubfolder: Boolean = false,
+    containerColor: Color = LocalDhikrPalette.current.cardBg,
+    borderColor: Color = LocalDhikrPalette.current.cardBorder,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalDhikrPalette.current
+    val color = FolderIconHelper.colorFor(folder.colorIndex)
+    val boxSize = if (isSubfolder) 44.dp else 48.dp
+    val boxRadius = if (isSubfolder) 12.dp else 14.dp
+    val iconSize = if (isSubfolder) 22.dp else 24.dp
+    val vPad = if (isSubfolder) 12.dp else 14.dp
+
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = containerColor,
+        borderColor = borderColor,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = vPad),
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(boxSize)
+                    .clip(RoundedCornerShape(boxRadius))
+                    .background(color.copy(alpha = 0.24f))
+                    .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(boxRadius)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = FolderIconHelper.iconFor(folder.iconKey),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                AutoSizeText(
+                    text = folder.name,
+                    style = if (isSubfolder) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                    color = palette.primaryText,
+                    minFontSize = 11.sp,
+                )
+                val countText = formatFolderCountSummary(folder, lang)
+                AutoSizeText(
+                    text = if (folder.description.isNotBlank()) {
+                        "$countText · ${folder.description}"
+                    } else {
+                        countText
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.mutedText,
+                    minFontSize = 8.5.sp,
+                )
+            }
+            IconButton(onClick = onEdit) {
+                Icon(
+                    Icons.Rounded.Edit,
+                    contentDescription = if (isSubfolder) "Edit subfolder" else "Edit folder",
+                    tint = palette.secondaryText,
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = if (isSubfolder) "Delete subfolder" else "Delete folder",
+                    tint = palette.mutedText,
+                )
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = palette.mutedText)
+        }
     }
 }
 

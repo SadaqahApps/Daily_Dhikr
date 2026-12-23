@@ -80,7 +80,13 @@ interface DhikrDao {
     @Query("DELETE FROM daily_progress WHERE dateKey = :dateKey AND categoryId = :categoryId")
     suspend fun resetCategoryProgress(dateKey: String, categoryId: String)
 
-    @Query("SELECT COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) FROM daily_progress")
+    @Query("DELETE FROM daily_progress WHERE dateKey = :dateKey AND categoryId = :categoryId AND dhikrId LIKE :suffixPattern")
+    suspend fun resetProgressForSuffix(dateKey: String, categoryId: String, suffixPattern: String)
+
+    @Query("SELECT * FROM daily_progress WHERE categoryId = :categoryId AND completed = 1")
+    fun observeCompletedProgressForCategory(categoryId: String): Flow<List<ProgressEntity>>
+
+    @Query("SELECT COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) FROM daily_progress WHERE categoryId IN ('morning', 'evening', 'bedtime')")
     fun observeTotalCompletedDhikrs(): Flow<Int>
 
     // Streak Records (Morning, Evening, Bedtime ONLY)

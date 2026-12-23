@@ -93,13 +93,57 @@ fun AchievementsScreen(
     state: MainUiState,
     onBack: () -> Unit,
 ) {
-    BackHandler(onBack = onBack)
-
-    val palette = LocalDhikrPalette.current
     val lang = state.settings.selectedLanguage
     val badges = remember(state.streakRecords, state.streakStats, state.totalCompletedDhikrs, lang) {
         computeAchievements(state, lang)
     }
+    AchievementsScaffold(
+        title = DhikrTranslations.ui("achievements", lang, "Achievements"),
+        backButtonTag = "achievements_back_button",
+        statsCardTag = "achievements_stats_card",
+        totalDhikrsCount = state.totalCompletedDhikrs,
+        longestStreakDays = state.streakStats.longestStreakDays,
+        badges = badges,
+        lang = lang,
+        onBack = onBack,
+    )
+}
+
+@Composable
+fun SalahAchievementsScreen(
+    state: MainUiState,
+    onBack: () -> Unit,
+) {
+    val lang = state.settings.selectedLanguage
+    val badges = remember(state.salahStreakRecords, state.salahStreakStats, state.totalCompletedSalahDhikrs, lang) {
+        computeSalahAchievements(state, lang)
+    }
+    AchievementsScaffold(
+        title = DhikrTranslations.ui("salah_achievements", lang, "After Salah Awards"),
+        backButtonTag = "salah_achievements_back_button",
+        statsCardTag = "salah_achievements_stats_card",
+        totalDhikrsCount = state.totalCompletedSalahDhikrs,
+        longestStreakDays = state.salahStreakStats.longestStreakDays,
+        badges = badges,
+        lang = lang,
+        onBack = onBack,
+    )
+}
+
+@Composable
+private fun AchievementsScaffold(
+    title: String,
+    backButtonTag: String,
+    statsCardTag: String,
+    totalDhikrsCount: Int,
+    longestStreakDays: Int,
+    badges: List<AchievementBadge>,
+    lang: AppLanguage,
+    onBack: () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+
+    val palette = LocalDhikrPalette.current
     val unlockedCount = remember(badges) { badges.count { it.unlocked } }
     var selectedBadge by remember { mutableStateOf<AchievementBadge?>(null) }
 
@@ -125,7 +169,7 @@ fun AchievementsScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.cardBg)
-                            .testTag("achievements_back_button"),
+                            .testTag(backButtonTag),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -135,7 +179,7 @@ fun AchievementsScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     AutoSizeText(
-                        text = DhikrTranslations.ui("achievements", lang, "Achievements"),
+                        text = title,
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.primaryText,
                         maxLines = 1,
@@ -155,7 +199,7 @@ fun AchievementsScreen(
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("achievements_stats_card"),
+                        .testTag(statsCardTag),
                     shape = RoundedCornerShape(22.dp),
                     contentPadding = PaddingValues(vertical = 18.dp, horizontal = 8.dp),
                 ) {
@@ -175,7 +219,7 @@ fun AchievementsScreen(
                                 .background(palette.divider),
                         )
                         AchievementStatColumn(
-                            value = "${state.totalCompletedDhikrs}",
+                            value = "$totalDhikrsCount",
                             label = DhikrTranslations.ui("ach_total_dhikrs", lang, "Total\ndhikrs"),
                             modifier = Modifier.weight(1f),
                         )
@@ -186,7 +230,7 @@ fun AchievementsScreen(
                                 .background(palette.divider),
                         )
                         AchievementStatColumn(
-                            value = "${state.streakStats.longestStreakDays}",
+                            value = "$longestStreakDays",
                             label = DhikrTranslations.ui("ach_longest_streak", lang, "Longest\nstreak"),
                             modifier = Modifier.weight(1f),
                         )

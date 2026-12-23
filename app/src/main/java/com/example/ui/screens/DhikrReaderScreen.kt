@@ -116,7 +116,11 @@ import com.example.ui.components.PlayAllSessionBar
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.ArabicFont
 import com.example.ui.theme.LocalDhikrPalette
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import com.example.ui.theme.salahStreakColor
 import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 import com.example.ui.viewmodel.MainUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -135,12 +139,18 @@ fun DhikrReaderScreen(
     onMarkComplete: (DhikrItem) -> Unit = {},
     onResetSingle: (DhikrItem) -> Unit,
     onResetSession: (DhikrCategory) -> Unit,
+    onIncrementForKey: (DhikrItem, String) -> Unit = { item, _ -> onIncrement(item) },
+    onMarkCompleteForKey: (DhikrItem, String) -> Unit = { item, _ -> onMarkComplete(item) },
+    onResetSingleForKey: (DhikrItem, String) -> Unit = { item, _ -> onResetSingle(item) },
+    onResetSalahPrayer: (SalahPrayer) -> Unit = { onResetSession(DhikrCategory.AFTER_SALAH) },
     onToggleBookmark: (String) -> Unit,
     onSetDhikrFolders: (dhikrId: String, folderIds: Set<Long>) -> Unit = { _, _ -> },
     onCreateFolder: (name: String, desc: String, iconKey: String, colorIndex: Int, parentFolderId: Long?) -> Unit = { _, _, _, _, _ -> },
     onOpenPictureStudio: (DhikrItem) -> Unit = {},
     onDismissBanner: () -> Unit,
     onOpenManage: (DhikrCategory) -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
+    onOpenStreakHistory: () -> Unit = {},
     onSaveCustomDhikr: (
         existingId: Long?,
         folderIds: Set<Long>,
@@ -190,6 +200,8 @@ fun DhikrReaderScreen(
             rawItems
         }
     }
+    fun progressKeyFor(item: DhikrItem, prayer: SalahPrayer = selectedSalahPrayer): String =
+        if (isSalahTabbedView) BuiltInAfterSalah.progressKey(prayer, item.id) else item.id
     val initialIndex = remember(route.initialDhikrId, items) {
         if (route.initialDhikrId != null) {
             items.indexOfFirst { it.id == route.initialDhikrId }.coerceAtLeast(0)
@@ -202,7 +214,7 @@ fun DhikrReaderScreen(
         currentIndex = items.lastIndex
     }
 
-    var isAdvancing by remember(currentIndex) { mutableStateOf(false) }
+    var isAdvancing by remember(currentIndex, selectedSalahPrayer) { mutableStateOf(false) }
     var editingCustomDhikr by remember { mutableStateOf<DhikrItem?>(null) }
     var benefitsDialogItem by remember { mutableStateOf<DhikrItem?>(null) }
     var folderAssignItem by remember { mutableStateOf<DhikrItem?>(null) }
@@ -336,7 +348,10 @@ fun DhikrReaderScreen(
                     Spacer(Modifier.width(8.dp))
                 }
                 IconButton(
-                    onClick = { onResetSession(route.category) },
+                    onClick = {
+                        if (isSalahTabbedView) onResetSalahPrayer(selectedSalahPrayer)
+                        else onResetSession(route.category)
+                    },
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(palette.cardBg)
@@ -353,6 +368,96 @@ fun DhikrReaderScreen(
 
         // 5-Prayer selector tabs at the top of After Salah page (Fajr, Dhuhr, Asr, Maghrib, Isha)
         if (isSalahTabbedView) {
+            // Fire + Trophy link & History link above the 5 prayer names
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .testTag("salah_streak_links_row"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    onClick = onOpenAchievements,
+                    shape = RoundedCornerShape(50),
+                    color = palette.cardBg,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("salah_streak_summary_pill"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                contentDescription = DhikrTranslations.ui("current_streak", lang, "Current streak"),
+                                tint = salahStreakColor(SalahPrayer.FAJR, palette.isLightContainer),
+                                modifier = Modifier.size(16.dp),
+                            )
+                            AutoSizeText(
+                                text = "${state.salahStreakStats.currentStreakDays}d",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.primaryText,
+                                minFontSize = 9.sp,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EmojiEvents,
+                                contentDescription = DhikrTranslations.ui("longest_streak", lang, "Longest streak"),
+                                tint = salahStreakColor(SalahPrayer.ISHA, palette.isLightContainer),
+                                modifier = Modifier.size(16.dp),
+                            )
+                            AutoSizeText(
+                                text = "${state.salahStreakStats.longestStreakDays}d",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.primaryText,
+                                minFontSize = 9.sp,
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = onOpenStreakHistory,
+                    shape = RoundedCornerShape(50),
+                    color = palette.cardBg,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("salah_history_link"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        AutoSizeText(
+                            text = DhikrTranslations.ui("history", lang, "History"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.accent,
+                            minFontSize = 9.sp,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open streak history",
+                            tint = palette.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+
             val selectedTabIdx = SalahPrayer.entries.indexOf(selectedSalahPrayer).coerceAtLeast(0)
             ScrollableTabRow(
                 selectedTabIndex = selectedTabIdx,
@@ -381,7 +486,9 @@ fun DhikrReaderScreen(
                     val tabItems = remember(rawItems, prayer) {
                         BuiltInAfterSalah.itemsFor(prayer, rawItems)
                     }
-                    val tabCompleted = tabItems.isNotEmpty() && tabItems.all { state.isCompleted(it) }
+                    val tabCompleted = tabItems.isNotEmpty() && tabItems.all {
+                        state.isCompleted(it, BuiltInAfterSalah.progressKey(prayer, it.id))
+                    }
                     Tab(
                         selected = isSelected,
                         onClick = {
@@ -425,7 +532,7 @@ fun DhikrReaderScreen(
 
         // Thin session progress line
         if (items.isNotEmpty() && showCounter) {
-            val doneItems = items.count { state.isCompleted(it) }
+            val doneItems = items.count { state.isCompleted(it, progressKeyFor(it)) }
             LinearProgressIndicator(
                 progress = { doneItems.toFloat() / items.size.toFloat() },
                 modifier = Modifier
@@ -505,13 +612,6 @@ fun DhikrReaderScreen(
                             maxLines = 2,
                             minFontSize = 10.sp,
                         )
-                        AutoSizeText(
-                            text = DhikrTranslations.ui("session_complete_body", lang, "Your streak dot for today has been filled."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.secondaryText,
-                            maxLines = 2,
-                            minFontSize = 8.5.sp,
-                        )
                     }
                     TextButton(onClick = onDismissBanner) {
                         AutoSizeText(
@@ -558,7 +658,8 @@ fun DhikrReaderScreen(
                         ) {
                             HisnulCategoryIconBadge(
                                 category = hisnulCategory,
-                                size = 72.dp,
+                                size = 108.dp,
+                                language = lang,
                             )
                             Spacer(Modifier.height(18.dp))
                             AutoSizeText(
@@ -656,7 +757,8 @@ fun DhikrReaderScreen(
         }
 
         fun tapForItem(item: DhikrItem, index: Int, completeAllAtOnce: Boolean = false) {
-            val count = state.currentCountFor(item)
+            val key = progressKeyFor(item)
+            val count = state.currentCountFor(item, key)
             val done = count >= item.targetCount
             if (isAdvancing) return
             if (!done) {
@@ -665,18 +767,21 @@ fun DhikrReaderScreen(
                 }
                 val isFinalTap = completeAllAtOnce || (count + 1) >= item.targetCount
                 if (completeAllAtOnce) {
-                    onMarkComplete(item)
+                    onMarkCompleteForKey(item, key)
                 } else {
-                    onIncrement(item)
+                    onIncrementForKey(item, key)
                 }
                 if (isFinalTap && index < items.lastIndex) {
+                    val originPrayer = selectedSalahPrayer
                     isAdvancing = true
                     scope.launch {
                         delay(280L)
-                        if (index < items.lastIndex) {
+                        if (originPrayer == selectedSalahPrayer && index < items.lastIndex) {
                             currentIndex = index + 1
                         }
-                        isAdvancing = false
+                        if (originPrayer == selectedSalahPrayer) {
+                            isAdvancing = false
+                        }
                     }
                 }
             } else if (index < items.lastIndex) {
@@ -689,15 +794,16 @@ fun DhikrReaderScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .tourTarget(GuidedTourTargetId.READER_PAGER)
                 .testTag("reader_horizontal_pager"),
             pageSpacing = 12.dp,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         ) { pageIndex ->
             val pageItem = items[pageIndex]
-            val pageCount = state.currentCountFor(pageItem)
+            val pageKey = progressKeyFor(pageItem)
+            val pageCount = state.currentCountFor(pageItem, pageKey)
             val pageDone = pageCount >= pageItem.targetCount
-            val isHighCount = showCounter && pageItem.targetCount >= 10
-            val useOneTapComplete = isHighCount && state.settings.isOneTapComplete(pageItem.id)
+            val useOneTapComplete = showCounter && state.settings.isOneTapComplete(pageItem.id)
             DhikrCardContent(
                 item = pageItem,
                 state = state,
@@ -712,7 +818,7 @@ fun DhikrReaderScreen(
                 isCurrentPage = pageIndex == currentIndex,
                 inFolderCount = state.folderIdsForDhikr(pageItem).size,
                 onIncrementTap = { tapForItem(pageItem, pageIndex, completeAllAtOnce = useOneTapComplete) },
-                onResetTap = { onResetSingle(pageItem) },
+                onResetTap = { onResetSingleForKey(pageItem, pageKey) },
                 onOpenBenefits = { benefitsDialogItem = pageItem },
                 onToggleBookmark = { onToggleBookmark(pageItem.id) },
                 onManageFolders = { folderAssignItem = pageItem },
@@ -733,7 +839,7 @@ fun DhikrReaderScreen(
             pagerProgressProvider = {
                 pagerState.currentPage + pagerState.currentPageOffsetFraction
             },
-            isCompleted = { if (showCounter) state.isCompleted(it) else false },
+            isCompleted = { if (showCounter) state.isCompleted(it, progressKeyFor(it)) else false },
             isTourDotsHighlighted = activeTourTarget == GuidedTourTargetId.READER_DOTS_MAP,
             onSelectIndex = { targetIdx ->
                 val clamped = targetIdx.coerceIn(0, items.lastIndex)

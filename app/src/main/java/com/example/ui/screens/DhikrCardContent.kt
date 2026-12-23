@@ -132,7 +132,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DhikrCardContent(
+fun DhikrCardContent(
     item: DhikrItem,
     state: MainUiState,
     lang: AppLanguage,
@@ -145,6 +145,7 @@ internal fun DhikrCardContent(
     useOneTapComplete: Boolean = false,
     isCurrentPage: Boolean = false,
     inFolderCount: Int = 0,
+    containerColorOverride: Color? = null,
     onIncrementTap: () -> Unit,
     onResetTap: () -> Unit,
     onOpenBenefits: () -> Unit,
@@ -177,6 +178,7 @@ internal fun DhikrCardContent(
             .fillMaxSize()
             .testTag("reader_dhikr_card"),
         shape = RoundedCornerShape(24.dp),
+        containerColor = containerColorOverride ?: palette.cardBg,
         borderColor = if (isDone) palette.accent.copy(alpha = 0.72f) else palette.cardBorder,
         contentPadding = PaddingValues(0.dp),
     ) {
@@ -287,7 +289,9 @@ internal fun DhikrCardContent(
                     // Bookmark
                     IconButton(
                         onClick = onToggleBookmark,
-                        modifier = Modifier.testTag("reader_bookmark_button"),
+                        modifier = Modifier
+                            .tourTarget(GuidedTourTargetId.READER_BOOKMARK, enabled = isCurrentPage)
+                            .testTag("reader_bookmark_button"),
                     ) {
                         Icon(
                             imageVector = if (item.isBookmarked) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -373,6 +377,7 @@ internal fun DhikrCardContent(
                     isCached = cachedAudioKeys.contains(openDuaRef.storageKey),
                     isDownloading = activeAudioDownloads.contains(openDuaRef.storageKey),
                     lang = lang,
+                    tourEnabled = isCurrentPage,
                     modifier = Modifier.tourTarget(GuidedTourTargetId.READER_AUDIO, enabled = isCurrentPage),
                     onPlayPause = onToggleAudioPlayPause,
                     onReplay = onReplayAudio,
@@ -654,6 +659,7 @@ internal fun DhikrCardContent(
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp)
+                                            .tourTarget(GuidedTourTargetId.READER_BENEFITS, enabled = isCurrentPage)
                                             .testTag("benefits_popup_button"),
                                     ) {
                                         Row(

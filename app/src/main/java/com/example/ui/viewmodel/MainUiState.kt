@@ -11,6 +11,8 @@ import com.example.data.model.DhikrItem
 import com.example.data.model.DhikrPeriod
 import com.example.data.model.FolderHierarchy
 import com.example.data.model.SalahPrayer
+import com.example.data.model.SalahStreakDay
+import com.example.data.model.SalahStreakStats
 import com.example.data.model.StreakDay
 import com.example.data.model.StreakStats
 import com.example.ui.navigation.AppRoute
@@ -25,7 +27,10 @@ data class MainUiState(
     val customDhikrs: List<DhikrItem> = emptyList(),
     val streakRecords: Map<String, StreakDay> = emptyMap(),
     val streakStats: StreakStats = StreakStats(),
+    val salahStreakRecords: Map<String, SalahStreakDay> = emptyMap(),
+    val salahStreakStats: SalahStreakStats = SalahStreakStats(),
     val totalCompletedDhikrs: Int = 0,
+    val totalCompletedSalahDhikrs: Int = 0,
     val sessionCompletedBanner: DhikrCategory? = null,
     val statusMessage: String? = null,
 ) {
@@ -73,9 +78,11 @@ data class MainUiState(
 
     fun totalCountFor(category: DhikrCategory): Int = activeItemsFor(category).size
 
-    fun currentCountFor(item: DhikrItem): Int = progressByDhikrId[item.id]?.currentCount ?: 0
+    fun currentCountFor(item: DhikrItem, progressKey: String = item.id): Int =
+        progressByDhikrId[progressKey]?.currentCount ?: 0
 
-    fun isCompleted(item: DhikrItem): Boolean = progressByDhikrId[item.id]?.completed == true
+    fun isCompleted(item: DhikrItem, progressKey: String = item.id): Boolean =
+        progressByDhikrId[progressKey]?.completed == true
 
     fun bookmarkedDhikrs(): List<DhikrItem> {
         val builtIn = BuiltInDhikrs.all

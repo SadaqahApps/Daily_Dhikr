@@ -196,6 +196,58 @@ data class StreakStats(
     val totalBedtime: Int = 0,
 )
 
+data class SalahStreakDay(
+    val dateKey: String, // yyyy-MM-dd
+    val fajrDone: Boolean = false,
+    val dhuhrDone: Boolean = false,
+    val asrDone: Boolean = false,
+    val maghribDone: Boolean = false,
+    val ishaDone: Boolean = false,
+) {
+    fun isDone(prayer: SalahPrayer): Boolean = when (prayer) {
+        SalahPrayer.FAJR -> fajrDone
+        SalahPrayer.DHUHR -> dhuhrDone
+        SalahPrayer.ASR -> asrDone
+        SalahPrayer.MAGHRIB -> maghribDone
+        SalahPrayer.ISHA -> ishaDone
+    }
+
+    val completedCount: Int
+        get() = (if (fajrDone) 1 else 0) +
+            (if (dhuhrDone) 1 else 0) +
+            (if (asrDone) 1 else 0) +
+            (if (maghribDone) 1 else 0) +
+            (if (ishaDone) 1 else 0)
+
+    val allFiveDone: Boolean
+        get() = completedCount == 5
+
+    val anyDone: Boolean
+        get() = completedCount > 0
+}
+
+data class SalahStreakStats(
+    val currentStreakDays: Int = 0,
+    val longestStreakDays: Int = 0,
+    val totalAllFive: Int = 0,
+    val totalFajr: Int = 0,
+    val totalDhuhr: Int = 0,
+    val totalAsr: Int = 0,
+    val totalMaghrib: Int = 0,
+    val totalIsha: Int = 0,
+) {
+    val totalSessionsCompleted: Int
+        get() = totalFajr + totalDhuhr + totalAsr + totalMaghrib + totalIsha
+
+    fun totalFor(prayer: SalahPrayer): Int = when (prayer) {
+        SalahPrayer.FAJR -> totalFajr
+        SalahPrayer.DHUHR -> totalDhuhr
+        SalahPrayer.ASR -> totalAsr
+        SalahPrayer.MAGHRIB -> totalMaghrib
+        SalahPrayer.ISHA -> totalIsha
+    }
+}
+
 data class AppSettings(
     val arabicFontSizeSp: Float = 27f,
     val transliterationFontSizeSp: Float = 15f,

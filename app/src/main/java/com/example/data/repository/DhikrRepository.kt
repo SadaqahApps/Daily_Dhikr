@@ -9,10 +9,14 @@ import com.example.data.local.DhikrDao
 import com.example.data.local.ProgressEntity
 import com.example.data.local.StreakRecordEntity
 import com.example.data.model.AppSettings
+import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.CustomFolder
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrItem
+import com.example.data.model.SalahPrayer
+import com.example.data.model.SalahStreakDay
+import com.example.data.model.SalahStreakStats
 import com.example.data.model.StreakDay
 import com.example.data.model.StreakStats
 import kotlinx.coroutines.flow.Flow
@@ -63,6 +67,99 @@ class DhikrRepository(
                 )
             }
         }
+
+    val completedAfterSalahProgress: Flow<List<ProgressEntity>> =
+        dao.observeCompletedProgressForCategory(DhikrCategory.AFTER_SALAH.id)
+
+    fun buildSalahStreakRecords(
+        completedProgress: List<ProgressEntity>,
+        disabledIds: Set<String> = emptySet(),
+    ): Map<String, SalahStreakDay> {
+        if (completedProgress.isEmpty()) return emptyMap()
+        val activeBase = BuiltInAfterSalah.items.filterNot { disabledIds.contains(it.id) }
+        val itemsByPrayer = SalahPrayer.entries.associateWith { prayer ->
+            BuiltInAfterSalah.itemsFor(prayer, activeBase)
+        }
+        val byDate = completedProgress.groupBy { it.dateKey }
+        val result = LinkedHashMap<String, SalahStreakDay>()
+        for ((dateKey, rows) in byDate) {
+            val doneKeys = rows.mapTo(HashSet()) { it.dhikrId }
+            fun prayerDone(prayer: SalahPrayer): Boolean {
+                val list = itemsByPrayer.getValue(prayer)
+                return list.isNotEmpty() && list.all { doneKeys.contains(BuiltInAfterSalah.progressKey(prayer, it.id)) }
+            }
+            val day = SalahStreakDay(
+                dateKey = dateKey,
+                fajrDone = prayerDone(SalahPrayer.FAJR),
+                dhuhrDone = prayerDone(SalahPrayer.DHUHR),
+                asrDone = prayerDone(SalahPrayer.ASR),
+                maghribDone = prayerDone(SalahPrayer.MAGHRIB),
+                ishaDone = prayerDone(SalahPrayer.ISHA),
+            )
+            if (day.anyDone) {
+                result[dateKey] = day
+            }
+        }
+        return result
+    }
+
+    fun calculateSalahStreakStats(records: Map<String, SalahStreakDay>): SalahStreakStats {
+        if (records.isEmpty()) return SalahStreakStats()
+        val totalFajr = records.values.count { it.fajrDone }
+        val totalDhuhr = records.values.count { it.dhuhrDone }
+        val totalAsr = records.values.count { it.asrDone }
+        val totalMaghrib = records.values.count { it.maghribDone }
+        val totalIsha = records.values.count { it.ishaDone }
+        val totalAllFive = records.values.count { it.allFiveDone }
+
+        val cal = Calendar.getInstance()
+        val todayKey = TimeSchedule.todayDateKey(cal)
+        var currentStreak = 0
+        if (records[todayKey]?.anyDone != true) {
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+        }
+        while (true) {
+            val key = TimeSchedule.todayDateKey(cal)
+            if (records[key]?.anyDone == true) {
+                currentStreak++
+                cal.add(Calendar.DAY_OF_YEAR, -1)
+            } else {
+                break
+            }
+        }
+
+        val activeDatesSorted = records.values
+            .filter { it.anyDone }
+            .mapNotNull { TimeSchedule.parseDateKey(it.dateKey) }
+            .sortedBy { it.timeInMillis }
+
+        var longestStreak = 0
+        var run = 0
+        var prevMillis: Long? = null
+        val dayMs = 24L * 60L * 60L * 1000L
+        for (dateCal in activeDatesSorted) {
+            val ms = dateCal.timeInMillis
+            if (prevMillis == null) {
+                run = 1
+            } else {
+                val diffDays = Math.round((ms - prevMillis).toDouble() / dayMs).toInt()
+                run = if (diffDays == 1) run + 1 else if (diffDays == 0) run else 1
+            }
+            if (run > longestStreak) longestStreak = run
+            prevMillis = ms
+        }
+
+        return SalahStreakStats(
+            currentStreakDays = currentStreak,
+            longestStreakDays = longestStreak,
+            totalAllFive = totalAllFive,
+            totalFajr = totalFajr,
+            totalDhuhr = totalDhuhr,
+            totalAsr = totalAsr,
+            totalMaghrib = totalMaghrib,
+            totalIsha = totalIsha,
+        )
+    }
 
     fun calculateStreakStats(records: Map<String, StreakDay>): StreakStats {
         if (records.isEmpty()) return StreakStats()
@@ -243,6 +340,7 @@ class DhikrRepository(
         dateKey: String,
         item: DhikrItem,
         newCount: Int,
+        progressKey: String = item.id,
     ): Boolean {
         val clamped = newCount.coerceIn(0, item.targetCount)
         val isCompleted = clamped >= item.targetCount
@@ -253,7 +351,7 @@ class DhikrRepository(
         dao.upsertProgress(
             ProgressEntity(
                 dateKey = dateKey,
-                dhikrId = item.id,
+                dhikrId = progressKey,
                 categoryId = effectiveCategory.id,
                 currentCount = clamped,
                 targetCount = item.targetCount,
@@ -290,6 +388,10 @@ class DhikrRepository(
 
     suspend fun resetCategoryProgress(dateKey: String, category: DhikrCategory) {
         dao.resetCategoryProgress(dateKey, category.id)
+    }
+
+    suspend fun resetSalahPrayerProgress(dateKey: String, prayer: com.example.data.model.SalahPrayer) {
+        dao.resetProgressForSuffix(dateKey, DhikrCategory.AFTER_SALAH.id, "%__${prayer.id}")
     }
 
     suspend fun getDhikrByIdSync(dhikrId: String): DhikrItem? {

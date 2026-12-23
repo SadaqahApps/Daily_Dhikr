@@ -2,8 +2,9 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,13 +38,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -170,32 +171,18 @@ private fun HisnulCategoryCard(
             .testTag("hisnul_cat_${category.id}"),
         shape = RoundedCornerShape(22.dp),
         borderColor = category.accentColor.copy(alpha = 0.28f),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             HisnulCategoryIconBadge(
                 category = category,
-                size = 54.dp,
-            )
-
-            AutoSizeText(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    lineHeight = 19.sp,
-                ),
-                color = palette.primaryText,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                minFontSize = 10.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(38.dp),
+                size = 116.dp,
+                language = language,
+                contentDescription = title,
             )
 
             val count = if (category == HisnulCategory.SALAH_DUAS) {
@@ -228,78 +215,81 @@ private fun HisnulCategoryCard(
 internal fun HisnulCategoryIconBadge(
     category: HisnulCategory,
     size: Dp,
+    language: AppLanguage = AppLanguage.ENGLISH,
+    contentDescription: String? = null,
 ) {
-    Box(
+    val isDay = LocalDhikrPalette.current.isDay
+    val badgeWidth = size * (192f / 216f)
+    BoxWithConstraints(
         modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.32f))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        category.accentColor.copy(alpha = 0.28f),
-                        category.accentColor.copy(alpha = 0.10f),
-                    ),
-                ),
-            ),
-        contentAlignment = Alignment.Center,
+            .size(width = badgeWidth, height = size)
+            .testTag("hisnul_icon_${category.id}"),
     ) {
-        if (category.usesCustomKaabaIcon) {
-            KaabaEmblem(
-                goldColor = category.accentColor,
-                modifier = Modifier.size(size * 0.50f),
+        Image(
+            painter = painterResource(id = category.iconResFor(isDay = isDay)),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        if (language != AppLanguage.ENGLISH) {
+            val localizedTitle = DhikrTranslations.ui(category.titleKey, language, category.defaultTitle)
+            // Cover the baked-in English plaque strip cleanly inside the metallic rim
+            val topFrac = when (category) {
+                HisnulCategory.GRATITUDE -> 0.710f
+                HisnulCategory.WELLNESS -> 0.740f
+                else -> 0.752f
+            }
+            val bottomFrac = 0.948f
+            val sideFrac = 0.058f
+            val plaqueTopPadding = maxHeight * topFrac
+            val plaqueBottomPadding = maxHeight * (1f - bottomFrac)
+            val plaqueHorizontalPadding = maxWidth * sideFrac
+            val plaqueShape = RoundedCornerShape(
+                topStart = 2.dp,
+                topEnd = 2.dp,
+                bottomStart = 10.dp,
+                bottomEnd = 10.dp,
             )
-        } else {
-            Icon(
-                imageVector = category.icon,
-                contentDescription = null,
-                tint = category.accentColor,
-                modifier = Modifier.size(size * 0.50f),
-            )
+            val plaqueBrush = if (isDay) {
+                Brush.verticalGradient(listOf(Color(0xFFF3ECDC), Color(0xFFE5DAC2)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFF54627A), Color(0xFF3E4B61)))
+            }
+            val plaqueBorderColor = if (isDay) Color(0xFFBBA989) else Color(0xFF9AA7BD)
+            val plaqueTextColor = if (isDay) Color(0xFF1F170F) else Color(0xFFFFFFFF)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = plaqueHorizontalPadding,
+                        end = plaqueHorizontalPadding,
+                        top = plaqueTopPadding,
+                        bottom = plaqueBottomPadding,
+                    )
+                    .clip(plaqueShape)
+                    .background(plaqueBrush)
+                    .border(width = 0.75.dp, color = plaqueBorderColor, shape = plaqueShape)
+                    .padding(horizontal = 3.dp)
+                    .testTag("hisnul_icon_label_${category.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                AutoSizeText(
+                    text = localizedTitle,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.5.sp,
+                        lineHeight = 12.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = plaqueTextColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    minFontSize = 7.sp,
+                )
+            }
         }
-    }
-}
-
-/**
- * Clean minimalist Kaaba silhouette with golden kiswah band and sanctuary door accent
- * used for the Hajj & Umrah category tile and reader page.
- */
-@Composable
-private fun KaabaEmblem(
-    goldColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        val cubeSize = size.minDimension * 0.84f
-        val left = (size.width - cubeSize) / 2f
-        val top = (size.height - cubeSize) / 2f
-
-        // Kaaba body
-        drawRoundRect(
-            color = Color(0xFF1F2429),
-            topLeft = Offset(left, top),
-            size = Size(cubeSize, cubeSize),
-            cornerRadius = CornerRadius(cubeSize * 0.10f, cubeSize * 0.10f),
-        )
-        // Subtle gold outline for readability on dark themes
-        drawRoundRect(
-            color = goldColor.copy(alpha = 0.65f),
-            topLeft = Offset(left, top),
-            size = Size(cubeSize, cubeSize),
-            cornerRadius = CornerRadius(cubeSize * 0.10f, cubeSize * 0.10f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = cubeSize * 0.045f),
-        )
-        // Golden kiswah band near the top
-        drawRect(
-            color = goldColor,
-            topLeft = Offset(left + cubeSize * 0.02f, top + cubeSize * 0.22f),
-            size = Size(cubeSize * 0.96f, cubeSize * 0.13f),
-        )
-        // Golden door accent
-        drawRoundRect(
-            color = goldColor.copy(alpha = 0.90f),
-            topLeft = Offset(left + cubeSize * 0.58f, top + cubeSize * 0.50f),
-            size = Size(cubeSize * 0.18f, cubeSize * 0.30f),
-            cornerRadius = CornerRadius(cubeSize * 0.03f, cubeSize * 0.03f),
-        )
     }
 }

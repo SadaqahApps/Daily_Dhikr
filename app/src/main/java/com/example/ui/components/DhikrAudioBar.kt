@@ -91,6 +91,8 @@ import com.example.data.opendua.OpenDuaConstants
 import com.example.data.opendua.OpenDuaEntryRef
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 
 @Composable
 fun PlayAllSessionBar(
@@ -278,6 +280,7 @@ fun InlineDhikrAudioBar(
     onDownloadOrDelete: () -> Unit,
     modifier: Modifier = Modifier,
     lang: AppLanguage = AppLanguage.ENGLISH,
+    tourEnabled: Boolean = false,
 ) {
     val palette = LocalDhikrPalette.current
     val isCurrent = audioState.currentDhikrId == item.id
@@ -332,6 +335,7 @@ fun InlineDhikrAudioBar(
                         .clip(CircleShape)
                         .background(palette.accent)
                         .clickable(onClick = onPlayPause)
+                        .tourTarget(GuidedTourTargetId.READER_AUDIO_PLAY, enabled = tourEnabled)
                         .testTag("audio_play_pause_button"),
                     contentAlignment = Alignment.Center,
                 ) {

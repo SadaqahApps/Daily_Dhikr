@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,11 +35,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +73,7 @@ private data class OpenSourceEntry(
     val url: String,
 )
 
+private const val ISL_C_1_2_URL = "https://islamiclicense.org/licenses"
 private const val APACHE_2_URL = "https://www.apache.org/licenses/LICENSE-2.0"
 private const val SIL_OFL_URL = "https://scripts.sil.org/OFL"
 private const val CC_BY_4_URL = "https://creativecommons.org/licenses/by/4.0/"
@@ -132,6 +137,7 @@ private data class TranslationSourceEntry(
 @Composable
 fun LegalScreen(
     onBack: () -> Unit,
+    onOpenAppLicense: () -> Unit = {},
     onShowMessage: (String) -> Unit,
     language: AppLanguage = AppLanguage.ENGLISH,
 ) {
@@ -362,6 +368,94 @@ fun LegalScreen(
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
+                        )
+                    }
+                }
+            }
+
+            // APP LICENSE (ISL-C 1.2)
+            item {
+                LegalSectionHeader(
+                    DhikrTranslations.ui("legal_app_license_header", language, "App License"),
+                    Icons.Rounded.Gavel,
+                )
+                Spacer(Modifier.height(8.dp))
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("legal_app_license_card"),
+                    shape = RoundedCornerShape(22.dp),
+                    contentPadding = PaddingValues(16.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = palette.accent.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.5f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Gavel,
+                                    contentDescription = null,
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                AutoSizeText(
+                                    text = "ISL-C 1.2 · LicenseRef-ISL-C-1.2",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.primaryText,
+                                    maxLines = 1,
+                                    minFontSize = 9.sp,
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Islamic Software License - Copyleft (ISL-C), Version 1.2",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.primaryText,
+                        )
+                        Text(
+                            text = "Copyright (c) 2026 SadaqahApps. All rights reserved.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = palette.secondaryText,
+                        )
+                        Text(
+                            text = "This application is licensed under the Islamic Software License - Copyleft (ISL-C), Version 1.2 — a source-available, ethically restricted copyleft software license. It is not certified by the OSI or FSF as an open-source license.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.secondaryText,
+                        )
+                        Text(
+                            text = "You may use, copy, modify, and distribute this software subject to the Ethical Use Restrictions in Sections 4 and 5 and the copyleft obligations in Section 3.5. This software is provided \"AS IS\", without warranty of any kind.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.mutedText,
+                        )
+
+                        Button(
+                            onClick = onOpenAppLicense,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.accent,
+                                contentColor = palette.onAccent,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("legal_view_app_license_button"),
+                        ) {
+                            Text(
+                                text = "View Full License",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+
+                        LegalLinkRow(
+                            label = ISL_C_1_2_URL,
+                            onClick = { openUrl(ISL_C_1_2_URL) },
                         )
                     }
                 }

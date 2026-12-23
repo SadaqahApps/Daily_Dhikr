@@ -2,14 +2,10 @@ package com.example.ui.tour
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -33,8 +29,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -57,13 +53,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -77,6 +74,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -92,15 +91,14 @@ import com.example.data.model.AppLanguage
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
+import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.LocalDhikrPalette
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-// Exact normalized fingertip apex inside ic_guided_tour_hand.xml (39 / 96, 9.5 / 100)
-private const val HAND_HOTSPOT_X = 0.406f
-private const val HAND_HOTSPOT_Y = 0.095f
+// Exact normalized index fingertip contact point inside ic_guided_tour_hand.xml
+// (viewportWidth=96, viewportHeight=100; finger center X=39.0, fingertip contact Y=11.0)
+private const val HAND_HOTSPOT_X = 39f / 96f
+private const val HAND_HOTSPOT_Y = 11f / 100f
 
 @Composable
 fun GuidedTourOverlay(
@@ -111,31 +109,44 @@ fun GuidedTourOverlay(
     onPrevious: () -> Unit,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
+    onNavigateSubRoute: (AppRoute) -> Unit = {},
+    onStopDemoAudio: () -> Unit = {},
 ) {
     BackHandler(enabled = tourState.isActive) {
+        onStopDemoAudio()
         onSkip()
     }
 
     AnimatedVisibility(
-        visible = tourState.isActive && tourState.currentStep != null,
-        enter = fadeIn(tween(240)),
+        visible = tourState.isActive && tourState.currentSection != null,
+        enter = fadeIn(tween(220)),
         exit = fadeOut(tween(180)),
     ) {
-        val step = tourState.currentStep ?: return@AnimatedVisibility
+        val section = tourState.currentSection ?: return@AnimatedVisibility
         val palette = LocalDhikrPalette.current
         val density = LocalDensity.current
+        val driver = remember(tourState.sectionIndex, tourState.runToken) { TourDemoDriver() }
 
-        DisposableEffect(step.id) {
+        DisposableEffect(section, tourState.runToken) {
             onDispose {
-                registry.dotsMenuSwipeFraction = null
+                if (section == GuidedTourSection.MORNING_ADHKAR) {
+                    onStopDemoAudio()
+                }
             }
         }
+
+        var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(tourState.stepIndex) {
-                    // Consume background taps while tour overlay is shown
+                .onGloballyPositioned { coords ->
+                    if (coords.isAttached) {
+                        overlayOrigin = coords.positionInRoot()
+                    }
+                }
+                .pointerInput(tourState.sectionIndex, tourState.runToken) {
+                    // Absorb background touches cleanly while tour overlay is shown
                     detectTapGestures { }
                 }
                 .testTag("guided_tour_overlay"),
@@ -143,42 +154,16 @@ fun GuidedTourOverlay(
             val rootWidthPx = with(density) { maxWidth.toPx() }
             val rootHeightPx = with(density) { maxHeight.toPx() }
 
-            val liveBounds = registry.boundsFor(step.id)
-            var lastValidBoundsForStep by remember(step.id) { mutableStateOf<Rect?>(null) }
-
-            val validLiveBounds = liveBounds?.takeIf {
-                it.width > 4f && it.height > 4f &&
-                    it.bottom > 0f && it.top < rootHeightPx
-            }
-            LaunchedEffect(step.id, validLiveBounds) {
-                if (validLiveBounds != null) {
-                    lastValidBoundsForStep = validLiveBounds
-                }
-            }
-
-            val defaultFallbackBounds = remember(rootWidthPx, rootHeightPx) {
-                val w = (rootWidthPx * 0.62f).coerceAtLeast(120f)
-                val h = with(density) { 56.dp.toPx() }
-                Rect(
-                    left = (rootWidthPx - w) / 2f,
-                    top = rootHeightPx * 0.42f,
-                    right = (rootWidthPx + w) / 2f,
-                    bottom = rootHeightPx * 0.42f + h,
-                )
-            }
-
-            val hasLiveBounds = (validLiveBounds ?: lastValidBoundsForStep) != null
-            val targetBounds = validLiveBounds ?: lastValidBoundsForStep ?: defaultFallbackBounds
-            val padPx = with(density) { step.spotlightPaddingDp.dp.toPx() }
-            val spotlightTarget = Rect(
-                left = (targetBounds.left - padPx).coerceIn(4f, (rootWidthPx - 24f).coerceAtLeast(4f)),
-                top = (targetBounds.top - padPx).coerceIn(4f, (rootHeightPx - 24f).coerceAtLeast(4f)),
-                right = (targetBounds.right + padPx).coerceIn(24f, (rootWidthPx - 4f).coerceAtLeast(24f)),
-                bottom = (targetBounds.bottom + padPx).coerceIn(24f, (rootHeightPx - 4f).coerceAtLeast(24f)),
+            val rawSpotlight = driver.spotlightRect?.translate(-overlayOrigin.x, -overlayOrigin.y)
+            val targetSpotlight = rawSpotlight ?: Rect(
+                left = rootWidthPx * 0.12f,
+                top = rootHeightPx * 0.36f,
+                right = rootWidthPx * 0.88f,
+                bottom = rootHeightPx * 0.56f,
             )
 
             val animatedSpotlight by animateRectAsState(
-                targetValue = spotlightTarget,
+                targetValue = targetSpotlight,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
@@ -186,14 +171,6 @@ fun GuidedTourOverlay(
                 label = "tour_spotlight_rect",
             )
 
-            // Fade pointer smoothly in only once the destination page has loaded and registered bounds
-            val pointerVisibilityAlpha by animateFloatAsState(
-                targetValue = if (hasLiveBounds) 1f else 0f,
-                animationSpec = tween(220),
-                label = "tour_pointer_visibility",
-            )
-
-            // Subtle breathing halo on spotlight ring
             val haloTransition = rememberInfiniteTransition(label = "tour_halo")
             val haloProgress by haloTransition.animateFloat(
                 initialValue = 0f,
@@ -205,16 +182,16 @@ fun GuidedTourOverlay(
                 label = "tour_halo_progress",
             )
 
-            // 1. Scrim + Clear Spotlight Cutout + Accent Outline
+            // 1. Transparent spotlight scrim preserving the live application screen underneath
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
             ) {
-                drawRect(color = Color(0xB4060A14))
+                drawRect(color = Color(0xA6060A14))
 
-                if (hasLiveBounds) {
-                    val cornerPx = with(density) { 20.dp.toPx() }
+                if (driver.spotlightRect != null) {
+                    val cornerPx = with(density) { driver.spotlightCornerDp.dp.toPx() }
                     drawRoundRect(
                         color = Color.Transparent,
                         topLeft = Offset(animatedSpotlight.left, animatedSpotlight.top),
@@ -245,175 +222,82 @@ fun GuidedTourOverlay(
                 }
             }
 
-            // 2. Smoothly moving + visibly tapping or horizontal-swiping 3D SVG hand pointer
+            // 2 & 3. Physical TopLeft container so all boundsInRoot()-driven absoluteOffsets stay un-mirrored in RTL
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = AbsoluteAlignment.TopLeft,
+            ) {
+            when (section) {
+                GuidedTourSection.MORNING_ADHKAR -> MorningAdhkarTourDemo(
+                    runToken = tourState.runToken,
+                    driver = driver,
+                    registry = registry,
+                    lang = lang,
+                    rootWidthPx = rootWidthPx,
+                    rootHeightPx = rootHeightPx,
+                    overlayOrigin = overlayOrigin,
+                    onNavigateSubRoute = onNavigateSubRoute,
+                    onStopDemoAudio = onStopDemoAudio,
+                )
+
+                GuidedTourSection.MANAGE_ADHKAR -> ManageAdhkarTourDemo(
+                    runToken = tourState.runToken,
+                    driver = driver,
+                    registry = registry,
+                    lang = lang,
+                    rootWidthPx = rootWidthPx,
+                    rootHeightPx = rootHeightPx,
+                    overlayOrigin = overlayOrigin,
+                    onNavigateSubRoute = onNavigateSubRoute,
+                )
+
+                GuidedTourSection.CUSTOM_FOLDERS_DHIKR -> CollectionsFoldersTourDemo(
+                    runToken = tourState.runToken,
+                    driver = driver,
+                    registry = registry,
+                    lang = lang,
+                    rootWidthPx = rootWidthPx,
+                    rootHeightPx = rootHeightPx,
+                    overlayOrigin = overlayOrigin,
+                )
+
+                GuidedTourSection.BOOKMARKS -> BookmarksTourDemo(
+                    runToken = tourState.runToken,
+                    driver = driver,
+                    registry = registry,
+                    lang = lang,
+                    rootWidthPx = rootWidthPx,
+                    rootHeightPx = rootHeightPx,
+                    overlayOrigin = overlayOrigin,
+                )
+            }
+
+            // 3. Touch glow / tap ripple & preserved 3D SVG pointing hand (matching exact 96:100 aspect)
             val handWidthDp = 68.dp
-            val handHeightDp = 72.dp
+            val handHeightDp = (68f * 100f / 96f).dp
             val handWidthPx = with(density) { handWidthDp.toPx() }
             val handHeightPx = with(density) { handHeightDp.toPx() }
 
-            val swipeProgress = remember { Animatable(0f) }
-            val tapOffsetDp = remember { Animatable(0f) }
-            val tapScale = remember { Animatable(1f) }
-            val handRotationDeg = remember { Animatable(0f) }
-            val touchGlowAlpha = remember { Animatable(0f) }
-            val rippleProgress = remember { Animatable(0f) }
+            val localHandX = driver.handX.value - overlayOrigin.x
+            val localHandY = driver.handY.value - overlayOrigin.y
 
-            LaunchedEffect(step.id, tourState.stepIndex, hasLiveBounds, lang.isRtl) {
-                tapOffsetDp.snapTo(0f)
-                tapScale.snapTo(1f)
-                handRotationDeg.snapTo(0f)
-                touchGlowAlpha.snapTo(0f)
-                rippleProgress.snapTo(0f)
-                swipeProgress.snapTo(0f)
-                registry.dotsMenuSwipeFraction = if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE) 0f else null
+            val tipMarginPx = with(density) { 8.dp.toPx() }
+            val minClampX = tipMarginPx
+            val maxClampX = (rootWidthPx - tipMarginPx).coerceAtLeast(minClampX)
+            val clampedX = localHandX.coerceIn(minClampX, maxClampX)
 
-                if (!hasLiveBounds) return@LaunchedEffect
+            val minClampY = tipMarginPx
+            val maxClampY = (rootHeightPx - tipMarginPx).coerceAtLeast(minClampY)
+            val clampedY = localHandY.coerceIn(minClampY, maxClampY)
+            val handOffsetPx = with(density) { driver.tapDepthDp.value.dp.toPx() }
 
-                // Allow navigated screen to finish rendering and settle before starting demonstration
-                delay(340L)
-
-                if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE) {
-                    val tiltDeg = if (lang.isRtl) 8f else -8f
-                    while (true) {
-                        // Start at beginning edge of the swipe, slightly poised above the dot menu
-                        swipeProgress.snapTo(0f)
-                        registry.dotsMenuSwipeFraction = 0f
-                        coroutineScope {
-                            launch { tapOffsetDp.animateTo(-4f, tween(220, easing = FastOutSlowInEasing)) }
-                            launch { tapScale.animateTo(1.03f, tween(220, easing = FastOutSlowInEasing)) }
-                            launch { handRotationDeg.animateTo(0f, tween(220)) }
-                        }
-
-                        // Touch index finger onto the scrolling dot menu
-                        coroutineScope {
-                            launch { tapOffsetDp.animateTo(9f, tween(170, easing = FastOutSlowInEasing)) }
-                            launch { tapScale.animateTo(0.91f, tween(170, easing = FastOutSlowInEasing)) }
-                            launch { touchGlowAlpha.animateTo(1f, tween(170)) }
-                            launch { handRotationDeg.animateTo(tiltDeg, tween(180)) }
-                        }
-                        delay(150L)
-
-                        // Swipe horizontally across the strip while scrolling the actual dot menu in lockstep
-                        swipeProgress.animateTo(
-                            targetValue = 1f,
-                            animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
-                        ) {
-                            registry.dotsMenuSwipeFraction = value
-                        }
-                        registry.dotsMenuSwipeFraction = 1f
-
-                        // Lift finger gently so users can inspect the newly revealed dots
-                        coroutineScope {
-                            launch { touchGlowAlpha.animateTo(0f, tween(220)) }
-                            launch {
-                                tapOffsetDp.animateTo(
-                                    0f,
-                                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-                                )
-                            }
-                            launch {
-                                tapScale.animateTo(
-                                    1f,
-                                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-                                )
-                            }
-                            launch { handRotationDeg.animateTo(0f, tween(240)) }
-                        }
-
-                        // Pause so the user can see the newly revealed dots/options clearly
-                        delay(1300L)
-
-                        // Return strip and hand smoothly back to starting edge for the next loop
-                        swipeProgress.animateTo(
-                            targetValue = 0f,
-                            animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
-                        ) {
-                            registry.dotsMenuSwipeFraction = value
-                        }
-                        registry.dotsMenuSwipeFraction = 0f
-                        delay(420L)
-                    }
-                } else {
-                    while (true) {
-                        coroutineScope {
-                            launch { tapOffsetDp.animateTo(-5f, tween(240, easing = FastOutSlowInEasing)) }
-                            launch { tapScale.animateTo(1.03f, tween(240, easing = FastOutSlowInEasing)) }
-                        }
-                        coroutineScope {
-                            launch { tapOffsetDp.animateTo(13f, tween(165, easing = FastOutSlowInEasing)) }
-                            launch { tapScale.animateTo(0.90f, tween(165, easing = FastOutSlowInEasing)) }
-                        }
-                        coroutineScope {
-                            launch {
-                                rippleProgress.snapTo(0.05f)
-                                rippleProgress.animateTo(1f, tween(520, easing = LinearEasing))
-                                rippleProgress.snapTo(0f)
-                            }
-                            launch {
-                                tapOffsetDp.animateTo(
-                                    0f,
-                                    spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
-                                )
-                            }
-                            launch {
-                                tapScale.animateTo(
-                                    1f,
-                                    spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
-                                )
-                            }
-                        }
-                        delay(620L)
-                    }
-                }
-            }
-
-            val anchorFractionX = if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE) {
-                val p = swipeProgress.value
-                // In LTR: finger touches near right side of strip (0.80f) and swipes left (0.20f)
-                // so content glides leftward revealing later dots on the right. Flip in RTL.
-                if (lang.isRtl) {
-                    0.20f + (0.80f - 0.20f) * p
-                } else {
-                    0.80f - (0.80f - 0.20f) * p
-                }
-            } else {
-                step.anchorFractionX
-            }
-
-            val rawAnchorX = targetBounds.left + targetBounds.width * anchorFractionX
-            val rawAnchorY = targetBounds.top + targetBounds.height * step.anchorFractionY
-            val clampedAnchor = Offset(
-                x = rawAnchorX.coerceIn(
-                    handWidthPx * HAND_HOTSPOT_X + 8f,
-                    (rootWidthPx - handWidthPx * (1f - HAND_HOTSPOT_X) - 6f).coerceAtLeast(handWidthPx * HAND_HOTSPOT_X + 8f),
-                ),
-                y = rawAnchorY.coerceIn(
-                    handHeightPx * HAND_HOTSPOT_Y + 8f,
-                    (rootHeightPx - handHeightPx * 0.72f).coerceAtLeast(handHeightPx * HAND_HOTSPOT_Y + 8f),
-                ),
-            )
-
-            // Instant tracking during horizontal swipe so finger & scrolled dots remain in lockstep;
-            // spring transition between separate stops.
-            val animatedAnchor by animateOffsetAsState(
-                targetValue = clampedAnchor,
-                animationSpec = if (step.gesture == GuidedTourGesture.HORIZONTAL_SWIPE && hasLiveBounds) {
-                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-                } else {
-                    spring(dampingRatio = 0.80f, stiffness = 240f)
-                },
-                label = "tour_hand_anchor",
-            )
-
-            val handOffsetPx = with(density) { tapOffsetDp.value.dp.toPx() }
-
-            // Contact indicator / tap ripple at the fingertip touch spot
-            if (hasLiveBounds && (rippleProgress.value > 0f || touchGlowAlpha.value > 0.01f)) {
-                val contactX = animatedAnchor.x
-                val contactY = animatedAnchor.y + with(density) { 8.dp.toPx() }
+            if (driver.handVisible && (driver.rippleProgress.value > 0f || driver.touchGlowAlpha.value > 0.01f)) {
+                val contactX = clampedX
+                val contactY = clampedY + handOffsetPx
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    if (touchGlowAlpha.value > 0.01f) {
-                        val gAlpha = touchGlowAlpha.value * 0.75f
+                    val glowAlpha = driver.touchGlowAlpha.value
+                    if (glowAlpha > 0.01f) {
+                        val gAlpha = glowAlpha * 0.75f
                         drawCircle(
                             color = palette.accent.copy(alpha = gAlpha * 0.32f),
                             radius = with(density) { 15.dp.toPx() },
@@ -426,8 +310,8 @@ fun GuidedTourOverlay(
                             style = Stroke(width = with(density) { 2.dp.toPx() }),
                         )
                     }
-                    if (rippleProgress.value > 0f) {
-                        val rProg = rippleProgress.value
+                    val rProg = driver.rippleProgress.value
+                    if (rProg > 0f) {
                         val maxRadius = with(density) { 26.dp.toPx() }
                         val minRadius = with(density) { 6.dp.toPx() }
                         val radius = minRadius + (maxRadius - minRadius) * rProg
@@ -448,8 +332,8 @@ fun GuidedTourOverlay(
             }
 
             val handTopLeft = IntOffset(
-                x = (animatedAnchor.x - handWidthPx * HAND_HOTSPOT_X).roundToInt(),
-                y = (animatedAnchor.y - handHeightPx * HAND_HOTSPOT_Y + handOffsetPx).roundToInt(),
+                x = (clampedX - handWidthPx * HAND_HOTSPOT_X).roundToInt(),
+                y = (clampedY - handHeightPx * HAND_HOTSPOT_Y + handOffsetPx).roundToInt(),
             )
 
             Image(
@@ -459,60 +343,57 @@ fun GuidedTourOverlay(
                     lang,
                     stringResource(R.string.tour_hand_cd),
                 ),
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.FillBounds,
                 modifier = Modifier
-                    .offset { handTopLeft }
+                    .absoluteOffset { handTopLeft }
                     .size(width = handWidthDp, height = handHeightDp)
                     .graphicsLayer {
-                        alpha = if (hasLiveBounds) pointerVisibilityAlpha else 0.02f
-                        scaleX = tapScale.value
-                        scaleY = tapScale.value
-                        rotationZ = handRotationDeg.value
+                        alpha = if (driver.handVisible) 1f else 0.02f
+                        scaleX = driver.handScale.value
+                        scaleY = driver.handScale.value
+                        rotationZ = driver.handRotationDeg.value
                         transformOrigin = TransformOrigin(HAND_HOTSPOT_X, HAND_HOTSPOT_Y)
                     }
                     .testTag("guided_tour_hand"),
             )
+            }
 
-            // 3. Dynamic explanation card placed opposite the target so controls stay visible
-            val showCardAtBottom = targetBounds.center.y < rootHeightPx * 0.52f
-            val cardAlignment = if (showCardAtBottom) Alignment.BottomCenter else Alignment.TopCenter
-
-            val stepFmtDefault = stringResource(R.string.tour_step_fmt)
+            // 4. Concise Caption + Major Section Navigation Bar (Back / Next or Finish)
+            val cardAlignment = if (driver.preferCardAtTop) Alignment.TopCenter else Alignment.BottomCenter
+            val sectionFmtDefault = stringResource(R.string.tour_section_fmt)
             val skipDefault = stringResource(R.string.tour_skip)
             val backDefault = stringResource(R.string.tour_back)
-            val finishDefault = stringResource(R.string.tour_finish)
+            val finishDefault = stringResource(R.string.tour_finish_btn)
             val nextDefault = stringResource(R.string.tour_next)
-            val stepTitleDefault = stringResource(step.titleRes)
-            val stepBodyDefault = stringResource(step.bodyRes)
+            val sectionTitleDefault = stringResource(section.titleRes)
 
             CompositionLocalProvider(
-                LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 Box(
                     modifier = Modifier
                         .align(cardAlignment)
                         .fillMaxWidth()
                         .then(
-                            if (showCardAtBottom) Modifier.navigationBarsPadding()
-                            else Modifier.statusBarsPadding()
+                            if (driver.preferCardAtTop) Modifier.statusBarsPadding()
+                            else Modifier.navigationBarsPadding(),
                         )
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val isLastStep = tourState.stepIndex >= tourState.totalSteps - 1
                     GlassCard(
                         modifier = Modifier
                             .widthIn(max = 520.dp)
                             .fillMaxWidth()
                             .testTag("guided_tour_card"),
                         shape = RoundedCornerShape(24.dp),
-                        containerColor = palette.cardBgElevated.copy(alpha = 0.97f),
+                        containerColor = palette.cardBgElevated.copy(alpha = 1f),
                         borderColor = palette.accent.copy(alpha = 0.55f),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -537,11 +418,11 @@ fun GuidedTourOverlay(
                                         )
                                         AutoSizeText(
                                             text = DhikrTranslations.uiFormat(
-                                                "tour_step_fmt",
+                                                "tour_section_fmt",
                                                 lang,
-                                                stepFmtDefault,
-                                                tourState.stepIndex + 1,
-                                                tourState.totalSteps,
+                                                sectionFmtDefault,
+                                                tourState.sectionIndex + 1,
+                                                tourState.totalSections,
                                             ),
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                             color = palette.accent,
@@ -552,7 +433,10 @@ fun GuidedTourOverlay(
                                 }
 
                                 TextButton(
-                                    onClick = onSkip,
+                                    onClick = {
+                                        onStopDemoAudio()
+                                        onSkip()
+                                    },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .testTag("guided_tour_skip_button"),
@@ -568,16 +452,22 @@ fun GuidedTourOverlay(
                             }
 
                             AutoSizeText(
-                                text = DhikrTranslations.ui(step.titleKey, lang, stepTitleDefault),
+                                text = DhikrTranslations.ui(section.titleKey, lang, sectionTitleDefault),
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.primaryText,
-                                maxLines = 2,
+                                maxLines = 1,
                                 minFontSize = 14.sp,
                             )
 
                             Text(
-                                text = DhikrTranslations.ui(step.bodyKey, lang, stepBodyDefault),
-                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                                text = driver.captionText.ifBlank {
+                                    DhikrTranslations.ui(
+                                        tourState.currentStep?.bodyKey ?: "tour_morning_swipe_caption",
+                                        lang,
+                                        "",
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                                 color = palette.secondaryText,
                             )
 
@@ -592,14 +482,11 @@ fun GuidedTourOverlay(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    repeat(tourState.totalSteps) { idx ->
-                                        val active = idx == tourState.stepIndex
+                                    repeat(tourState.totalSections) { idx ->
+                                        val active = idx == tourState.sectionIndex
                                         Box(
                                             modifier = Modifier
-                                                .size(
-                                                    width = if (active) 18.dp else 6.dp,
-                                                    height = 6.dp,
-                                                )
+                                                .size(width = if (active) 20.dp else 6.dp, height = 6.dp)
                                                 .clip(CircleShape)
                                                 .background(
                                                     if (active) palette.accent
@@ -613,32 +500,33 @@ fun GuidedTourOverlay(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (tourState.stepIndex > 0) {
-                                        TextButton(
-                                            onClick = onPrevious,
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("guided_tour_prev_button"),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                                contentDescription = null,
-                                                tint = palette.secondaryText,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            AutoSizeText(
-                                                text = DhikrTranslations.ui("tour_back", lang, backDefault),
-                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                                color = palette.secondaryText,
-                                                maxLines = 1,
-                                                minFontSize = 10.sp,
-                                            )
-                                        }
+                                    val backEnabled = !tourState.isFirstSection
+                                    TextButton(
+                                        onClick = onPrevious,
+                                        enabled = backEnabled,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .alpha(if (backEnabled) 1f else 0.38f)
+                                            .testTag("guided_tour_prev_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = null,
+                                            tint = palette.secondaryText,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        AutoSizeText(
+                                            text = DhikrTranslations.ui("tour_back", lang, backDefault),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            color = palette.secondaryText,
+                                            maxLines = 1,
+                                            minFontSize = 10.sp,
+                                        )
                                     }
 
                                     Button(
-                                        onClick = { if (isLastStep) onFinish() else onNext() },
+                                        onClick = { if (tourState.isLastSection) onFinish() else onNext() },
                                         shape = RoundedCornerShape(50),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = palette.accent,
@@ -649,8 +537,8 @@ fun GuidedTourOverlay(
                                             .testTag("guided_tour_next_button"),
                                     ) {
                                         AutoSizeText(
-                                            text = if (isLastStep) {
-                                                DhikrTranslations.ui("tour_finish", lang, finishDefault)
+                                            text = if (tourState.isLastSection) {
+                                                DhikrTranslations.ui("tour_finish_btn", lang, finishDefault)
                                             } else {
                                                 DhikrTranslations.ui("tour_next", lang, nextDefault)
                                             },
@@ -661,7 +549,7 @@ fun GuidedTourOverlay(
                                         )
                                         Spacer(Modifier.width(5.dp))
                                         Icon(
-                                            imageVector = if (isLastStep) {
+                                            imageVector = if (tourState.isLastSection) {
                                                 Icons.Rounded.Check
                                             } else {
                                                 Icons.AutoMirrored.Rounded.ArrowForward
