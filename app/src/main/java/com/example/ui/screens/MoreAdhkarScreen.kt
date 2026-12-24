@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,22 +34,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.BuiltInHisnul
@@ -58,16 +62,21 @@ import com.example.data.model.HisnulCategory
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
+import com.example.ui.theme.ArabicFont
 import com.example.ui.theme.LocalDhikrPalette
+import com.example.ui.tour.GuidedTourTargetId
+import com.example.ui.tour.tourTarget
 
 @Composable
 fun MoreAdhkarScreen(
     language: AppLanguage,
     onBack: () -> Unit,
     onOpenCategory: (HisnulCategory) -> Unit,
+    onSearch: (String) -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     val palette = LocalDhikrPalette.current
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     CompositionLocalProvider(
         LocalLayoutDirection provides if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -120,7 +129,27 @@ fun MoreAdhkarScreen(
                     }
                 }
 
-                // Adaptive grid of all 20 Hisnul Muslim categories
+                // Search bar across all app adhkar, topics, phrases, and languages
+                AdhkarSearchBarField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onSubmit = {
+                        val trimmed = searchQuery.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onSearch(trimmed)
+                        }
+                    },
+                    language = language,
+                    inputTag = "more_adhkar_search_input",
+                    submitTag = "more_adhkar_search_submit",
+                    clearTag = "more_adhkar_search_clear",
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                        .tourTarget(GuidedTourTargetId.MORE_ADHKAR_SEARCH_BAR),
+                    submitModifier = Modifier.tourTarget(GuidedTourTargetId.MORE_ADHKAR_SEARCH_SUBMIT),
+                )
+
+                // Adaptive grid of all Hisnul Muslim categories
                 BoxWithConstraints(
                     modifier = Modifier
                         .weight(1f)
@@ -211,6 +240,36 @@ private fun HisnulCategoryCard(
     }
 }
 
+private data class PlaqueMetrics(
+    val topFrac: Float,
+    val bottomFrac: Float,
+    val isTall: Boolean,
+)
+
+private fun HisnulCategory.plaqueMetrics(): PlaqueMetrics = when (this) {
+    HisnulCategory.GRATITUDE -> PlaqueMetrics(154f / 216f, 201f / 216f, isTall = true)
+    HisnulCategory.WELLNESS -> PlaqueMetrics(161f / 216f, 205f / 216f, isTall = true)
+    HisnulCategory.TRAVEL,
+    HisnulCategory.HAJJ_UMRAH,
+    HisnulCategory.SEEKING_REFUGE,
+    HisnulCategory.QURANIC_DUAS,
+    -> PlaqueMetrics(170f / 216f, 205f / 216f, isTall = false)
+    HisnulCategory.RUQYAH -> PlaqueMetrics(169f / 216f, 205f / 216f, isTall = false)
+    HisnulCategory.SALAH_DUAS,
+    HisnulCategory.FOOD_DRINK,
+    HisnulCategory.FAMILY_HOME,
+    -> PlaqueMetrics(165f / 216f, 201f / 216f, isTall = false)
+    HisnulCategory.RAMADAN,
+    HisnulCategory.FASTING,
+    HisnulCategory.RIZQ,
+    -> PlaqueMetrics(165f / 216f, 202f / 216f, isTall = false)
+    HisnulCategory.CLOTHES,
+    HisnulCategory.SOCIAL_MANNERS,
+    -> PlaqueMetrics(163f / 216f, 200f / 216f, isTall = false)
+    HisnulCategory.INSIDE_SALAH -> PlaqueMetrics(164f / 216f, 200f / 216f, isTall = false)
+    else -> PlaqueMetrics(164f / 216f, 201f / 216f, isTall = false)
+}
+
 @Composable
 internal fun HisnulCategoryIconBadge(
     category: HisnulCategory,
@@ -234,61 +293,65 @@ internal fun HisnulCategoryIconBadge(
 
         if (language != AppLanguage.ENGLISH) {
             val localizedTitle = DhikrTranslations.ui(category.titleKey, language, category.defaultTitle)
-            // Cover the baked-in English plaque strip cleanly inside the metallic rim
-            val topFrac = when (category) {
-                HisnulCategory.GRATITUDE -> 0.710f
-                HisnulCategory.WELLNESS -> 0.740f
-                else -> 0.752f
+            val metrics = category.plaqueMetrics()
+            val plaqueRes = when {
+                isDay && metrics.isTall -> R.drawable.ic_hisnul_plaque_day_tall
+                isDay -> R.drawable.ic_hisnul_plaque_day
+                metrics.isTall -> R.drawable.ic_hisnul_plaque_night_tall
+                else -> R.drawable.ic_hisnul_plaque_night
             }
-            val bottomFrac = 0.948f
-            val sideFrac = 0.058f
-            val plaqueTopPadding = maxHeight * topFrac
-            val plaqueBottomPadding = maxHeight * (1f - bottomFrac)
-            val plaqueHorizontalPadding = maxWidth * sideFrac
-            val plaqueShape = RoundedCornerShape(
-                topStart = 2.dp,
-                topEnd = 2.dp,
-                bottomStart = 10.dp,
-                bottomEnd = 10.dp,
-            )
-            val plaqueBrush = if (isDay) {
-                Brush.verticalGradient(listOf(Color(0xFFF3ECDC), Color(0xFFE5DAC2)))
-            } else {
-                Brush.verticalGradient(listOf(Color(0xFF54627A), Color(0xFF3E4B61)))
-            }
-            val plaqueBorderColor = if (isDay) Color(0xFFBBA989) else Color(0xFF9AA7BD)
-            val plaqueTextColor = if (isDay) Color(0xFF1F170F) else Color(0xFFFFFFFF)
+            val plaqueTopPadding = maxHeight * metrics.topFrac
+            val plaqueBottomPadding = maxHeight * (1f - metrics.bottomFrac)
+            val plaqueHeight = maxHeight * (metrics.bottomFrac - metrics.topFrac)
+            val earInsetX = maxWidth * 0.145f
+            val bevelInsetY = plaqueHeight * 0.08f
+            val plaqueTextColor = if (isDay) Color(0xFF1B140C) else Color(0xFFF7F5F0)
+            val labelFont = if (language.isRtl) ArabicFont else FontFamily.Serif
+            val baseFontSize = if (metrics.isTall) 11.5.sp else 11.sp
+            val baseLineHeight = if (metrics.isTall) 11.5.sp else 10.5.sp
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = plaqueHorizontalPadding,
-                        end = plaqueHorizontalPadding,
                         top = plaqueTopPadding,
                         bottom = plaqueBottomPadding,
                     )
-                    .clip(plaqueShape)
-                    .background(plaqueBrush)
-                    .border(width = 0.75.dp, color = plaqueBorderColor, shape = plaqueShape)
-                    .padding(horizontal = 3.dp)
                     .testTag("hisnul_icon_label_${category.id}"),
                 contentAlignment = Alignment.Center,
             ) {
-                AutoSizeText(
-                    text = localizedTitle,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 11.5.sp,
-                        lineHeight = 12.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = plaqueTextColor,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    minFontSize = 7.sp,
+                Image(
+                    painter = painterResource(id = plaqueRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.fillMaxSize(),
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            horizontal = earInsetX,
+                            vertical = bevelInsetY,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AutoSizeText(
+                        text = localizedTitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = labelFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = baseFontSize,
+                            lineHeight = baseLineHeight,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = plaqueTextColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        minFontSize = 4.5.sp,
+                        stepSp = 0.25f,
+                    )
+                }
             }
         }
     }

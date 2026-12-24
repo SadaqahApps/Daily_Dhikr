@@ -12,6 +12,7 @@ sealed interface AppRoute {
         val hisnulCategoryId: String? = null,
     ) : AppRoute
     data object MoreAdhkar : AppRoute
+    data class AdhkarSearchResults(val query: String) : AppRoute
     data object StreakHistory : AppRoute
     data object Achievements : AppRoute
     data object SalahAchievements : AppRoute

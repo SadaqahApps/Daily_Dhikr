@@ -218,6 +218,12 @@ object DhikrTranslations {
         return pack.benefits[dhikrId]?.takeIf { it.isNotBlank() } ?: englishFallback
     }
 
+    /** Translates or transliterates hadith/Qur'an source references for the chosen language. */
+    fun referenceFor(
+        reference: String,
+        language: AppLanguage,
+    ): String = SourceLocalizer.localize(reference, language)
+
     fun ui(
         key: String,
         language: AppLanguage,
@@ -226,6 +232,60 @@ object DhikrTranslations {
         if (language == AppLanguage.ENGLISH) return englishFallback
         val pack = packFor(language) ?: return englishFallback
         return pack.ui[key]?.takeIf { it.isNotBlank() } ?: englishFallback
+    }
+
+    data class LocalizedSearchTexts(
+        val language: AppLanguage,
+        val title: String,
+        val translation: String,
+        val benefits: String,
+    )
+
+    /** Ensures all bundled translation packs are loaded into memory cache for fast cross-language search. */
+    fun preloadAllLanguagePacks() {
+        for (lang in AppLanguage.entries) {
+            if (lang != AppLanguage.ENGLISH) {
+                packFor(lang)
+            }
+        }
+    }
+
+    /** Returns non-English localized title, translation, and benefits across all loaded language packs. */
+    fun allLocalizedTextsFor(dhikrId: String): List<LocalizedSearchTexts> {
+        val canonical = canonicalKeyById[dhikrId]
+        val out = ArrayList<LocalizedSearchTexts>(AppLanguage.entries.size)
+        for (lang in AppLanguage.entries) {
+            if (lang == AppLanguage.ENGLISH) continue
+            val pack = packFor(lang) ?: continue
+            val title = if (canonical != null) pack.titles[canonical].orEmpty() else ""
+            val translation = if (canonical != null) pack.translations[canonical].orEmpty() else ""
+            val benefits = pack.benefits[dhikrId].orEmpty()
+            if (title.isNotBlank() || translation.isNotBlank() || benefits.isNotBlank()) {
+                out.add(
+                    LocalizedSearchTexts(
+                        language = lang,
+                        title = title,
+                        translation = translation,
+                        benefits = benefits,
+                    ),
+                )
+            }
+        }
+        return out
+    }
+
+    /** Returns localized UI strings across all app languages for topic/category search. */
+    fun allLocalizedUiStrings(key: String, englishFallback: String): List<Pair<AppLanguage, String>> {
+        val out = ArrayList<Pair<AppLanguage, String>>(AppLanguage.entries.size)
+        out.add(AppLanguage.ENGLISH to englishFallback)
+        for (lang in AppLanguage.entries) {
+            if (lang == AppLanguage.ENGLISH) continue
+            val value = packFor(lang)?.ui?.get(key)
+            if (!value.isNullOrBlank()) {
+                out.add(lang to value)
+            }
+        }
+        return out
     }
 
     /** Formats a localized template string using `{0}`, `{1}`, etc. placeholders. */

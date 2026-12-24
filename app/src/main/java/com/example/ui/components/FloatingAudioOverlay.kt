@@ -173,10 +173,12 @@ fun FloatingAudioOverlay(
                             .testTag("audio_minimized_avatar"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = "MJ",
+                        AutoSizeText(
+                            text = DhikrTranslations.ui("reciter_initials", lang, "MJ"),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.primaryText,
+                            maxLines = 1,
+                            minFontSize = 9.sp,
                         )
                     }
                 }
@@ -197,7 +199,11 @@ fun FloatingAudioOverlay(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            ReciterInitialsAvatar(sizeDp = 38, isPlaying = isPlaying)
+                            ReciterInitialsAvatar(
+                                sizeDp = 38,
+                                isPlaying = isPlaying,
+                                initials = DhikrTranslations.ui("reciter_initials", lang, "MJ"),
+                            )
                             Spacer(Modifier.width(8.dp))
                             Column(
                                 modifier = Modifier
@@ -220,7 +226,7 @@ fun FloatingAudioOverlay(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     AutoSizeText(
-                                        text = OpenDuaConstants.RECITER_NAME,
+                                        text = DhikrTranslations.ui("reciter_name", lang, OpenDuaConstants.RECITER_NAME),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = palette.secondaryText,
                                         maxLines = 1,
@@ -569,7 +575,11 @@ fun FloatingAudioOverlay(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
-                                                ReciterInitialsAvatar(sizeDp = 40, isPlaying = isPlaying)
+                                                ReciterInitialsAvatar(
+                                                    sizeDp = 40,
+                                                    isPlaying = isPlaying,
+                                                    initials = DhikrTranslations.ui("reciter_initials", lang, "MJ"),
+                                                )
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     AutoSizeText(
@@ -580,7 +590,7 @@ fun FloatingAudioOverlay(
                                                         minFontSize = 10.sp,
                                                     )
                                                     AutoSizeText(
-                                                        text = OpenDuaConstants.RECITER_NAME,
+                                                        text = DhikrTranslations.ui("reciter_name", lang, OpenDuaConstants.RECITER_NAME),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = palette.secondaryText,
                                                         maxLines = 1,
@@ -601,7 +611,11 @@ fun FloatingAudioOverlay(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            ReciterInitialsAvatar(sizeDp = 44, isPlaying = isPlaying)
+                                            ReciterInitialsAvatar(
+                                                sizeDp = 44,
+                                                isPlaying = isPlaying,
+                                                initials = DhikrTranslations.ui("reciter_initials", lang, "MJ"),
+                                            )
                                             Spacer(Modifier.width(10.dp))
                                             Column(modifier = Modifier.weight(1f)) {
                                                 AutoSizeText(
@@ -612,7 +626,7 @@ fun FloatingAudioOverlay(
                                                     minFontSize = 10.sp,
                                                 )
                                                 AutoSizeText(
-                                                    text = OpenDuaConstants.RECITER_NAME,
+                                                    text = DhikrTranslations.ui("reciter_name", lang, OpenDuaConstants.RECITER_NAME),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = palette.secondaryText,
                                                     maxLines = 1,
@@ -737,6 +751,7 @@ fun FloatingAudioOverlay(
 private fun ReciterInitialsAvatar(
     sizeDp: Int,
     isPlaying: Boolean,
+    initials: String = "MJ",
 ) {
     val palette = LocalDhikrPalette.current
     Box(
@@ -755,10 +770,12 @@ private fun ReciterInitialsAvatar(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "MJ",
+        AutoSizeText(
+            text = initials,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = palette.primaryText,
+            maxLines = 1,
+            minFontSize = 8.sp,
         )
     }
 }

@@ -525,7 +525,7 @@ fun CustomDhikrSummaryCard(
                             append(" · ")
                             append(DhikrTranslations.uiFormat("in_folders_fmt", lang, "In {0} folders", folderCount))
                         }
-                        if (item.reference.isNotBlank()) append(" · ${item.reference}")
+                        if (item.reference.isNotBlank()) append(" · ${DhikrTranslations.referenceFor(item.reference, lang)}")
                     }
                     AutoSizeText(
                         text = meta,

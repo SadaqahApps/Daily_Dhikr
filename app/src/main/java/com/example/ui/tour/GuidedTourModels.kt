@@ -42,6 +42,14 @@ enum class GuidedTourTargetId {
     COLLECTIONS_NEW_FOLDER,
     CUSTOM_DHIKR_ADD,
     BOOKMARKS_DROPDOWN,
+    HOME_COLLECTIONS,
+    HOME_BOOKMARKS,
+    HOME_MORE_ADHKAR,
+    MORE_ADHKAR_SEARCH_BAR,
+    MORE_ADHKAR_SEARCH_SUBMIT,
+    SEARCH_RESULTS_BAR,
+    SEARCH_RESULTS_SUBMIT,
+    SEARCH_RESULTS_TOTAL,
 }
 
 /**
@@ -67,12 +75,17 @@ enum class GuidedTourSection(
     CUSTOM_FOLDERS_DHIKR(
         titleRes = R.string.tour_section_collections_title,
         titleKey = "tour_section_collections_title",
-        entryRoute = AppRoute.Collections,
+        entryRoute = AppRoute.Home,
     ),
     BOOKMARKS(
         titleRes = R.string.tour_section_bookmarks_title,
         titleKey = "tour_section_bookmarks_title",
-        entryRoute = AppRoute.Bookmarks,
+        entryRoute = AppRoute.Home,
+    ),
+    SEARCH_ADHKAR(
+        titleRes = R.string.tour_section_search_title,
+        titleKey = "tour_section_search_title",
+        entryRoute = AppRoute.Home,
     ),
 }
 
@@ -147,23 +160,33 @@ val GuidedTourSteps: List<GuidedTourStep> = listOf(
         gesture = GuidedTourGesture.TAP,
     ),
     GuidedTourStep(
-        id = GuidedTourTargetId.CUSTOM_DHIKR_ADD,
+        id = GuidedTourTargetId.HOME_COLLECTIONS,
         section = GuidedTourSection.CUSTOM_FOLDERS_DHIKR,
         titleKey = "tour_section_collections_title",
         titleRes = R.string.tour_section_collections_title,
-        bodyKey = "tour_custom_folder_caption",
-        bodyRes = R.string.tour_custom_folder_caption,
-        route = AppRoute.Collections,
+        bodyKey = "tour_custom_nav_caption",
+        bodyRes = R.string.tour_custom_nav_caption,
+        route = AppRoute.Home,
         gesture = GuidedTourGesture.TAP,
     ),
     GuidedTourStep(
-        id = GuidedTourTargetId.BOOKMARKS_DROPDOWN,
+        id = GuidedTourTargetId.HOME_BOOKMARKS,
         section = GuidedTourSection.BOOKMARKS,
         titleKey = "tour_section_bookmarks_title",
         titleRes = R.string.tour_section_bookmarks_title,
-        bodyKey = "tour_bookmarks_filter_caption",
-        bodyRes = R.string.tour_bookmarks_filter_caption,
-        route = AppRoute.Bookmarks,
+        bodyKey = "tour_bookmarks_nav_caption",
+        bodyRes = R.string.tour_bookmarks_nav_caption,
+        route = AppRoute.Home,
+        gesture = GuidedTourGesture.TAP,
+    ),
+    GuidedTourStep(
+        id = GuidedTourTargetId.HOME_MORE_ADHKAR,
+        section = GuidedTourSection.SEARCH_ADHKAR,
+        titleKey = "tour_section_search_title",
+        titleRes = R.string.tour_section_search_title,
+        bodyKey = "tour_search_nav_caption",
+        bodyRes = R.string.tour_search_nav_caption,
+        route = AppRoute.Home,
         gesture = GuidedTourGesture.TAP,
     ),
 )

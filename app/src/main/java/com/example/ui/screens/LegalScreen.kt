@@ -229,6 +229,27 @@ fun LegalScreen(
             url = "https://square.github.io/retrofit/",
         ),
         OpenSourceEntry(
+            name = "Kotlin Standard Library",
+            author = "JetBrains s.r.o.",
+            licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
+            url = "https://kotlinlang.org",
+        ),
+        OpenSourceEntry(
+            name = "Kotlin Symbol Processing (KSP)",
+            author = "Google LLC",
+            licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
+            url = "https://github.com/google/ksp",
+        ),
+        OpenSourceEntry(
+            name = "Firebase Android SDK",
+            author = "Google LLC",
+            licence = "Apache License 2.0",
+            licenceUrl = APACHE_2_URL,
+            url = "https://github.com/firebase/firebase-android-sdk",
+        ),
+        OpenSourceEntry(
             name = "Amiri Arabic Typeface",
             author = "Khaled Hosny & Contributors",
             licence = "SIL Open Font License 1.1",
@@ -248,6 +269,27 @@ fun LegalScreen(
             licence = "SIL Open Font License 1.1",
             licenceUrl = SIL_OFL_URL,
             url = "https://fonts.google.com/specimen/Plus+Jakarta+Sans",
+        ),
+        OpenSourceEntry(
+            name = "Inter Typeface",
+            author = "Rasmus Andersson",
+            licence = "SIL Open Font License 1.1",
+            licenceUrl = SIL_OFL_URL,
+            url = "https://fonts.google.com/specimen/Inter",
+        ),
+        OpenSourceEntry(
+            name = "Merriweather Typeface",
+            author = "Sorkin Type",
+            licence = "SIL Open Font License 1.1",
+            licenceUrl = SIL_OFL_URL,
+            url = "https://fonts.google.com/specimen/Merriweather",
+        ),
+        OpenSourceEntry(
+            name = "Nunito Typeface",
+            author = "Vernon Adams, Cyreal & Jacques Le Bailly",
+            licence = "SIL Open Font License 1.1",
+            licenceUrl = SIL_OFL_URL,
+            url = "https://fonts.google.com/specimen/Nunito",
         ),
     )
 
@@ -425,12 +467,20 @@ fun LegalScreen(
                             color = palette.secondaryText,
                         )
                         Text(
-                            text = "This application is licensed under the Islamic Software License - Copyleft (ISL-C), Version 1.2 — a source-available, ethically restricted copyleft software license. It is not certified by the OSI or FSF as an open-source license.",
+                            text = DhikrTranslations.ui(
+                                "legal_app_license_summary",
+                                language,
+                                "This application is licensed under the Islamic Software License - Copyleft (ISL-C), Version 1.2 — a source-available, ethically restricted copyleft software license. It is not certified by the OSI or FSF as an open-source license.",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.secondaryText,
                         )
                         Text(
-                            text = "You may use, copy, modify, and distribute this software subject to the Ethical Use Restrictions in Sections 4 and 5 and the copyleft obligations in Section 3.5. This software is provided \"AS IS\", without warranty of any kind.",
+                            text = DhikrTranslations.ui(
+                                "legal_app_license_terms_note",
+                                language,
+                                "You may use, copy, modify, and distribute this software subject to the Ethical Use Restrictions in Sections 4 and 5 and the copyleft obligations in Section 3.5. This software is provided \"AS IS\", without warranty of any kind.",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.mutedText,
                         )
@@ -448,7 +498,7 @@ fun LegalScreen(
                                 .testTag("legal_view_app_license_button"),
                         ) {
                             Text(
-                                text = "View Full License",
+                                text = DhikrTranslations.ui("legal_view_full_license", language, "View Full License"),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             )
                         }

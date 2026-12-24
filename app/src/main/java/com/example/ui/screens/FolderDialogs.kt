@@ -504,10 +504,12 @@ fun AddDhikrToFolderDialog(
             if (q.isEmpty()) return@filter true
             val title = DhikrTranslations.titleFor(item.id, lang, item.title).lowercase()
             val trans = DhikrTranslations.translationFor(item.id, lang, item.translation).lowercase()
+            val localizedRef = DhikrTranslations.referenceFor(item.reference, lang).lowercase()
             title.contains(q) ||
                 item.title.lowercase().contains(q) ||
                 item.arabic.contains(q) ||
                 item.reference.lowercase().contains(q) ||
+                localizedRef.contains(q) ||
                 trans.contains(q)
         }
     }
@@ -771,7 +773,7 @@ private fun AddDhikrToFolderBody(
                                 )
                                 Text(
                                     text = "$catBadge · ${item.targetCount}×" +
-                                        if (item.reference.isNotBlank()) " · ${item.reference}" else "",
+                                        if (item.reference.isNotBlank()) " · ${DhikrTranslations.referenceFor(item.reference, lang)}" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.mutedText,
                                     maxLines = 1,

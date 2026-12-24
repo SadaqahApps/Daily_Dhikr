@@ -393,12 +393,12 @@ fun OpenDuaSettingsSection(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = OpenDuaConstants.ATTRIBUTION_TEXT,
+                        text = DhikrTranslations.ui("legal_audio_attr", lang, OpenDuaConstants.ATTRIBUTION_TEXT),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.primaryText,
                     )
                     Text(
-                        text = OpenDuaConstants.LICENCE_TEXT,
+                        text = DhikrTranslations.ui("audio_attr_licence", lang, OpenDuaConstants.LICENCE_TEXT),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.secondaryText,
                     )

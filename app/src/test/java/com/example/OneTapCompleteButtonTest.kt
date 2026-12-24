@@ -62,14 +62,18 @@ class OneTapCompleteButtonTest {
             }
         }
 
-        composeRule.onNodeWithTag("reader_complete_button").assertIsDisplayed()
+        val beforeBounds = composeRule.onNodeWithTag("reader_complete_button").assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
         composeRule.onNodeWithText("Tap to Complete").assertIsDisplayed()
+        org.junit.Assert.assertEquals(beforeBounds.width, beforeBounds.height, 1f)
 
         composeRule.onNodeWithTag("reader_complete_button").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("reader_complete_button").assertIsDisplayed()
+        val afterBounds = composeRule.onNodeWithTag("reader_complete_button").assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
         composeRule.onNodeWithText("Completed").assertIsDisplayed()
+        org.junit.Assert.assertEquals(afterBounds.width, afterBounds.height, 1f)
     }
 
     @Test

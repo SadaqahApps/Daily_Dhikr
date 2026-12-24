@@ -831,7 +831,7 @@ fun ManageDhikrRowCard(
                             append(" · $assignedLabel")
                         }
                         if (item.reference.isNotBlank()) {
-                            append(" · ${item.reference}")
+                            append(" · ${DhikrTranslations.referenceFor(item.reference, lang)}")
                         }
                     }
                     AutoSizeText(

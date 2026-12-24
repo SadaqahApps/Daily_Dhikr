@@ -202,14 +202,33 @@ fun DhikrReaderScreen(
     }
     fun progressKeyFor(item: DhikrItem, prayer: SalahPrayer = selectedSalahPrayer): String =
         if (isSalahTabbedView) BuiltInAfterSalah.progressKey(prayer, item.id) else item.id
-    val initialIndex = remember(route.initialDhikrId, items) {
-        if (route.initialDhikrId != null) {
-            items.indexOfFirst { it.id == route.initialDhikrId }.coerceAtLeast(0)
-        } else {
-            0
+    val shouldAutoResume = route.initialDhikrId == null &&
+        !route.bookmarksOnly &&
+        route.folderId == null &&
+        hisnulCategory == null &&
+        (route.category == DhikrCategory.MORNING ||
+            route.category == DhikrCategory.EVENING ||
+            route.category == DhikrCategory.BEDTIME ||
+            isSalahTabbedView)
+
+    fun firstIncompleteIndex(list: List<DhikrItem>, prayer: SalahPrayer = selectedSalahPrayer): Int {
+        val idx = list.indexOfFirst { !state.isCompleted(it, progressKeyFor(it, prayer)) }
+        return if (idx >= 0) idx else 0
+    }
+
+    val initialIndex = remember(route) {
+        when {
+            route.initialDhikrId != null ->
+                items.indexOfFirst { it.id == route.initialDhikrId }.coerceAtLeast(0)
+            shouldAutoResume -> firstIncompleteIndex(items, selectedSalahPrayer)
+            else -> 0
         }
     }
     var currentIndex by remember(route) { mutableIntStateOf(initialIndex) }
+    var hasAppliedInitialResume by remember(route) {
+        mutableStateOf(!shouldAutoResume || state.progressByDhikrId.isNotEmpty())
+    }
+    var pendingTabScroll by remember(route) { mutableStateOf(false) }
     if (currentIndex >= items.size && items.isNotEmpty()) {
         currentIndex = items.lastIndex
     }
@@ -226,16 +245,39 @@ fun DhikrReaderScreen(
         pageCount = { items.size.coerceAtLeast(1) },
     )
 
+    // After switching Salah tabs, scroll immediately once the new prayer's pageCount is active
+    LaunchedEffect(selectedSalahPrayer, items, pendingTabScroll) {
+        if (pendingTabScroll && items.isNotEmpty()) {
+            pendingTabScroll = false
+            val target = currentIndex.coerceIn(0, items.lastIndex)
+            pagerState.scrollToPage(target)
+        }
+    }
+
+    // If Room progress arrived right after entering the reader, jump once to the first incomplete item
+    LaunchedEffect(state.progressByDhikrId, items) {
+        if (!hasAppliedInitialResume && state.progressByDhikrId.isNotEmpty() && items.isNotEmpty()) {
+            hasAppliedInitialResume = true
+            if (pagerState.currentPage == 0 && !pagerState.isScrollInProgress && !isScrubbingDots) {
+                val targetIdx = firstIncompleteIndex(items, selectedSalahPrayer)
+                if (targetIdx != currentIndex) {
+                    currentIndex = targetIdx
+                    pagerState.scrollToPage(targetIdx)
+                }
+            }
+        }
+    }
+
     // Keep currentIndex synced with HorizontalPager swipes
     LaunchedEffect(pagerState.currentPage, isScrubbingDots) {
-        if (!isScrubbingDots && items.isNotEmpty() && pagerState.currentPage != currentIndex) {
+        if (!pendingTabScroll && !isScrubbingDots && items.isNotEmpty() && pagerState.currentPage != currentIndex) {
             currentIndex = pagerState.currentPage.coerceIn(0, items.lastIndex)
         }
     }
 
     // Keep pager synced when currentIndex changes programmatically (Tap dot / Next / Prev / Auto-advance / Play All)
     LaunchedEffect(currentIndex, isScrubbingDots) {
-        if (isScrubbingDots || items.isEmpty()) return@LaunchedEffect
+        if (pendingTabScroll || isScrubbingDots || items.isEmpty()) return@LaunchedEffect
         val target = currentIndex.coerceIn(0, items.lastIndex)
         if (pagerState.currentPage != target) {
             pagerState.animateScrollToPage(target)
@@ -493,9 +535,15 @@ fun DhikrReaderScreen(
                         selected = isSelected,
                         onClick = {
                             if (selectedSalahPrayer != prayer) {
+                                val nextItems = state.settings.orderedItems(
+                                    BuiltInAfterSalah.orderKey(prayer),
+                                    BuiltInAfterSalah.itemsFor(prayer, rawItems),
+                                )
+                                val resumeIdx = firstIncompleteIndex(nextItems, prayer)
+                                hasAppliedInitialResume = true
+                                pendingTabScroll = true
                                 selectedSalahPrayer = prayer
-                                currentIndex = 0
-                                scope.launch { pagerState.scrollToPage(0) }
+                                currentIndex = resumeIdx
                             }
                         },
                         modifier = Modifier
@@ -583,14 +631,21 @@ fun DhikrReaderScreen(
             }
         }
 
-        // Celebration banner when a streak session finishes
-        AnimatedVisibility(visible = state.sessionCompletedBanner == route.category) {
+        // Celebration banner when a Morning/Evening/Bedtime or After Salah prayer session finishes
+        val showRegularBanner = !isSalahTabbedView && state.sessionCompletedBanner == route.category
+        val showSalahBanner = isSalahTabbedView && state.salahCompletedBanner == selectedSalahPrayer
+        AnimatedVisibility(visible = showRegularBanner || showSalahBanner) {
+            val bannerAccent = if (showSalahBanner) {
+                salahStreakColor(selectedSalahPrayer, palette.isLightContainer)
+            } else {
+                palette.streakMorning
+            }
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 containerColor = palette.cardBgElevated,
-                borderColor = palette.streakMorning,
+                borderColor = bannerAccent,
                 contentPadding = PaddingValues(14.dp),
             ) {
                 Row(
@@ -601,12 +656,16 @@ fun DhikrReaderScreen(
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
-                        tint = palette.streakMorning,
+                        tint = bannerAccent,
                     )
                     Column(modifier = Modifier.weight(1f)) {
-                        val catShort = DhikrTranslations.ui("cat_${route.category.id}", lang, route.category.shortTitle)
+                        val completedLabel = if (showSalahBanner) {
+                            DhikrTranslations.ui(selectedSalahPrayer.titleKey, lang, selectedSalahPrayer.defaultTitle)
+                        } else {
+                            DhikrTranslations.ui("cat_${route.category.id}", lang, route.category.shortTitle)
+                        }
                         AutoSizeText(
-                            text = DhikrTranslations.uiFormat("session_complete_title", lang, "MashaAllah! {0} complete", catShort),
+                            text = DhikrTranslations.uiFormat("session_complete_title", lang, "MashaAllah! {0} complete", completedLabel),
                             style = MaterialTheme.typography.titleMedium,
                             color = palette.primaryText,
                             maxLines = 2,
@@ -616,7 +675,7 @@ fun DhikrReaderScreen(
                     TextButton(onClick = onDismissBanner) {
                         AutoSizeText(
                             text = DhikrTranslations.ui("ok", lang, "OK"),
-                            color = palette.streakMorning,
+                            color = bannerAccent,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         )
                     }

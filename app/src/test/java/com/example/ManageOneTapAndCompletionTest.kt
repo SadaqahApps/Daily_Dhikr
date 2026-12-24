@@ -9,11 +9,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.ProgressEntity
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppSettings
+import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.BuiltInDhikrs
 import com.example.data.model.DhikrCategory
 import com.example.data.model.DhikrPeriod
+import com.example.data.model.SalahPrayer
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.navigation.AppRoute
 import com.example.ui.screens.DhikrReaderScreen
@@ -356,5 +359,146 @@ class ManageOneTapAndCompletionTest {
         // Check both beginning and ending phrase of the French instruction are rendered
         composeRule.onNodeWithText("compter sur leurs doigts", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("décochez l’élément puis appuyez sur Appliquer.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `tahlil 10x or 100x benefits omit default word across english and all translations`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        DhikrTranslations.init(context)
+        val tahlil = BuiltInDhikrs.byId("m_la_ilaha_10")!!
+        assertTrue(tahlil.benefits.startsWith("10×:"))
+        assertTrue(!tahlil.benefits.contains("default", ignoreCase = true))
+
+        AppLanguage.entries.filter { it != AppLanguage.ENGLISH }.forEach { lang ->
+            val localized = DhikrTranslations.benefitsFor(tahlil.id, lang, tahlil.benefits)
+            assertTrue(
+                "Expected no parenthetical default label for ${lang.name}: $localized",
+                !Regex("^[0-9۰-۹০-৯]+×\\s*\\([^)]+\\)\\s*:").containsMatchIn(localized),
+            )
+        }
+    }
+
+    @Test
+    fun `after salah displays prayer completion banner matching morning format only for completed prayer`() {
+        val fajrFirst = BuiltInAfterSalah.itemsFor(SalahPrayer.FAJR).first()
+        composeRule.setContent {
+            DailyDhikrTheme(period = DhikrPeriod.MORNING, isDay = true) {
+                DhikrReaderScreen(
+                    route = AppRoute.Reader(
+                        category = DhikrCategory.AFTER_SALAH,
+                        initialDhikrId = fajrFirst.id,
+                    ),
+                    state = MainUiState(salahCompletedBanner = SalahPrayer.FAJR),
+                    onBack = {},
+                    onIncrement = {},
+                    onResetSingle = {},
+                    onResetSession = {},
+                    onToggleBookmark = {},
+                    onDismissBanner = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("MashaAllah! Fajr complete").assertIsDisplayed()
+        // Switching to Dhuhr tab should hide Fajr's completion banner
+        composeRule.onNodeWithTag("salah_tab_dhuhr").performClick()
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText("MashaAllah! Fajr complete").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `resume jumps to first incomplete card even when later cards are completed and continues sequentially`() {
+        val morning = BuiltInDhikrs.byCategory(DhikrCategory.MORNING)
+        val completedIndices = setOf(0, 1, 2, 6, 7, 8) // 1,2,3,7,8,9 completed; 4,5,6 incomplete
+        val progressMap = completedIndices.associate { idx ->
+            val item = morning[idx]
+            item.id to ProgressEntity(
+                dateKey = "2026-12-24",
+                dhikrId = item.id,
+                categoryId = DhikrCategory.MORNING.id,
+                currentCount = item.targetCount,
+                targetCount = item.targetCount,
+                completed = true,
+            )
+        }
+
+        composeRule.setContent {
+            DailyDhikrTheme(period = DhikrPeriod.MORNING, isDay = true) {
+                DhikrReaderScreen(
+                    route = AppRoute.Reader(category = DhikrCategory.MORNING),
+                    state = MainUiState(progressByDhikrId = progressMap),
+                    onBack = {},
+                    onIncrement = {},
+                    onResetSingle = {},
+                    onResetSession = {},
+                    onToggleBookmark = {},
+                    onDismissBanner = {},
+                )
+            }
+        }
+
+        // Should land directly on card 4 (index 3), NOT card 1
+        composeRule.onNodeWithText("4 of ${morning.size}").assertIsDisplayed()
+    }
+
+    @Test
+    fun `after salah tab switch resumes on first incomplete card for each prayer`() {
+        val dhuhrItems = BuiltInAfterSalah.itemsFor(SalahPrayer.DHUHR)
+        val fajrItems = BuiltInAfterSalah.itemsFor(SalahPrayer.FAJR)
+        val progressMap = buildMap {
+            setOf(0, 1, 2, 6).filter { it < fajrItems.size }.forEach { idx ->
+                val item = fajrItems[idx]
+                val key = BuiltInAfterSalah.progressKey(SalahPrayer.FAJR, item.id)
+                put(
+                    key,
+                    ProgressEntity(
+                        dateKey = "2026-12-24",
+                        dhikrId = key,
+                        categoryId = DhikrCategory.AFTER_SALAH.id,
+                        currentCount = item.targetCount,
+                        targetCount = item.targetCount,
+                        completed = true,
+                    ),
+                )
+            }
+            setOf(0, 1).filter { it < dhuhrItems.size }.forEach { idx ->
+                val item = dhuhrItems[idx]
+                val key = BuiltInAfterSalah.progressKey(SalahPrayer.DHUHR, item.id)
+                put(
+                    key,
+                    ProgressEntity(
+                        dateKey = "2026-12-24",
+                        dhikrId = key,
+                        categoryId = DhikrCategory.AFTER_SALAH.id,
+                        currentCount = item.targetCount,
+                        targetCount = item.targetCount,
+                        completed = true,
+                    ),
+                )
+            }
+        }
+
+        composeRule.setContent {
+            DailyDhikrTheme(period = DhikrPeriod.MORNING, isDay = true) {
+                DhikrReaderScreen(
+                    route = AppRoute.Reader(category = DhikrCategory.AFTER_SALAH),
+                    state = MainUiState(progressByDhikrId = progressMap),
+                    onBack = {},
+                    onIncrement = {},
+                    onResetSingle = {},
+                    onResetSession = {},
+                    onToggleBookmark = {},
+                    onDismissBanner = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("salah_tab_fajr").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("4 of ${fajrItems.size}").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("salah_tab_dhuhr").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("3 of ${dhuhrItems.size}").assertIsDisplayed()
     }
 }

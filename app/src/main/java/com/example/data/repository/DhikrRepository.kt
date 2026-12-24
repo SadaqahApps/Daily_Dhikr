@@ -394,6 +394,16 @@ class DhikrRepository(
         dao.resetProgressForSuffix(dateKey, DhikrCategory.AFTER_SALAH.id, "%__${prayer.id}")
     }
 
+    suspend fun isSalahPrayerCompleteSync(dateKey: String, prayer: SalahPrayer): Boolean {
+        val currentSettings = preferences.current()
+        val activeBase = BuiltInAfterSalah.items.filterNot { currentSettings.disabledDhikrIds.contains(it.id) }
+        val prayerItems = BuiltInAfterSalah.itemsFor(prayer, activeBase)
+        if (prayerItems.isEmpty()) return false
+        val progressList = dao.getProgressForCategorySync(dateKey, DhikrCategory.AFTER_SALAH.id)
+            .associateBy { it.dhikrId }
+        return prayerItems.all { progressList[BuiltInAfterSalah.progressKey(prayer, it.id)]?.completed == true }
+    }
+
     suspend fun getDhikrByIdSync(dhikrId: String): DhikrItem? {
         BuiltInDhikrs.byId(dhikrId)?.let { return it }
         if (dhikrId.startsWith(CUSTOM_PREFIX)) {

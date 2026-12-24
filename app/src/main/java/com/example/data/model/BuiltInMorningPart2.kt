@@ -254,7 +254,7 @@ object BuiltInMorningPart2 {
                 WordMeaning("عَلَى كُلِّ شَيْءٍ", "'ala kulli shay'in", "over all things"),
                 WordMeaning("قَدِيرٌ", "qadir", "omnipotent"),
             ),
-            benefits = "10× (Default): Grants the reward of freeing four slaves from the descendants of Ismail, writes good deeds, erases sins, and guards against Shaytan. (Sahih al-Bukhari 6404, Sahih Muslim 2693)\n\n100×: Equals freeing ten slaves, writes 100 good deeds, erases 100 sins, and protects from Shaytan until evening. No one brings anything better on the Day of Judgment except one who recited more. (Sahih al-Bukhari 3293, Sahih Muslim 2691)",
+            benefits = "10×: Grants the reward of freeing four slaves from the descendants of Ismail, writes good deeds, erases sins, and guards against Shaytan. (Sahih al-Bukhari 6404, Sahih Muslim 2693)\n\n100×: Equals freeing ten slaves, writes 100 good deeds, erases 100 sins, and protects from Shaytan until evening. No one brings anything better on the Day of Judgment except one who recited more. (Sahih al-Bukhari 3293, Sahih Muslim 2691)",
             reference = "Sahih al-Bukhari 6404, 3293 · Sahih Muslim 2693, 2691",
             targetCount = 10,
             orderIndex = 20,

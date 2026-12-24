@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppPreferences
 import com.example.data.model.AppLanguage
 import com.example.data.model.DhikrCategory
+import com.example.data.search.AdhkarSearchEngine
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.navigation.AppRoute
 import com.example.ui.tour.GuidedTourSection
@@ -152,7 +153,7 @@ class GuidedTourTest {
     }
 
     @Test
-    fun `viewmodel traverses 4 major sections forward and backward without persisting demo edits`() {
+    fun `viewmodel traverses 5 major sections forward and backward without persisting demo edits`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val rawPrefs = app.getSharedPreferences("daily_dhikr_prefs", Context.MODE_PRIVATE)
         rawPrefs.edit().clear().commit()
@@ -167,7 +168,7 @@ class GuidedTourTest {
         val s1 = vm.guidedTourState.value
         assertTrue(s1.isActive)
         assertTrue(s1.isManualReplay)
-        assertEquals(4, s1.totalSections)
+        assertEquals(5, s1.totalSections)
         assertEquals(GuidedTourSection.MORNING_ADHKAR, s1.currentSection)
         assertTrue(s1.isFirstSection)
         assertEquals(AppRoute.Home, vm.currentRoute.value)
@@ -186,25 +187,41 @@ class GuidedTourTest {
         vm.navigateTourSubRoute(AppRoute.ManageDhikr(DhikrCategory.MORNING))
         assertEquals(AppRoute.ManageDhikr(DhikrCategory.MORNING), vm.currentRoute.value)
 
-        // Section 3 (Custom Folders & Dhikr)
+        // Section 3 (Custom Folders & Dhikr): starts on Home -> Collections
         vm.nextTourStep()
         assertEquals(GuidedTourSection.CUSTOM_FOLDERS_DHIKR, vm.guidedTourState.value.currentSection)
+        assertEquals(AppRoute.Home, vm.currentRoute.value)
+        vm.navigateTourSubRoute(AppRoute.Collections)
         assertEquals(AppRoute.Collections, vm.currentRoute.value)
 
-        // Section 4 (Bookmarks)
+        // Section 4 (Bookmarks): starts on Home -> Bookmarks
         vm.nextTourStep()
         val s4 = vm.guidedTourState.value
         assertEquals(GuidedTourSection.BOOKMARKS, s4.currentSection)
-        assertTrue(s4.isLastSection)
+        assertFalse(s4.isLastSection)
+        assertEquals(AppRoute.Home, vm.currentRoute.value)
+        vm.navigateTourSubRoute(AppRoute.Bookmarks)
         assertEquals(AppRoute.Bookmarks, vm.currentRoute.value)
 
-        // Back cleanly returns from Section 4 to Section 3
-        vm.previousTourStep()
-        assertEquals(GuidedTourSection.CUSTOM_FOLDERS_DHIKR, vm.guidedTourState.value.currentSection)
-        assertEquals(AppRoute.Collections, vm.currentRoute.value)
-
-        // Advance back to Section 4 and Finish -> returns to Home and leaves data pristine
+        // Section 5 (Search Adhkar): starts on Home -> More Adhkar -> Search Results
         vm.nextTourStep()
+        val s5 = vm.guidedTourState.value
+        assertEquals(GuidedTourSection.SEARCH_ADHKAR, s5.currentSection)
+        assertTrue(s5.isLastSection)
+        assertEquals(AppRoute.Home, vm.currentRoute.value)
+        vm.navigateTourSubRoute(AppRoute.MoreAdhkar)
+        assertEquals(AppRoute.MoreAdhkar, vm.currentRoute.value)
+        vm.navigateTourSubRoute(AppRoute.AdhkarSearchResults("forgiveness"))
+        assertEquals(AppRoute.AdhkarSearchResults("forgiveness"), vm.currentRoute.value)
+
+        // Back cleanly returns from Section 5 to Section 4 (on Home)
+        vm.previousTourStep()
+        assertEquals(GuidedTourSection.BOOKMARKS, vm.guidedTourState.value.currentSection)
+        assertEquals(AppRoute.Home, vm.currentRoute.value)
+
+        // Advance back to Section 5 and Finish -> returns to Home and leaves data pristine
+        vm.nextTourStep()
+        assertEquals(GuidedTourSection.SEARCH_ADHKAR, vm.guidedTourState.value.currentSection)
         vm.finishGuidedTour(installedVer)
         assertFalse(vm.guidedTourState.value.isActive)
         assertEquals(AppRoute.Home, vm.currentRoute.value)
@@ -214,6 +231,139 @@ class GuidedTourTest {
         assertTrue(vm.uiState.value.settings.oneTapCompleteDhikrIds.isEmpty())
         assertEquals(10, vm.uiState.value.settings.morningTahlilTargetCount)
         assertFalse(AppPreferences(app).shouldAutoShowGuidedTour(installedVer))
+    }
+
+    @Test
+    fun `tour demo inputs and search UI keys are translated across all languages and match real adhkar`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        DhikrTranslations.init(app)
+        DhikrTranslations.preloadAllLanguagePacks()
+
+        val requiredUiKeys = listOf(
+            // 11 previously missing UI keys
+            "subfolders_header_fmt",
+            "dhikrs_in_folder_fmt",
+            "field_folders_multi",
+            "root_folder_label",
+            "search_adhkar_hint",
+            "search_results_title",
+            "search_found_none",
+            "search_found_one",
+            "search_found_fmt",
+            "search_btn",
+            "clear_search",
+            // 7 new 5th-section guided tour keys
+            "tour_section_search_title",
+            "tour_search_nav_caption",
+            "tour_search_word_caption",
+            "tour_search_results_caption",
+            "tour_search_phrase_caption",
+            "tour_demo_search_word",
+            "tour_demo_search_phrase",
+            // Custom folders, bookmarks nav captions & custom dhikr demo keys
+            "tour_custom_nav_caption",
+            "tour_bookmarks_nav_caption",
+            "tour_demo_folder_name",
+            "tour_demo_subfolder_name",
+            "tour_demo_custom_title",
+            // Collections, FolderDetail, FolderDialogs & Tour button/label keys
+            "add_dhikr",
+            "add_existing_btn",
+            "new_custom_short",
+            "new_folder",
+            "new_subfolder",
+            "recite_all",
+            "folder_empty_body_v2",
+            "in_folders_fmt",
+            "assign_folders_title",
+            "add_existing_dhikr_title",
+            "search_dhikrs_hint",
+            "no_matching_dhikrs",
+            "done_btn",
+            "delete_btn",
+            "delete_folder_title",
+            "delete_folder_msg",
+            "delete_folder_nested_msg",
+            "subfolder_count_one_fmt",
+            "subfolder_count_fmt",
+            "parent_folder_label",
+            "include_in_streak_label",
+            "streak_on_hint",
+            "streak_off_hint",
+            "assign_daily_list",
+            "none_label",
+            "msg_removed_from_folders",
+            "msg_saved_to_folders_fmt",
+            "searching_all_languages",
+            "search_no_matches_title",
+            // Reciter localization keys
+            "reciter_name",
+            "reciter_initials",
+            "legal_audio_attr",
+        )
+
+        val missingKeys = mutableListOf<String>()
+        val untranslatedKeys = mutableListOf<String>()
+        val searchFailures = mutableListOf<String>()
+
+        val enDemoWord = app.getString(R.string.tour_demo_search_word)
+        val enDemoPhrase = app.getString(R.string.tour_demo_search_phrase)
+        val enWordResults = AdhkarSearchEngine.search(enDemoWord, AppLanguage.ENGLISH)
+        val enPhraseResults = AdhkarSearchEngine.search("\"$enDemoPhrase\"", AppLanguage.ENGLISH)
+        if (enWordResults.isEmpty()) {
+            searchFailures.add("en word='$enDemoWord' -> 0 results")
+        }
+        if (enPhraseResults.isEmpty()) {
+            searchFailures.add("en phrase='\"$enDemoPhrase\"' -> 0 results")
+        }
+
+        val sentinel = "__MISSING__"
+        for (lang in AppLanguage.entries.filter { it != AppLanguage.ENGLISH }) {
+            for (key in requiredUiKeys) {
+                val value = DhikrTranslations.ui(key, lang, sentinel)
+                if (value == sentinel || value.isBlank()) {
+                    missingKeys.add("${lang.code}.$key")
+                } else {
+                    val resId = app.resources.getIdentifier(key, "string", app.packageName)
+                    if (resId != 0 && value == app.getString(resId)) {
+                        untranslatedKeys.add("${lang.code}.$key='$value'")
+                    }
+                }
+            }
+
+            // Ensure Collections & Tour buttons do not fall back to English literals
+            assertTrue("${lang.code} add_dhikr != English", DhikrTranslations.ui("add_dhikr", lang, sentinel) != "Add Dhikr")
+            assertTrue("${lang.code} add_existing_btn != English", DhikrTranslations.ui("add_existing_btn", lang, sentinel) != "Add Dhikrs")
+            assertTrue("${lang.code} new_custom_short != English", DhikrTranslations.ui("new_custom_short", lang, sentinel) != "New Custom")
+
+            val demoWord = DhikrTranslations.ui("tour_demo_search_word", lang, enDemoWord)
+            val demoPhrase = DhikrTranslations.ui("tour_demo_search_phrase", lang, enDemoPhrase)
+            val wordResults = AdhkarSearchEngine.search(demoWord, lang)
+            val phraseResults = AdhkarSearchEngine.search("\"$demoPhrase\"", lang)
+            if (wordResults.isEmpty()) {
+                searchFailures.add("${lang.code} word='$demoWord' -> 0 results")
+            }
+            if (phraseResults.isEmpty()) {
+                searchFailures.add("${lang.code} phrase='\"$demoPhrase\"' -> 0 results")
+            }
+        }
+
+        // Verify reciter name/initials follow each language's alphabet / orthography
+        assertEquals("محمد جمعة", DhikrTranslations.ui("reciter_name", AppLanguage.ARABIC, sentinel))
+        assertEquals("محمد جمعه", DhikrTranslations.ui("reciter_name", AppLanguage.FARSI, sentinel))
+        assertEquals("محمد جمعہ", DhikrTranslations.ui("reciter_name", AppLanguage.URDU, sentinel))
+        assertEquals("محمد جمعه", DhikrTranslations.ui("reciter_name", AppLanguage.PASHTO, sentinel))
+        assertEquals("মুহাম্মদ জুমাহ", DhikrTranslations.ui("reciter_name", AppLanguage.BENGALI, sentinel))
+        assertEquals("Мухаммад Джума", DhikrTranslations.ui("reciter_name", AppLanguage.RUSSIAN, sentinel))
+        assertEquals("Muhammed Cuma", DhikrTranslations.ui("reciter_name", AppLanguage.TURKISH, sentinel))
+        assertEquals("Muxammad Jumah", DhikrTranslations.ui("reciter_name", AppLanguage.SOMALI, sentinel))
+        assertEquals("Muhammed Džuma", DhikrTranslations.ui("reciter_name", AppLanguage.BOSNIAN, sentinel))
+        assertEquals("МД", DhikrTranslations.ui("reciter_initials", AppLanguage.RUSSIAN, sentinel))
+        assertEquals("MC", DhikrTranslations.ui("reciter_initials", AppLanguage.TURKISH, sentinel))
+
+        assertTrue("Missing UI keys in translations: $missingKeys", missingKeys.isEmpty())
+        assertTrue("Untranslated UI keys matching English: $untranslatedKeys", untranslatedKeys.isEmpty())
+        assertTrue("Tour demo search queries returning 0 results: $searchFailures", searchFailures.isEmpty())
     }
 }
 
@@ -237,7 +387,7 @@ class GuidedTourUiTest {
     val ruleChain: RuleChain = RuleChain.outerRule(clearPrefsRule).around(activityRule)
 
     @Test
-    fun `guided tour traverses all 4 sections with Back disabled on first, overlay-only dot drag, and Finish returning Home`() {
+    fun `guided tour traverses all 5 sections with Back disabled on first, overlay-only dot drag, and Finish returning Home`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertNotNull(context.getDrawable(R.drawable.ic_guided_tour_hand))
 
@@ -324,27 +474,40 @@ class GuidedTourUiTest {
         }
         activityRule.onNodeWithTag("guided_tour_prev_button").assertIsEnabled()
 
-        // Next -> Section 3 (Custom Folders & Dhikr): displays underlying real Collections screen
+        // Next -> Section 3 (Custom Folders & Dhikr): starts on Home -> taps Custom & collections -> displays Collections screen
         activityRule.onNodeWithTag("guided_tour_next_button").performClick()
+        activityRule.waitUntil(timeoutMillis = 5_000) {
+            activityRule.onAllNodesWithTag("more_collections").fetchSemanticsNodes().isNotEmpty()
+        }
         activityRule.waitUntil(timeoutMillis = 5_000) {
             activityRule.onAllNodesWithTag("new_folder_button").fetchSemanticsNodes().isNotEmpty()
         }
         activityRule.onNodeWithTag("guided_tour_prev_button").assertIsEnabled()
 
-        // Next -> Section 4 (Bookmarks): displays Bookmarks screen + "Finish" button
+        // Next -> Section 4 (Bookmarks): starts on Home -> taps Bookmarked dhikrs -> displays Bookmarks screen + "Next" button
         activityRule.onNodeWithTag("guided_tour_next_button").performClick()
         activityRule.waitUntil(timeoutMillis = 5_000) {
+            activityRule.onAllNodesWithTag("more_bookmarks").fetchSemanticsNodes().isNotEmpty()
+        }
+        activityRule.waitUntil(timeoutMillis = 5_000) {
             activityRule.onAllNodesWithTag("bookmarks_category_dropdown").fetchSemanticsNodes().isNotEmpty() &&
+                activityRule.onAllNodesWithText("Next").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Next -> Section 5 (Search Adhkar): starts on Home screen + "Finish" button
+        activityRule.onNodeWithTag("guided_tour_next_button").performClick()
+        activityRule.waitUntil(timeoutMillis = 5_000) {
+            activityRule.onAllNodesWithText("Search Adhkar").fetchSemanticsNodes().isNotEmpty() &&
                 activityRule.onAllNodesWithText("Finish").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Back -> cleanly returns from Section 4 to Section 3 (Collections)
+        // Back -> cleanly returns from Section 5 to Section 4 (starts on Home and enters Bookmarks)
         activityRule.onNodeWithTag("guided_tour_prev_button").performClick()
         activityRule.waitUntil(timeoutMillis = 5_000) {
-            activityRule.onAllNodesWithTag("new_folder_button").fetchSemanticsNodes().isNotEmpty()
+            activityRule.onAllNodesWithTag("bookmarks_category_dropdown").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Next back to Section 4 -> Finish
+        // Next back to Section 5 -> Finish
         activityRule.onNodeWithTag("guided_tour_next_button").performClick()
         activityRule.waitUntil(timeoutMillis = 5_000) {
             activityRule.onAllNodesWithText("Finish").fetchSemanticsNodes().isNotEmpty()
@@ -378,8 +541,8 @@ class GuidedTourUiTest {
         assertTrue(activityRule.onAllNodesWithText("Passer").fetchSemanticsNodes().isNotEmpty())
         assertTrue(activityRule.onAllNodesWithText("Retour").fetchSemanticsNodes().isNotEmpty())
 
-        // Advancing to Section 4 shows French "Terminer" ("Finish")
-        repeat(3) {
+        // Advancing to Section 5 shows French "Terminer" ("Finish")
+        repeat(4) {
             activityRule.onNodeWithTag("guided_tour_next_button").performClick()
             activityRule.waitForIdle()
         }
@@ -499,8 +662,42 @@ class GuidedTourUiTest {
                 sawFullCategoryDropdownMenu,
             )
 
-            // Finish tour and confirm zero persistent user preferences/bookmarks were modified
+            // Advance to Section 5 (Search Adhkar): verify Home -> More Adhkar -> word search -> Search Results -> quoted "phrase" search
+            activityRule.onNodeWithTag("guided_tour_next_button").performClick()
+            var sawMoreAdhkarSearch = false
+            var sawWordResultsTotal = false
+            var sawPhraseResultsQuery = false
+            var searchElapsed = 0L
+            while (searchElapsed < 14_000L && !(sawMoreAdhkarSearch && sawWordResultsTotal && sawPhraseResultsQuery)) {
+                activityRule.mainClock.advanceTimeBy(150L)
+                activityRule.waitForIdle()
+                searchElapsed += 150L
+                if (activityRule.onAllNodesWithTag("more_adhkar_search_input").fetchSemanticsNodes().isNotEmpty() &&
+                    activityRule.onAllNodesWithTag("tour_sim_search_bar").fetchSemanticsNodes().isNotEmpty()
+                ) {
+                    sawMoreAdhkarSearch = true
+                }
+                if (sawMoreAdhkarSearch &&
+                    activityRule.onAllNodesWithTag("search_results_total_count").fetchSemanticsNodes().isNotEmpty()
+                ) {
+                    sawWordResultsTotal = true
+                }
+                if (sawWordResultsTotal &&
+                    activityRule.onAllNodesWithText("\"my Lord\"", substring = true).fetchSemanticsNodes().isNotEmpty()
+                ) {
+                    sawPhraseResultsQuery = true
+                }
+            }
+            assertTrue("Expected Section 5 More Adhkar screen & tour_sim_search_bar", sawMoreAdhkarSearch)
+            assertTrue("Expected Section 5 Search Results total count", sawWordResultsTotal)
+            assertTrue("Expected Section 5 quoted \"my Lord\" phrase search on Search Results", sawPhraseResultsQuery)
+            assertTrue(
+                "Expected Section 5 Search Adhkar title and Finish button",
+                activityRule.onAllNodesWithText("Search Adhkar").fetchSemanticsNodes().isNotEmpty() &&
+                    activityRule.onAllNodesWithText("Finish").fetchSemanticsNodes().isNotEmpty(),
+            )
             activityRule.onNode(hasText("Finish")).performClick()
+            activityRule.mainClock.advanceTimeBy(150L)
             activityRule.waitForIdle()
             val prefs = AppPreferences(context)
             assertEquals(10, prefs.current().morningTahlilTargetCount)
@@ -646,24 +843,18 @@ class GuidedTourHandAlignmentTest {
             assertFingertipHitsTarget("manage_tahlil_target_100", maxAdvanceMs = 6_000L, centerTolPx = centerTolPx)
             assertFingertipHitsTarget("manage_one_tap_button", maxAdvanceMs = 6_000L, centerTolPx = centerTolPx)
 
-            // Section 3 (Custom Folders & Dhikr): Collections new_folder_button center
+            // Section 3 (Custom Folders & Dhikr): Home more_collections -> Collections new_folder_button
             activityRule.onNodeWithTag("guided_tour_next_button").performClick()
             activityRule.mainClock.advanceTimeBy(300L)
             activityRule.waitForIdle()
-            assertTrue(
-                "Expected Collections new_folder_button on Section 3",
-                activityRule.onAllNodesWithTag("new_folder_button").fetchSemanticsNodes().isNotEmpty(),
-            )
-            assertFingertipHitsTarget("new_folder_button", maxAdvanceMs = 3_500L, centerTolPx = centerTolPx)
+            assertFingertipHitsTarget("more_collections", maxAdvanceMs = 4_000L, centerTolPx = centerTolPx)
+            assertFingertipHitsTarget("new_folder_button", maxAdvanceMs = 5_000L, centerTolPx = centerTolPx)
 
-            // Section 4 (Bookmarks): Bookmarks dropdown center
+            // Section 4 (Bookmarks): Home more_bookmarks -> Bookmarks dropdown center
             activityRule.onNodeWithTag("guided_tour_next_button").performClick()
             activityRule.mainClock.advanceTimeBy(300L)
             activityRule.waitForIdle()
-            assertTrue(
-                "Expected Bookmarks dropdown on Section 4",
-                activityRule.onAllNodesWithTag("bookmarks_category_dropdown").fetchSemanticsNodes().isNotEmpty(),
-            )
+            assertFingertipHitsTarget("more_bookmarks", maxAdvanceMs = 4_000L, centerTolPx = centerTolPx)
             assertFingertipHitsTarget("bookmarks_category_dropdown", maxAdvanceMs = 5_000L, centerTolPx = centerTolPx)
         } finally {
             activityRule.mainClock.autoAdvance = true
@@ -701,11 +892,13 @@ class GuidedTourHandAlignmentTest {
                 activityRule.mainClock.advanceTimeBy(300L)
                 activityRule.waitForIdle()
             }
-            assertFingertipHitsTarget("new_folder_button", maxAdvanceMs = 3_500L, centerTolPx = centerTolPx)
+            assertFingertipHitsTarget("more_collections", maxAdvanceMs = 4_000L, centerTolPx = centerTolPx)
+            assertFingertipHitsTarget("new_folder_button", maxAdvanceMs = 5_000L, centerTolPx = centerTolPx)
 
             activityRule.onNodeWithTag("guided_tour_next_button").performClick()
             activityRule.mainClock.advanceTimeBy(300L)
             activityRule.waitForIdle()
+            assertFingertipHitsTarget("more_bookmarks", maxAdvanceMs = 4_000L, centerTolPx = centerTolPx)
             assertFingertipHitsTarget("bookmarks_category_dropdown", maxAdvanceMs = 5_000L, centerTolPx = centerTolPx)
         } finally {
             activityRule.mainClock.autoAdvance = true
@@ -741,13 +934,14 @@ class GuidedTourHandAlignmentTest {
             assertFingertipHitsTarget("settings_manage_dhikr_card", maxAdvanceMs = 3_000L, centerTolPx = centerTolPx)
             assertFingertipHitsTarget("manage_drag_handle_m_la_ilaha_10", maxAdvanceMs = 7_500L, centerTolPx = centerTolPx)
 
-            // Section 4 RTL: Bookmarks dropdown center
+            // Section 4 RTL: Home more_bookmarks -> Bookmarks dropdown center
             activityRule.onNodeWithTag("guided_tour_next_button").performClick()
             activityRule.mainClock.advanceTimeBy(200L)
             activityRule.waitForIdle()
             activityRule.onNodeWithTag("guided_tour_next_button").performClick()
             activityRule.mainClock.advanceTimeBy(200L)
             activityRule.waitForIdle()
+            assertFingertipHitsTarget("more_bookmarks", maxAdvanceMs = 4_000L, centerTolPx = centerTolPx)
             assertFingertipHitsTarget("bookmarks_category_dropdown", maxAdvanceMs = 5_000L, centerTolPx = centerTolPx)
         } finally {
             activityRule.mainClock.autoAdvance = true

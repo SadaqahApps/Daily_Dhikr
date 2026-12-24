@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Crescent Moon -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.08,3.9A8.5,8.5 0 1,0 18.08,17.39A7.3,7.3 0 1,1 14.08,3.9Z" />
+
+    <!-- 8-pointed Islamic Khatim Star with central geometric opening -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M14,7.6L14.78,9.31L16.55,8.65L15.89,10.42L17.6,11.2L15.89,11.98L16.55,13.75L14.78,13.09L14,14.8L13.22,13.09L11.45,13.75L12.11,11.98L10.4,11.2L12.11,10.42L11.45,8.65L13.22,9.31Z M14,10.15A1.05,1.05 0 1,0 14,12.25A1.05,1.05 0 1,0 14,10.15Z" />
+
+    <!-- 3 Dhikr Prayer Beads along lower crescent curve -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.3,18.95A1.15,1.15 0 1,0 8.3,21.25A1.15,1.15 0 1,0 8.3,18.95Z M11.2,20.15A1.15,1.15 0 1,0 11.2,22.45A1.15,1.15 0 1,0 11.2,20.15Z M14.1,19.25A1.15,1.15 0 1,0 14.1,21.55A1.15,1.15 0 1,0 14.1,19.25Z" />
+</vector>

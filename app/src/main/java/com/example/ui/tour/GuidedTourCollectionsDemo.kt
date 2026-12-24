@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,8 +33,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.AppLanguage
@@ -78,11 +81,13 @@ fun CollectionsFoldersTourDemo(
     rootWidthPx: Float,
     rootHeightPx: Float,
     overlayOrigin: Offset = Offset.Zero,
+    onNavigateSubRoute: (com.example.ui.navigation.AppRoute) -> Unit = {},
 ) {
     val palette = LocalDhikrPalette.current
     val density = LocalDensity.current
     val padPx = with(density) { 8.dp.toPx() }
 
+    var onCollectionsScreen by remember(runToken) { mutableStateOf(false) }
     var phase by remember(runToken) { mutableStateOf(CollectionsSubPhase.CREATE_FOLDER) }
     var showFolderDialog by remember(runToken) { mutableStateOf(false) }
     var folderDialogTitle by remember(runToken) { mutableStateOf("") }
@@ -110,6 +115,11 @@ fun CollectionsFoldersTourDemo(
     var simCustomDialogCardRect by remember(runToken) { mutableStateOf<Rect?>(null) }
     var simCustomSaveBtnRect by remember(runToken) { mutableStateOf<Rect?>(null) }
 
+    val navCaption = DhikrTranslations.ui(
+        "tour_custom_nav_caption",
+        lang,
+        stringResource(R.string.tour_custom_nav_caption),
+    )
     val folderCaption = DhikrTranslations.ui(
         "tour_custom_folder_caption",
         lang,
@@ -148,11 +158,12 @@ fun CollectionsFoldersTourDemo(
         demoPickerDhikrs.firstOrNull { it.id == "m_sayyid_istighfar" } ?: demoPickerDhikrs.first()
     }
 
-    LaunchedEffect(runToken, lang.isRtl) {
+    LaunchedEffect(runToken, lang) {
         driver.resetVisuals()
 
         while (true) {
             // Reset temporary visual state at start of each loop
+            onCollectionsScreen = false
             showFolderDialog = false
             typedName = ""
             folderCreated = false
@@ -165,6 +176,21 @@ fun CollectionsFoldersTourDemo(
             customTitleTyped = ""
             customArabicTyped = ""
             customDhikrAdded = false
+
+            // ── 3.0: Start on Home -> Tap Custom & collections ───────────────
+            onNavigateSubRoute(com.example.ui.navigation.AppRoute.Home)
+            driver.preferCardAtTop = true
+            driver.captionText = navCaption
+            val homeCollectionsBounds = awaitSettledRect(timeoutMs = 2000L, settleDelayMs = 48L) {
+                registry.boundsFor(GuidedTourTargetId.HOME_COLLECTIONS)
+            } ?: Rect(rootWidthPx * 0.05f, rootHeightPx * 0.72f, rootWidthPx * 0.95f, rootHeightPx * 0.82f)
+            driver.spotlightRect = homeCollectionsBounds.padded(padPx, rootWidthPx, rootHeightPx)
+            driver.spotlightCornerDp = 18f
+            delay(650L)
+            driver.performTap(homeCollectionsBounds.center)
+
+            onNavigateSubRoute(com.example.ui.navigation.AppRoute.Collections)
+            onCollectionsScreen = true
 
             // ── 3A: Creating a Folder ────────────────────────────────────────
             phase = CollectionsSubPhase.CREATE_FOLDER
@@ -372,6 +398,10 @@ fun CollectionsFoldersTourDemo(
         ((rootHeightPx - anchorBottomLocalY) * 0.62f).coerceAtLeast(220f).toDp()
     }
 
+    if (onCollectionsScreen) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+    ) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
@@ -631,5 +661,7 @@ fun CollectionsFoldersTourDemo(
                 },
             )
         }
+    }
+    }
     }
 }

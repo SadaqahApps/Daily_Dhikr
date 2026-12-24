@@ -1,23 +1,3 @@
-/*
- * SPDX-License-Identifier: LicenseRef-ISL-C-1.2
- *
- * Copyright (c) 2026 SadaqahApps
- *
- * Licensed under the Islamic Software License - Copyleft (ISL-C), Version 1.2
- * (the "License"). You may use, copy, modify, merge, publish, distribute,
- * sublicense, and sell copies of this Software, for commercial or
- * non-commercial purposes, subject to the Ethical Use Restrictions in
- * Sections 4 and 5 of the License and the copyleft obligations in Section
- * 3.5, which require any derivative work you distribute to be licensed
- * under ISL-C 1.2 (or a later version) with Corresponding Source made
- * available.
- *
- * You may obtain a copy of the License at:
- *
- *   https://islamiclicense.org/licenses
- *
- * This Software is provided "AS IS", without warranty of any kind.
- */
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler

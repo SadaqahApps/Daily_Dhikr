@@ -93,6 +93,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -264,7 +265,7 @@ fun DhikrCardContent(
                                 }
                                 if (item.reference.isNotBlank()) {
                                     appendLine()
-                                    append("— ${item.reference}")
+                                    append("— ${DhikrTranslations.referenceFor(item.reference, lang)}")
                                 }
                             }
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -591,8 +592,11 @@ fun DhikrCardContent(
 
             if (item.reference.isNotBlank()) {
                 val srcLabel = remember(lang) { DhikrTranslations.ui("source_label", lang, "Source") }
+                val localizedRef = remember(item.reference, lang) {
+                    DhikrTranslations.referenceFor(item.reference, lang)
+                }
                 Text(
-                    text = "$srcLabel: ${item.reference}",
+                    text = "$srcLabel: $localizedRef",
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.mutedText,
                 )
@@ -641,14 +645,16 @@ fun DhikrCardContent(
                             color = palette.divider.copy(alpha = 0.72f),
                             modifier = Modifier.align(Alignment.TopCenter),
                         )
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = if (showCounter) Arrangement.SpaceBetween else Arrangement.Center,
-                            ) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val footerWidth = maxWidth
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = if (showCounter) Arrangement.SpaceBetween else Arrangement.Center,
+                                ) {
                                 // Left: Benefits & Virtues pop-up trigger
                                 if (item.benefits.isNotBlank()) {
                                     Surface(
@@ -685,8 +691,11 @@ fun DhikrCardContent(
                                         }
                                     }
                                 } else if (item.reference.isNotBlank()) {
+                                    val localizedRef = remember(item.reference, lang) {
+                                        DhikrTranslations.referenceFor(item.reference, lang)
+                                    }
                                     AutoSizeText(
-                                        text = item.reference,
+                                        text = localizedRef,
                                         style = MaterialTheme.typography.labelMedium,
                                         color = palette.mutedText,
                                         maxLines = 2,
@@ -726,51 +735,74 @@ fun DhikrCardContent(
                                         }
 
                                         if (useOneTapComplete) {
+                                            val isCompactCircle = footerWidth < 330.dp
+                                            val circleSize = if (isCompactCircle) 58.dp else 64.dp
                                             Surface(
                                                 onClick = onIncrementTap,
-                                                shape = RoundedCornerShape(18.dp),
-                                                color = if (isDone) palette.accent else Color.Transparent,
-                                                border = if (isDone) null else BorderStroke(1.25.dp, palette.accent.copy(alpha = 0.55f)),
+                                                shape = CircleShape,
+                                                color = if (isDone) palette.accent else palette.accent.copy(alpha = 0.08f),
+                                                border = if (isDone) null else BorderStroke(1.5.dp, palette.accent.copy(alpha = 0.6f)),
                                                 modifier = Modifier
-                                                    .heightIn(min = 52.dp)
                                                     .minimumInteractiveComponentSize()
+                                                    .size(circleSize)
                                                     .tourTarget(GuidedTourTargetId.READER_COUNTER, enabled = isCurrentPage)
                                                     .testTag("reader_complete_button"),
                                             ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = if (isCompactCircle) 5.dp else 6.dp, vertical = 4.dp),
                                                 ) {
                                                     if (isDone) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Check,
-                                                            contentDescription = null,
-                                                            tint = palette.onAccent,
-                                                            modifier = Modifier.size(20.dp),
+                                                        Column(
+                                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                                            verticalArrangement = Arrangement.Center,
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Check,
+                                                                contentDescription = null,
+                                                                tint = palette.onAccent,
+                                                                modifier = Modifier.size(if (isCompactCircle) 16.dp else 18.dp),
+                                                            )
+                                                            AutoSizeText(
+                                                                text = DhikrTranslations.ui("completed_btn", lang, stringResource(R.string.completed_btn)),
+                                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    fontSize = if (isCompactCircle) 8.sp else 8.5.sp,
+                                                                    lineHeight = if (isCompactCircle) 8.5.sp else 9.sp,
+                                                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                                ),
+                                                                color = palette.onAccent,
+                                                                maxLines = 2,
+                                                                textAlign = TextAlign.Center,
+                                                                minFontSize = 5.5.sp,
+                                                                stepSp = 0.25f,
+                                                            )
+                                                        }
+                                                    } else {
+                                                        AutoSizeText(
+                                                            text = DhikrTranslations.ui("tap_to_complete_btn", lang, stringResource(R.string.tap_to_complete_btn)),
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                fontSize = if (isCompactCircle) 9.sp else 9.5.sp,
+                                                                lineHeight = if (isCompactCircle) 9.5.sp else 10.sp,
+                                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                                            ),
+                                                            color = palette.primaryText,
+                                                            maxLines = 3,
+                                                            textAlign = TextAlign.Center,
+                                                            minFontSize = 5.5.sp,
+                                                            stepSp = 0.25f,
                                                         )
                                                     }
-                                                    AutoSizeText(
-                                                        text = if (isDone) {
-                                                            DhikrTranslations.ui("completed_btn", lang, stringResource(R.string.completed_btn))
-                                                        } else {
-                                                            DhikrTranslations.ui("tap_to_complete_btn", lang, stringResource(R.string.tap_to_complete_btn))
-                                                        },
-                                                        style = MaterialTheme.typography.labelLarge.copy(
-                                                            fontWeight = if (isDone) FontWeight.Bold else FontWeight.SemiBold,
-                                                        ),
-                                                        color = if (isDone) palette.onAccent else palette.primaryText,
-                                                        maxLines = 2,
-                                                        textAlign = TextAlign.Center,
-                                                        minFontSize = 9.sp,
-                                                    )
                                                 }
                                             }
                                         } else {
                                             Surface(
                                                 onClick = onIncrementTap,
                                                 shape = CircleShape,
-                                                color = if (isDone) palette.accent.copy(alpha = 0.22f) else palette.accent.copy(alpha = 0.12f),
+                                                color = if (isDone) palette.accent else palette.accent.copy(alpha = 0.12f),
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
                                                     .tourTarget(GuidedTourTargetId.READER_COUNTER, enabled = isCurrentPage)
@@ -780,7 +812,7 @@ fun DhikrCardContent(
                                                     progress = (currentCount.toFloat() / item.targetCount.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
                                                     size = 64.dp,
                                                     strokeWidth = 4.dp,
-                                                    trackColor = palette.trackColor,
+                                                    trackColor = if (isDone) palette.accent else palette.trackColor,
                                                     progressColor = palette.accent,
                                                 ) {
                                                     Column(
@@ -792,13 +824,13 @@ fun DhikrCardContent(
                                                             Icon(
                                                                 imageVector = Icons.Rounded.Check,
                                                                 contentDescription = DhikrTranslations.ui("done", lang, "Done"),
-                                                                tint = palette.accent,
+                                                                tint = palette.onAccent,
                                                                 modifier = Modifier.size(22.dp),
                                                             )
                                                             AutoSizeText(
                                                                 text = "$currentCount/${item.targetCount}",
-                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                                color = palette.accent,
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                color = palette.onAccent,
                                                                 maxLines = 1,
                                                                 minFontSize = 7.sp,
                                                             )
@@ -825,6 +857,7 @@ fun DhikrCardContent(
                                                 }
                                             }
                                         }
+                                    }
                                     }
                                 }
                             }

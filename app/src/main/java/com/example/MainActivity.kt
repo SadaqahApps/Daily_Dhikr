@@ -1,23 +1,3 @@
-/*
- * SPDX-License-Identifier: LicenseRef-ISL-C-1.2
- *
- * Copyright (c) 2026 SadaqahApps
- *
- * Licensed under the Islamic Software License - Copyleft (ISL-C), Version 1.2
- * (the "License"). You may use, copy, modify, merge, publish, distribute,
- * sublicense, and sell copies of this Software, for commercial or
- * non-commercial purposes, subject to the Ethical Use Restrictions in
- * Sections 4 and 5 of the License and the copyleft obligations in Section
- * 3.5, which require any derivative work you distribute to be licensed
- * under ISL-C 1.2 (or a later version) with Corresponding Source made
- * available.
- *
- * You may obtain a copy of the License at:
- *
- *   https://islamiclicense.org/licenses
- *
- * This Software is provided "AS IS", without warranty of any kind.
- */
 package com.example
 
 import android.content.Intent
@@ -71,6 +51,8 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LanguageSettingsScreen
 import com.example.ui.screens.LegalScreen
 import com.example.ui.screens.ManageDhikrScreen
+import com.example.data.search.SearchCategoryKind
+import com.example.ui.screens.AdhkarSearchResultsScreen
 import com.example.ui.screens.MoreAdhkarScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StreakHistoryScreen
@@ -140,6 +122,7 @@ class MainActivity : ComponentActivity() {
                 is AppRoute.FolderDetail,
                 is AppRoute.ManageDhikr,
                 is AppRoute.MoreAdhkar,
+                is AppRoute.AdhkarSearchResults,
                 -> FontTargetPage.COLLECTIONS
                 is AppRoute.StreakHistory,
                 is AppRoute.Achievements,
@@ -244,6 +227,54 @@ class MainActivity : ComponentActivity() {
                                             )
                                         )
                                     }
+                                },
+                                onSearch = { query ->
+                                    viewModel.navigateTo(AppRoute.AdhkarSearchResults(query))
+                                },
+                            )
+
+                            is AppRoute.AdhkarSearchResults -> AdhkarSearchResultsScreen(
+                                initialQuery = current.query,
+                                state = state,
+                                onBack = { viewModel.navigateBack() },
+                                onOpenResult = { result ->
+                                    val targetRoute = when (result.categoryKind) {
+                                        SearchCategoryKind.MORNING -> {
+                                            if (result.item.isCustom) {
+                                                AppRoute.Reader(category = DhikrCategory.CUSTOM, initialDhikrId = result.item.id)
+                                            } else {
+                                                AppRoute.Reader(category = DhikrCategory.MORNING, initialDhikrId = result.item.id)
+                                            }
+                                        }
+                                        SearchCategoryKind.EVENING -> {
+                                            if (result.item.isCustom) {
+                                                AppRoute.Reader(category = DhikrCategory.CUSTOM, initialDhikrId = result.item.id)
+                                            } else {
+                                                AppRoute.Reader(category = DhikrCategory.EVENING, initialDhikrId = result.item.id)
+                                            }
+                                        }
+                                        SearchCategoryKind.BEDTIME -> {
+                                            if (result.item.isCustom) {
+                                                AppRoute.Reader(category = DhikrCategory.CUSTOM, initialDhikrId = result.item.id)
+                                            } else {
+                                                AppRoute.Reader(category = DhikrCategory.BEDTIME, initialDhikrId = result.item.id)
+                                            }
+                                        }
+                                        SearchCategoryKind.AFTER_SALAH -> AppRoute.Reader(
+                                            category = DhikrCategory.AFTER_SALAH,
+                                            initialDhikrId = result.item.id,
+                                        )
+                                        SearchCategoryKind.HISNUL -> AppRoute.Reader(
+                                            category = DhikrCategory.CUSTOM,
+                                            initialDhikrId = result.item.id,
+                                            hisnulCategoryId = result.hisnulCategory?.id,
+                                        )
+                                        SearchCategoryKind.CUSTOM -> AppRoute.Reader(
+                                            category = DhikrCategory.CUSTOM,
+                                            initialDhikrId = result.item.id,
+                                        )
+                                    }
+                                    viewModel.navigateTo(targetRoute)
                                 },
                             )
 

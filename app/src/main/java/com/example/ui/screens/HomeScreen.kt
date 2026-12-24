@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -106,10 +108,33 @@ fun HomeScreen(
     }
 
     val lang = state.settings.selectedLanguage
+    val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
+    var scrolledForTourMoreAdhkar by remember { mutableStateOf(false) }
     LaunchedEffect(activeTourTarget) {
-        if (activeTourTarget == GuidedTourTargetId.HOME_START_DAILY) {
-            listState.animateScrollToItem(0)
+        when (activeTourTarget) {
+            GuidedTourTargetId.HOME_START_DAILY -> {
+                scrolledForTourMoreAdhkar = false
+                listState.animateScrollToItem(0)
+            }
+            GuidedTourTargetId.HOME_MORE_ADHKAR,
+            GuidedTourTargetId.HOME_COLLECTIONS,
+            GuidedTourTargetId.HOME_BOOKMARKS,
+            -> {
+                scrolledForTourMoreAdhkar = true
+                listState.animateScrollToItem(5)
+            }
+            null -> {
+                if (scrolledForTourMoreAdhkar) {
+                    scrolledForTourMoreAdhkar = false
+                    focusManager.clearFocus(force = true)
+                    listState.scrollToItem(0)
+                    delay(220L)
+                    focusManager.clearFocus(force = true)
+                    listState.scrollToItem(0)
+                }
+            }
+            else -> Unit
         }
     }
 
@@ -944,6 +969,7 @@ private fun MoreDhikrSection(
                     ),
                     iconTint = palette.streakEvening,
                     testTag = "more_adhkar_categories",
+                    modifier = Modifier.tourTarget(GuidedTourTargetId.HOME_MORE_ADHKAR),
                     onClick = onMoreAdhkar,
                 )
                 HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
@@ -960,6 +986,7 @@ private fun MoreDhikrSection(
                         },
                         iconTint = palette.accent,
                         testTag = "more_bookmarks",
+                        modifier = Modifier.tourTarget(GuidedTourTargetId.HOME_BOOKMARKS),
                         onClick = onBookmarks,
                     )
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 16.dp))
@@ -975,6 +1002,7 @@ private fun MoreDhikrSection(
                         ),
                         iconTint = palette.streakBedtime,
                         testTag = "more_collections",
+                        modifier = Modifier.tourTarget(GuidedTourTargetId.HOME_COLLECTIONS),
                         onClick = onCollections,
                     )
                 }
@@ -991,10 +1019,11 @@ private fun MoreRow(
     testTag: String,
     onClick: () -> Unit,
     iconTint: Color? = null,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalDhikrPalette.current
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)

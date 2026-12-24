@@ -169,10 +169,10 @@ internal fun SidewaysScrollDotsMap(
     val latestOnScrubEnd by rememberUpdatedState(onScrubEnd)
     val latestProgressProvider by rememberUpdatedState(pagerProgressProvider)
 
-    val baseDotSize = if (items.size > 12) 10.dp else 8.dp
-    val dotSpacing = if (items.size > 12) 18.dp else 9.dp
+    val baseDotSize = if (items.size > 12) 5.dp else 6.dp
+    val dotSpacing = if (items.size > 12) 10.dp else 6.dp
     val activeWidth by animateDpAsState(
-        targetValue = if (items.size > 12) 26.dp else 20.dp,
+        targetValue = if (items.size > 12) 16.dp else 14.dp,
         label = "active_dot_width",
     )
 
@@ -444,12 +444,15 @@ fun BenefitsPopupCard(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (reference.isNotBlank()) {
+                    val localizedRef = remember(reference, lang) {
+                        DhikrTranslations.referenceFor(reference, lang)
+                    }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = palette.accent.copy(alpha = 0.14f),
                     ) {
                         Text(
-                            text = "${DhikrTranslations.ui("source_label", lang, "Source")}: $reference",
+                            text = "${DhikrTranslations.ui("source_label", lang, "Source")}: $localizedRef",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                             color = palette.accent,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

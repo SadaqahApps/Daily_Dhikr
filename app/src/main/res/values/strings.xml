@@ -52,10 +52,12 @@
     <string name="tour_manage_count_caption">Choose the repetition count that suits you.</string>
     <string name="tour_manage_one_tap_caption">Tap here to open the 1-tap complete setup popup.</string>
     <string name="tour_manage_tap_counter_caption">Pick a category, check the dhikr you want for 1-tap complete (unchecked stay tap count), then tap Apply.</string>
+    <string name="tour_custom_nav_caption">Open Custom &amp; collections from the Home screen to manage folders and custom dhikr.</string>
     <string name="tour_custom_folder_caption">Create folders to organise your personal adhkar.</string>
     <string name="tour_custom_subfolder_caption">Create subfolders to organise your adhkar further.</string>
     <string name="tour_custom_preset_caption">Add existing adhkar to your personal folders.</string>
     <string name="tour_custom_create_caption">Create and organise your own custom dhikr.</string>
+    <string name="tour_bookmarks_nav_caption">Open Bookmarked dhikrs from the Home screen to view your saved adhkar.</string>
     <string name="tour_bookmarks_intro_caption">View all your bookmarked adhkar in one place.</string>
     <string name="tour_bookmarks_filter_caption">Use the dropdown to find bookmarks in each category.</string>
     <string name="tour_hand_cd">Animated pointing hand indicator</string>
@@ -79,6 +81,13 @@
     <string name="tour_demo_folder_name">Daily Reflections</string>
     <string name="tour_demo_subfolder_name">Before Work</string>
     <string name="tour_demo_custom_title">Dua for Goodness</string>
+    <string name="tour_section_search_title">Search Adhkar</string>
+    <string name="tour_search_nav_caption">Open More Adhkar from the Home screen to access search.</string>
+    <string name="tour_search_word_caption">Type a word or topic in any language to search all adhkar.</string>
+    <string name="tour_search_results_caption">Results show the total found at the top, with the category for each dhikr.</string>
+    <string name="tour_search_phrase_caption">Put an exact phrase in quotes to match only adhkar with that exact phrase.</string>
+    <string name="tour_demo_search_word">forgiveness</string>
+    <string name="tour_demo_search_phrase">my Lord</string>
     <string name="reorder_moved_up">Moved up in order</string>
     <string name="new_subfolder">New Subfolder</string>
     <string name="subfolder_badge">Subfolder</string>

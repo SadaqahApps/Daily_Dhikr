@@ -151,7 +151,13 @@ fun PlayAllSessionBar(
                         minFontSize = 9.5.sp,
                     )
                     AutoSizeText(
-                        text = DhikrTranslations.uiFormat("recordings_count", lang, "{0} recordings · {1}", playableCount, OpenDuaConstants.RECITER_NAME),
+                        text = DhikrTranslations.uiFormat(
+                            "recordings_count",
+                            lang,
+                            "{0} recordings · {1}",
+                            playableCount,
+                            DhikrTranslations.ui("reciter_name", lang, OpenDuaConstants.RECITER_NAME),
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.secondaryText,
                         maxLines = 1,

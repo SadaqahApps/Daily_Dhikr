@@ -77,6 +77,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -125,6 +126,7 @@ fun GuidedTourOverlay(
         val section = tourState.currentSection ?: return@AnimatedVisibility
         val palette = LocalDhikrPalette.current
         val density = LocalDensity.current
+        val focusManager = LocalFocusManager.current
         val driver = remember(tourState.sectionIndex, tourState.runToken) { TourDemoDriver() }
 
         DisposableEffect(section, tourState.runToken) {
@@ -259,6 +261,7 @@ fun GuidedTourOverlay(
                     rootWidthPx = rootWidthPx,
                     rootHeightPx = rootHeightPx,
                     overlayOrigin = overlayOrigin,
+                    onNavigateSubRoute = onNavigateSubRoute,
                 )
 
                 GuidedTourSection.BOOKMARKS -> BookmarksTourDemo(
@@ -269,6 +272,18 @@ fun GuidedTourOverlay(
                     rootWidthPx = rootWidthPx,
                     rootHeightPx = rootHeightPx,
                     overlayOrigin = overlayOrigin,
+                    onNavigateSubRoute = onNavigateSubRoute,
+                )
+
+                GuidedTourSection.SEARCH_ADHKAR -> SearchAdhkarTourDemo(
+                    runToken = tourState.runToken,
+                    driver = driver,
+                    registry = registry,
+                    lang = lang,
+                    rootWidthPx = rootWidthPx,
+                    rootHeightPx = rootHeightPx,
+                    overlayOrigin = overlayOrigin,
+                    onNavigateSubRoute = onNavigateSubRoute,
                 )
             }
 
@@ -434,6 +449,7 @@ fun GuidedTourOverlay(
 
                                 TextButton(
                                     onClick = {
+                                        focusManager.clearFocus(force = true)
                                         onStopDemoAudio()
                                         onSkip()
                                     },
@@ -526,7 +542,14 @@ fun GuidedTourOverlay(
                                     }
 
                                     Button(
-                                        onClick = { if (tourState.isLastSection) onFinish() else onNext() },
+                                        onClick = {
+                                            if (tourState.isLastSection) {
+                                                focusManager.clearFocus(force = true)
+                                                onFinish()
+                                            } else {
+                                                onNext()
+                                            }
+                                        },
                                         shape = RoundedCornerShape(50),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = palette.accent,

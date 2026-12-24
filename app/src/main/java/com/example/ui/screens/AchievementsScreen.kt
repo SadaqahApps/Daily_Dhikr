@@ -17,9 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -28,31 +26,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.DirectionsWalk
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Grain
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mosque
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,28 +44,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.TimeSchedule
 import com.example.data.model.AppLanguage
-import com.example.data.model.StreakDay
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalDhikrPalette
 import com.example.ui.viewmodel.MainUiState
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 @Composable
 fun AchievementsScreen(
@@ -145,8 +116,13 @@ private fun AchievementsScaffold(
 
     val palette = LocalDhikrPalette.current
     val unlockedCount = remember(badges) { badges.count { it.unlocked } }
+    val sections = remember(badges) { badges.map { it.section }.distinct() }
+    val lockedLabel = remember(lang) { DhikrTranslations.ui("ach_locked", lang, "Locked") }
     var selectedBadge by remember { mutableStateOf<AchievementBadge?>(null) }
 
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (lang.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+    ) {
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
@@ -238,8 +214,8 @@ private fun AchievementsScaffold(
                 }
             }
 
-            // Categorized 3-column badge grids
-            AchievementSection.entries.forEach { section ->
+            // Categorized badge grids (only sections belonging to this awards screen)
+            sections.forEach { section ->
                 val sectionBadges = badges.filter { it.section == section }
                 val sectionUnlocked = sectionBadges.count { it.unlocked }
                 item(key = section.name) {
@@ -251,14 +227,24 @@ private fun AchievementsScaffold(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AutoSizeText(
-                                text = DhikrTranslations.ui(section.titleKey, lang, section.fallbackTitle),
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = palette.primaryText,
-                                maxLines = 1,
-                                minFontSize = 12.sp,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                AutoSizeText(
+                                    text = DhikrTranslations.ui(section.titleKey, lang, section.fallbackTitle),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.primaryText,
+                                    maxLines = 1,
+                                    minFontSize = 12.sp,
+                                )
+                                if (section.subtitleKey.isNotBlank() || section.fallbackSubtitle.isNotBlank()) {
+                                    AutoSizeText(
+                                        text = DhikrTranslations.ui(section.subtitleKey, lang, section.fallbackSubtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.mutedText,
+                                        maxLines = 1,
+                                        minFontSize = 9.sp,
+                                    )
+                                }
+                            }
                             Spacer(Modifier.width(8.dp))
                             AutoSizeText(
                                 text = "$sectionUnlocked/${sectionBadges.size}",
@@ -289,6 +275,7 @@ private fun AchievementsScaffold(
                                         rowItems.forEach { badge ->
                                             AchievementBadgeCard(
                                                 badge = badge,
+                                                lockedContentDescription = lockedLabel,
                                                 onClick = { selectedBadge = badge },
                                                 modifier = Modifier.weight(1f),
                                             )
@@ -312,6 +299,7 @@ private fun AchievementsScaffold(
             lang = lang,
             onDismiss = { selectedBadge = null },
         )
+    }
     }
 }
 
@@ -432,6 +420,7 @@ private fun AchievementStatColumn(
 @Composable
 private fun AchievementBadgeCard(
     badge: AchievementBadge,
+    lockedContentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -440,7 +429,7 @@ private fun AchievementBadgeCard(
 
     Surface(
         modifier = modifier
-            .height(166.dp)
+            .height(178.dp)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .testTag("achievement_badge_${badge.id}"),
@@ -459,27 +448,43 @@ private fun AchievementBadgeCard(
                 icon = badge.icon,
                 unlocked = badge.unlocked,
                 accentColor = badge.accentTint,
-                size = 58.dp,
+                size = 66.dp,
+                badgeDrawableRes = badge.badgeDrawableRes,
+                lockedContentDescription = lockedContentDescription,
             )
 
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp),
-                contentAlignment = Alignment.Center,
+                    .height(38.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 AutoSizeText(
                     text = badge.title,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = 12.sp,
-                        lineHeight = 15.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                     ),
                     color = if (badge.unlocked) palette.primaryText else palette.secondaryText,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    maxLines = if (badge.subtitle.isNullOrBlank()) 2 else 1,
                     minFontSize = 8.5.sp,
                 )
+                if (!badge.subtitle.isNullOrBlank()) {
+                    AutoSizeText(
+                        text = badge.subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                        ),
+                        color = palette.mutedText,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        minFontSize = 7.5.sp,
+                    )
+                }
             }
 
             Column(

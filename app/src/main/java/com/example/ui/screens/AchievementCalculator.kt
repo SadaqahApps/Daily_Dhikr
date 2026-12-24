@@ -1,41 +1,13 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.annotation.DrawableRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Grain
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
@@ -43,57 +15,95 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.TimeSchedule
 import com.example.data.model.AppLanguage
 import com.example.data.model.StreakDay
 import com.example.data.translations.DhikrTranslations
-import com.example.ui.components.AutoSizeText
-import com.example.ui.components.GlassCard
-import com.example.ui.theme.LocalDhikrPalette
 import com.example.ui.viewmodel.MainUiState
-import kotlin.math.PI
-import kotlin.math.cos
+import java.util.Calendar
+import java.util.TimeZone
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
-internal enum class AchievementSection(val titleKey: String, val fallbackTitle: String) {
-    STARTER("ach_sec_starter", "Starter"),
-    CONSISTENCY("ach_sec_consistency", "Consistency"),
-    MILESTONES("ach_sec_milestones", "Milestones"),
-    SPECIAL("ach_sec_special", "Special"),
+internal enum class AchievementSection(
+    val titleKey: String,
+    val fallbackTitle: String,
+    val subtitleKey: String = "",
+    val fallbackSubtitle: String = "",
+) {
+    // Morning, Evening & Bedtime Dhikrs (5 sections, 34 badges)
+    DAILY_STARTER("ach_sec_daily_starter", "Starter & Early Steps", "ach_sub_meb", "Morning, Evening & Bedtime"),
+    DAILY_STREAKS("ach_sec_daily_streaks", "Daily Consistency Streaks", "ach_sub_consec_days", "Consecutive Days"),
+    DAILY_WEEKLY("ach_sec_daily_weekly", "Weekly Steadfastness", "ach_sub_consec_weeks", "Consecutive Weeks"),
+    DAILY_VOLUME("ach_sec_daily_volume", "Total Dhikr Count", "ach_sub_cum_volume", "Cumulative Volume"),
+    DAILY_SPECIAL("ach_sec_daily_special", "Special Habits & Challenges", "ach_sub_milestones_mastery", "Milestones & Mastery"),
+
+    // After Salah Awards (6 sections, 46 badges)
+    SALAH_STREAKS("ach_sec_salah_streaks", "Streak Progression", "ach_sub_consec_days", "Consecutive Days"),
+    SALAH_WEEKLY("ach_sec_salah_weekly", "Weekly Consistency", "ach_sub_consec_weeks", "Consecutive Weeks"),
+    SALAH_FULL_MASTERY("ach_sec_salah_full_mastery", "Daily Full Mastery", "ach_sub_all5_one_day", "All 5 Prayers in One Day"),
+    SALAH_INDIVIDUAL("ach_sec_salah_individual", "Individual Prayer Habit", "ach_sub_eg_fajr", "E.g., Fajr / Dawn"),
+    SALAH_VOLUME("ach_sec_salah_volume", "Total Dhikr Volume", "ach_sub_cum_count", "Cumulative Count"),
+    SALAH_FRIDAY("ach_sec_salah_friday", "Friday Blessings", "ach_sub_jumuah", "Jumu'ah"),
 }
+
+internal fun badgeDays(days: Int, lang: AppLanguage): String =
+    if (days == 1) {
+        DhikrTranslations.ui("ach_unit_day_one", lang, "1 Day")
+    } else {
+        DhikrTranslations.uiFormat("ach_unit_days_fmt", lang, "{0} Days", days)
+    }
+
+internal fun badgeWkShort(weeks: Int, lang: AppLanguage): String =
+    if (weeks == 1) {
+        DhikrTranslations.ui("ach_unit_wk_one", lang, "1 Wk")
+    } else {
+        DhikrTranslations.uiFormat("ach_unit_wks_fmt", lang, "{0} Wks", weeks)
+    }
+
+internal fun badgeWeeksFull(weeks: Int, lang: AppLanguage): String =
+    if (weeks == 1) {
+        DhikrTranslations.ui("ach_unit_week_one", lang, "1 Week")
+    } else {
+        DhikrTranslations.uiFormat("ach_unit_weeks_fmt", lang, "{0} Weeks", weeks)
+    }
+
+internal fun badgeMoShort(months: Int, lang: AppLanguage): String =
+    if (months == 1) {
+        DhikrTranslations.ui("ach_unit_mo_one", lang, "1 Mo")
+    } else {
+        DhikrTranslations.uiFormat("ach_unit_mos_fmt", lang, "{0} Mos", months)
+    }
+
+internal fun badgeMonthsFull(months: Int, lang: AppLanguage): String =
+    if (months == 1) {
+        DhikrTranslations.ui("ach_unit_month_one", lang, "1 Month")
+    } else {
+        DhikrTranslations.uiFormat("ach_unit_months_fmt", lang, "{0} Months", months)
+    }
+
+internal fun badgeYearOne(lang: AppLanguage): String =
+    DhikrTranslations.ui("ach_unit_year_one", lang, "1 Year")
+
+internal fun badgeTimes(times: Int, lang: AppLanguage): String =
+    if (times == 1) {
+        DhikrTranslations.ui("ach_unit_time_one", lang, "1 Time")
+    } else {
+        DhikrTranslations.uiFormat("ach_unit_times_fmt", lang, "{0} Times", times)
+    }
+
+internal fun badgeDhikrs(formattedCount: String, lang: AppLanguage): String =
+    DhikrTranslations.uiFormat("ach_unit_dhikrs_fmt", lang, "{0} Dhikrs", formattedCount)
+
+internal fun badgeFridays(fridays: Int, lang: AppLanguage): String =
+    if (fridays == 1) {
+        DhikrTranslations.ui("ach_unit_friday_one", lang, "1 Friday")
+    } else {
+        DhikrTranslations.uiFormat("ach_unit_fridays_fmt", lang, "{0} Fridays", fridays)
+    }
 
 internal data class AchievementBadge(
     val id: String,
@@ -104,10 +114,38 @@ internal data class AchievementBadge(
     val target: Int,
     val icon: ImageVector,
     val accentTint: Color,
+    @DrawableRes val badgeDrawableRes: Int? = null,
+    val subtitle: String? = null,
 ) {
     val unlocked: Boolean get() = current >= target
     val clampedCurrent: Int get() = min(current, target)
     val progress: Float get() = if (target > 0) (clampedCurrent.toFloat() / target.toFloat()).coerceIn(0f, 1f) else 0f
+}
+
+internal fun maxConsecutiveWeeks(dateKeys: Iterable<String>): Int {
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+    val weekIndices = dateKeys.mapNotNull { key ->
+        val cal = TimeSchedule.parseDateKey(key) ?: return@mapNotNull null
+        utc.clear()
+        utc.set(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH),
+        )
+        val epochDay = utc.timeInMillis / (24L * 60L * 60L * 1000L)
+        // Shift so Monday = 0 (1970-01-01 was Thursday)
+        Math.floorDiv(epochDay + 3L, 7L)
+    }.toSortedSet()
+
+    var longest = 0
+    var run = 0
+    var prev: Long? = null
+    for (wk in weekIndices) {
+        run = if (prev != null && wk == prev + 1L) run + 1 else 1
+        if (run > longest) longest = run
+        prev = wk
+    }
+    return longest
 }
 
 private fun maxConsecutiveRun(
@@ -155,151 +193,444 @@ private fun hasComeback(records: Map<String, StreakDay>): Boolean {
     return false
 }
 
+private object DailyTierColors {
+    val Bronze = Color(0xFFC8834B)
+    val Silver = Color(0xFFB8C0CC)
+    val Gold = Color(0xFFE5B84B)
+    val Emerald = Color(0xFF47B881)
+    val Sapphire = Color(0xFF5A9CF0)
+    val Amethyst = Color(0xFFB07CE8)
+    val RoyalPurple = Color(0xFFA070D8)
+    val Ruby = Color(0xFFD65A64)
+    val ImperialGold = Color(0xFFF0C95A)
+}
+
 internal fun computeAchievements(state: MainUiState, lang: AppLanguage): List<AchievementBadge> {
     val stats = state.streakStats
     val totalDhikrs = state.totalCompletedDhikrs
     val longestStreak = stats.longestStreakDays
-    val activeDays = state.streakRecords.values.count { it.anyDone }
+    val longestWeeks = maxConsecutiveWeeks(
+        state.streakRecords.values.filter { it.anyDone }.map { it.dateKey },
+    )
     val longestPerfectRun = maxConsecutiveRun(state.streakRecords) { it.allThreeDone }
     val comeback = hasComeback(state.streakRecords)
 
+    fun streakDesc(days: Int): String =
+        if (days == 1) {
+            DhikrTranslations.ui("ach_d_daily_streak_1", lang, "Maintain a daily dhikr streak for 1 day.")
+        } else {
+            DhikrTranslations.uiFormat("ach_d_daily_streak_fmt", lang, "Maintain a daily dhikr streak for {0} consecutive days.", days)
+        }
+
+    fun weekDesc(weeks: Int): String =
+        if (weeks == 1) {
+            DhikrTranslations.ui("ach_d_daily_week_1", lang, "Complete at least one daily dhikr session for 1 week.")
+        } else {
+            DhikrTranslations.uiFormat("ach_d_daily_week_fmt", lang, "Stay consistent with daily dhikr for {0} consecutive weeks.", weeks)
+        }
+
+    fun volDesc(formattedCount: String): String =
+        DhikrTranslations.uiFormat("ach_d_daily_vol_fmt", lang, "Complete {0} Morning, Evening, or Bedtime dhikr entries.", formattedCount)
+
     return listOf(
-        // Starter (3)
+        // Row 1: Starter & Early Steps (4)
         AchievementBadge(
             id = "first_steps",
-            section = AchievementSection.STARTER,
-            title = DhikrTranslations.ui("ach_first_steps_t", lang, "First steps"),
-            description = DhikrTranslations.ui("ach_first_steps_d", lang, "Complete your first dhikr or daily remembrance session."),
+            section = AchievementSection.DAILY_STARTER,
+            title = DhikrTranslations.ui("ach_first_steps_t", lang, "First Steps"),
+            subtitle = badgeTimes(1, lang),
+            description = DhikrTranslations.ui("ach_d_first_meb", lang, "Complete your first Morning, Evening, or Bedtime dhikr."),
             current = if (totalDhikrs >= 1 || stats.totalSessionsCompleted >= 1) 1 else 0,
             target = 1,
-            icon = Icons.Rounded.DirectionsWalk,
-            accentTint = Color(0xFFC8B47E),
+            icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+            accentTint = DailyTierColors.Bronze,
+            badgeDrawableRes = R.drawable.badge_daily_first_steps,
         ),
         AchievementBadge(
             id = "early_bird",
-            section = AchievementSection.STARTER,
-            title = DhikrTranslations.ui("ach_early_bird_t", lang, "Early bird"),
-            description = DhikrTranslations.ui("ach_early_bird_d", lang, "Complete a full Morning Dhikr session."),
-            current = if (stats.totalMorning >= 1) 1 else 0,
-            target = 1,
+            section = AchievementSection.DAILY_STARTER,
+            title = DhikrTranslations.ui("ach_early_bird_t", lang, "Early Bird"),
+            subtitle = badgeTimes(3, lang),
+            description = DhikrTranslations.uiFormat("ach_d_morning_times_fmt", lang, "Complete Morning Dhikr {0} times.", 3),
+            current = stats.totalMorning,
+            target = 3,
             icon = Icons.Rounded.WbTwilight,
-            accentTint = Color(0xFFE8A45C),
+            accentTint = DailyTierColors.Silver,
+            badgeDrawableRes = R.drawable.badge_daily_early_bird,
         ),
         AchievementBadge(
             id = "evening_calm",
-            section = AchievementSection.STARTER,
-            title = DhikrTranslations.ui("ach_evening_calm_t", lang, "Evening calm"),
-            description = DhikrTranslations.ui("ach_evening_calm_d", lang, "Complete a full Evening Dhikr session."),
-            current = if (stats.totalEvening >= 1) 1 else 0,
-            target = 1,
+            section = AchievementSection.DAILY_STARTER,
+            title = DhikrTranslations.ui("ach_evening_calm_t", lang, "Evening Calm"),
+            subtitle = badgeTimes(7, lang),
+            description = DhikrTranslations.uiFormat("ach_d_evening_times_fmt", lang, "Complete Evening Dhikr {0} times.", 7),
+            current = stats.totalEvening,
+            target = 7,
+            icon = Icons.Rounded.WbSunny,
+            accentTint = DailyTierColors.Gold,
+            badgeDrawableRes = R.drawable.badge_daily_evening_calm,
+        ),
+        AchievementBadge(
+            id = "bedtime_peace",
+            section = AchievementSection.DAILY_STARTER,
+            title = DhikrTranslations.ui("ach_bedtime_peace_t", lang, "Bedtime Peace"),
+            subtitle = badgeTimes(14, lang),
+            description = DhikrTranslations.uiFormat("ach_d_bedtime_times_fmt", lang, "Complete Bedtime Dhikr {0} times.", 14),
+            current = stats.totalBedtime,
+            target = 14,
             icon = Icons.Rounded.Bedtime,
-            accentTint = Color(0xFF9C98E8),
+            accentTint = DailyTierColors.Emerald,
+            badgeDrawableRes = R.drawable.badge_daily_bedtime_peace,
         ),
 
-        // Consistency (3)
+        // Row 2: Daily Consistency Streaks (9)
         AchievementBadge(
-            id = "dedication",
-            section = AchievementSection.CONSISTENCY,
-            title = DhikrTranslations.ui("ach_dedication_t", lang, "Dedication"),
-            description = DhikrTranslations.ui("ach_dedication_d", lang, "Maintain a daily dhikr streak for 7 consecutive days."),
+            id = "streak_1d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeDays(1, lang),
+            description = streakDesc(1),
+            current = longestStreak,
+            target = 1,
+            icon = Icons.Rounded.Verified,
+            accentTint = DailyTierColors.Bronze,
+            badgeDrawableRes = R.drawable.badge_daily_streak_1d,
+        ),
+        AchievementBadge(
+            id = "streak_3d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeDays(3, lang),
+            description = streakDesc(3),
+            current = longestStreak,
+            target = 3,
+            icon = Icons.Rounded.Verified,
+            accentTint = DailyTierColors.Silver,
+            badgeDrawableRes = R.drawable.badge_daily_streak_3d,
+        ),
+        AchievementBadge(
+            id = "streak_7d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeDays(7, lang),
+            subtitle = badgeWkShort(1, lang),
+            description = streakDesc(7),
             current = longestStreak,
             target = 7,
             icon = Icons.Rounded.Verified,
-            accentTint = Color(0xFFD6A85E),
+            accentTint = DailyTierColors.Gold,
+            badgeDrawableRes = R.drawable.badge_daily_streak_7d,
         ),
         AchievementBadge(
-            id = "persistence",
-            section = AchievementSection.CONSISTENCY,
-            title = DhikrTranslations.ui("ach_persistence_t", lang, "Persistence"),
-            description = DhikrTranslations.ui("ach_persistence_d", lang, "Maintain a daily dhikr streak for 30 consecutive days."),
+            id = "streak_14d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeDays(14, lang),
+            subtitle = badgeWkShort(2, lang),
+            description = streakDesc(14),
+            current = longestStreak,
+            target = 14,
+            icon = Icons.Rounded.Verified,
+            accentTint = DailyTierColors.Emerald,
+            badgeDrawableRes = R.drawable.badge_daily_streak_14d,
+        ),
+        AchievementBadge(
+            id = "streak_30d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeDays(30, lang),
+            subtitle = badgeMoShort(1, lang),
+            description = streakDesc(30),
             current = longestStreak,
             target = 30,
             icon = Icons.Rounded.WbSunny,
-            accentTint = Color(0xFFDFB054),
+            accentTint = DailyTierColors.Sapphire,
+            badgeDrawableRes = R.drawable.badge_daily_streak_30d,
         ),
         AchievementBadge(
-            id = "discipline",
-            section = AchievementSection.CONSISTENCY,
-            title = DhikrTranslations.ui("ach_discipline_t", lang, "Discipline"),
-            description = DhikrTranslations.ui("ach_discipline_d", lang, "Maintain a daily dhikr streak for 100 consecutive days."),
+            id = "streak_60d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeDays(60, lang),
+            subtitle = badgeMoShort(2, lang),
+            description = streakDesc(60),
             current = longestStreak,
-            target = 100,
+            target = 60,
+            icon = Icons.Rounded.Star,
+            accentTint = DailyTierColors.Amethyst,
+            badgeDrawableRes = R.drawable.badge_daily_streak_60d,
+        ),
+        AchievementBadge(
+            id = "streak_90d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeDays(90, lang),
+            subtitle = badgeMoShort(3, lang),
+            description = streakDesc(90),
+            current = longestStreak,
+            target = 90,
             icon = Icons.Rounded.Diamond,
-            accentTint = Color(0xFF83C6E8),
+            accentTint = DailyTierColors.RoyalPurple,
+            badgeDrawableRes = R.drawable.badge_daily_streak_90d,
+        ),
+        AchievementBadge(
+            id = "streak_180d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeMonthsFull(6, lang),
+            subtitle = badgeDays(180, lang),
+            description = streakDesc(180),
+            current = longestStreak,
+            target = 180,
+            icon = Icons.Rounded.WorkspacePremium,
+            accentTint = DailyTierColors.Ruby,
+            badgeDrawableRes = R.drawable.badge_daily_streak_180d,
+        ),
+        AchievementBadge(
+            id = "streak_365d",
+            section = AchievementSection.DAILY_STREAKS,
+            title = badgeYearOne(lang),
+            subtitle = badgeDays(365, lang),
+            description = streakDesc(365),
+            current = longestStreak,
+            target = 365,
+            icon = Icons.Rounded.EmojiEvents,
+            accentTint = DailyTierColors.ImperialGold,
+            badgeDrawableRes = R.drawable.badge_daily_streak_365d,
         ),
 
-        // Milestones (3)
+        // Row 3: Weekly Steadfastness (7)
+        AchievementBadge(
+            id = "week_1",
+            section = AchievementSection.DAILY_WEEKLY,
+            title = badgeWeeksFull(1, lang),
+            description = weekDesc(1),
+            current = longestWeeks,
+            target = 1,
+            icon = Icons.Rounded.Verified,
+            accentTint = DailyTierColors.Bronze,
+            badgeDrawableRes = R.drawable.badge_daily_week_1,
+        ),
+        AchievementBadge(
+            id = "week_2",
+            section = AchievementSection.DAILY_WEEKLY,
+            title = badgeWeeksFull(2, lang),
+            description = weekDesc(2),
+            current = longestWeeks,
+            target = 2,
+            icon = Icons.Rounded.Verified,
+            accentTint = DailyTierColors.Silver,
+            badgeDrawableRes = R.drawable.badge_daily_week_2,
+        ),
+        AchievementBadge(
+            id = "week_4",
+            section = AchievementSection.DAILY_WEEKLY,
+            title = badgeWeeksFull(4, lang),
+            subtitle = badgeMonthsFull(1, lang),
+            description = weekDesc(4),
+            current = longestWeeks,
+            target = 4,
+            icon = Icons.Rounded.Verified,
+            accentTint = DailyTierColors.Gold,
+            badgeDrawableRes = R.drawable.badge_daily_week_4,
+        ),
+        AchievementBadge(
+            id = "week_12",
+            section = AchievementSection.DAILY_WEEKLY,
+            title = badgeWeeksFull(12, lang),
+            subtitle = badgeMonthsFull(3, lang),
+            description = weekDesc(12),
+            current = longestWeeks,
+            target = 12,
+            icon = Icons.Rounded.Mosque,
+            accentTint = DailyTierColors.Emerald,
+            badgeDrawableRes = R.drawable.badge_daily_week_12,
+        ),
+        AchievementBadge(
+            id = "week_26",
+            section = AchievementSection.DAILY_WEEKLY,
+            title = badgeWeeksFull(26, lang),
+            subtitle = badgeMonthsFull(6, lang),
+            description = weekDesc(26),
+            current = longestWeeks,
+            target = 26,
+            icon = Icons.Rounded.Diamond,
+            accentTint = DailyTierColors.Sapphire,
+            badgeDrawableRes = R.drawable.badge_daily_week_26,
+        ),
+        AchievementBadge(
+            id = "week_38",
+            section = AchievementSection.DAILY_WEEKLY,
+            title = badgeWeeksFull(38, lang),
+            subtitle = badgeMonthsFull(9, lang),
+            description = weekDesc(38),
+            current = longestWeeks,
+            target = 38,
+            icon = Icons.Rounded.AutoAwesome,
+            accentTint = DailyTierColors.Amethyst,
+            badgeDrawableRes = R.drawable.badge_daily_week_38,
+        ),
+        AchievementBadge(
+            id = "week_52",
+            section = AchievementSection.DAILY_WEEKLY,
+            title = badgeWeeksFull(52, lang),
+            subtitle = badgeYearOne(lang),
+            description = weekDesc(52),
+            current = longestWeeks,
+            target = 52,
+            icon = Icons.Rounded.WorkspacePremium,
+            accentTint = DailyTierColors.ImperialGold,
+            badgeDrawableRes = R.drawable.badge_daily_week_52,
+        ),
+
+        // Row 4: Total Dhikr Count (8)
+        AchievementBadge(
+            id = "dhikrs_33",
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("33", lang),
+            description = volDesc("33"),
+            current = totalDhikrs,
+            target = 33,
+            icon = Icons.Rounded.Grain,
+            accentTint = DailyTierColors.Bronze,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_33,
+        ),
         AchievementBadge(
             id = "dhikrs_100",
-            section = AchievementSection.MILESTONES,
-            title = DhikrTranslations.ui("ach_100_t", lang, "100 Dhikrs"),
-            description = DhikrTranslations.ui("ach_100_d", lang, "Complete 100 dhikr entries across all days."),
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("100", lang),
+            description = volDesc("100"),
             current = totalDhikrs,
             target = 100,
             icon = Icons.Rounded.Grain,
-            accentTint = Color(0xFF95C49E),
+            accentTint = DailyTierColors.Silver,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_100,
         ),
         AchievementBadge(
             id = "dhikrs_500",
-            section = AchievementSection.MILESTONES,
-            title = DhikrTranslations.ui("ach_500_t", lang, "500 Dhikrs"),
-            description = DhikrTranslations.ui("ach_500_d", lang, "Complete 500 dhikr entries across all days."),
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("500", lang),
+            description = volDesc("500"),
             current = totalDhikrs,
             target = 500,
             icon = Icons.Rounded.Mosque,
-            accentTint = Color(0xFFD8B26E),
+            accentTint = DailyTierColors.Gold,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_500,
         ),
         AchievementBadge(
             id = "dhikrs_1000",
-            section = AchievementSection.MILESTONES,
-            title = DhikrTranslations.ui("ach_1000_t", lang, "1000 Dhikrs"),
-            description = DhikrTranslations.ui("ach_1000_d", lang, "Complete 1,000 dhikr entries across all days."),
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("1,000", lang),
+            description = volDesc("1,000"),
             current = totalDhikrs,
             target = 1000,
             icon = Icons.Rounded.AutoAwesome,
-            accentTint = Color(0xFFE9C46A),
+            accentTint = DailyTierColors.Emerald,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_1000,
+        ),
+        AchievementBadge(
+            id = "dhikrs_5000",
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("5,000", lang),
+            description = volDesc("5,000"),
+            current = totalDhikrs,
+            target = 5000,
+            icon = Icons.Rounded.Star,
+            accentTint = DailyTierColors.Sapphire,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_5000,
+        ),
+        AchievementBadge(
+            id = "dhikrs_10000",
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("10,000", lang),
+            description = volDesc("10,000"),
+            current = totalDhikrs,
+            target = 10000,
+            icon = Icons.Rounded.Diamond,
+            accentTint = DailyTierColors.Amethyst,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_10000,
+        ),
+        AchievementBadge(
+            id = "dhikrs_50000",
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("50,000", lang),
+            description = volDesc("50,000"),
+            current = totalDhikrs,
+            target = 50000,
+            icon = Icons.Rounded.WorkspacePremium,
+            accentTint = DailyTierColors.Ruby,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_50000,
+        ),
+        AchievementBadge(
+            id = "dhikrs_100000",
+            section = AchievementSection.DAILY_VOLUME,
+            title = badgeDhikrs("100,000", lang),
+            description = volDesc("100,000"),
+            current = totalDhikrs,
+            target = 100000,
+            icon = Icons.Rounded.EmojiEvents,
+            accentTint = DailyTierColors.ImperialGold,
+            badgeDrawableRes = R.drawable.badge_daily_dhikrs_100000,
         ),
 
-        // Special (4)
-        AchievementBadge(
-            id = "perfect_week",
-            section = AchievementSection.SPECIAL,
-            title = DhikrTranslations.ui("ach_perfect_week_t", lang, "Perfect week"),
-            description = DhikrTranslations.ui("ach_perfect_week_d", lang, "Complete Morning, Evening, and Bedtime for 7 straight days."),
-            current = if (longestPerfectRun >= 7) 1 else 0,
-            target = 1,
-            icon = Icons.Rounded.EmojiEvents,
-            accentTint = Color(0xFFE8BA54),
-        ),
-        AchievementBadge(
-            id = "perfect_month",
-            section = AchievementSection.SPECIAL,
-            title = DhikrTranslations.ui("ach_perfect_month_t", lang, "Perfect month"),
-            description = DhikrTranslations.ui("ach_perfect_month_d", lang, "Complete Morning, Evening, and Bedtime for 30 straight days."),
-            current = if (longestPerfectRun >= 30) 1 else 0,
-            target = 1,
-            icon = Icons.Rounded.WorkspacePremium,
-            accentTint = Color(0xFFF0C75E),
-        ),
+        // Row 5: Special Habits & Challenges (6)
         AchievementBadge(
             id = "comeback",
-            section = AchievementSection.SPECIAL,
+            section = AchievementSection.DAILY_SPECIAL,
             title = DhikrTranslations.ui("ach_comeback_t", lang, "Comeback"),
-            description = DhikrTranslations.ui("ach_comeback_d", lang, "Return to your dhikr after taking a day or more away."),
+            description = DhikrTranslations.ui("ach_d_comeback", lang, "Rebuilding streak after 1 break."),
             current = if (comeback) 1 else 0,
             target = 1,
             icon = Icons.Rounded.Refresh,
-            accentTint = Color(0xFF7BC4B8),
+            accentTint = DailyTierColors.Bronze,
+            badgeDrawableRes = R.drawable.badge_daily_comeback,
         ),
         AchievementBadge(
-            id = "thirty_days_dhikr",
-            section = AchievementSection.SPECIAL,
-            title = DhikrTranslations.ui("ach_30_days_t", lang, "30 days of dhikr"),
-            description = DhikrTranslations.ui("ach_30_days_d", lang, "Record at least one dhikr session on 30 different days."),
-            current = activeDays,
+            id = "perfect_day",
+            section = AchievementSection.DAILY_SPECIAL,
+            title = DhikrTranslations.ui("ach_perfect_day_t", lang, "Perfect Day"),
+            description = DhikrTranslations.ui("ach_d_perfect_1", lang, "Morning, Evening & Bedtime completed in 1 day."),
+            current = longestPerfectRun,
+            target = 1,
+            icon = Icons.Rounded.WbSunny,
+            accentTint = DailyTierColors.Gold,
+            badgeDrawableRes = R.drawable.badge_daily_perfect_day,
+        ),
+        AchievementBadge(
+            id = "perfect_week",
+            section = AchievementSection.DAILY_SPECIAL,
+            title = DhikrTranslations.ui("ach_perfect_week_t", lang, "Perfect Week"),
+            description = DhikrTranslations.uiFormat("ach_d_perfect_fmt", lang, "Morning, Evening & Bedtime daily for {0} days.", 7),
+            current = longestPerfectRun,
+            target = 7,
+            icon = Icons.Rounded.EmojiEvents,
+            accentTint = DailyTierColors.Emerald,
+            badgeDrawableRes = R.drawable.badge_daily_perfect_week,
+        ),
+        AchievementBadge(
+            id = "perfect_month",
+            section = AchievementSection.DAILY_SPECIAL,
+            title = DhikrTranslations.ui("ach_perfect_month_t", lang, "Perfect Month"),
+            description = DhikrTranslations.uiFormat("ach_d_perfect_fmt", lang, "Morning, Evening & Bedtime daily for {0} days.", 30),
+            current = longestPerfectRun,
             target = 30,
-            icon = Icons.Rounded.Star,
-            accentTint = Color(0xFFE7B85A),
+            icon = Icons.Rounded.WorkspacePremium,
+            accentTint = DailyTierColors.Sapphire,
+            badgeDrawableRes = R.drawable.badge_daily_perfect_month,
+        ),
+        AchievementBadge(
+            id = "perfect_6m",
+            section = AchievementSection.DAILY_SPECIAL,
+            title = DhikrTranslations.ui("ach_perfect_6m_t", lang, "6 Months Perfect"),
+            description = DhikrTranslations.uiFormat("ach_d_perfect_fmt", lang, "Morning, Evening & Bedtime daily for {0} days.", 180),
+            current = longestPerfectRun,
+            target = 180,
+            icon = Icons.Rounded.Diamond,
+            accentTint = DailyTierColors.Ruby,
+            badgeDrawableRes = R.drawable.badge_daily_perfect_6m,
+        ),
+        AchievementBadge(
+            id = "perfect_1y",
+            section = AchievementSection.DAILY_SPECIAL,
+            title = DhikrTranslations.ui("ach_perfect_1y_t", lang, "1 Year Master"),
+            description = DhikrTranslations.uiFormat("ach_d_perfect_fmt", lang, "Morning, Evening & Bedtime daily for {0} days.", 365),
+            current = longestPerfectRun,
+            target = 365,
+            icon = Icons.Rounded.EmojiEvents,
+            accentTint = DailyTierColors.ImperialGold,
+            badgeDrawableRes = R.drawable.badge_daily_perfect_1y,
         ),
     )
 }

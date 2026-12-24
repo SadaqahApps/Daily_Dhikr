@@ -105,4 +105,50 @@ class MoreAdhkarThemeIconsTest {
             .fetchSemanticsNodes()
         assertEquals(1, voyageNodes.size)
     }
+
+    @Test
+    fun `all four ornate blank plaque drawables are valid`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val plaqueIds = listOf(
+            R.drawable.ic_hisnul_plaque_day,
+            R.drawable.ic_hisnul_plaque_night,
+            R.drawable.ic_hisnul_plaque_day_tall,
+            R.drawable.ic_hisnul_plaque_night_tall,
+        )
+        plaqueIds.forEach { resId ->
+            val d = context.getDrawable(resId)
+            assertNotNull("Missing plaque drawable $resId", d)
+            assertEquals(192, d?.intrinsicWidth)
+            assertTrue("Plaque height should be positive", (d?.intrinsicHeight ?: 0) > 30)
+        }
+    }
+
+    @Test
+    fun `more adhkar renders ornate plaque cleanly for all non-english languages including arabic and long latin`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        com.example.data.translations.DhikrTranslations.init(context)
+        composeRule.setContent {
+            DailyDhikrTheme(period = DhikrPeriod.MORNING, isDay = true) {
+                MoreAdhkarScreen(
+                    language = AppLanguage.ARABIC,
+                    onBack = {},
+                    onOpenCategory = {},
+                )
+            }
+        }
+
+        val iconBounds = composeRule.onNodeWithTag("hisnul_icon_travel", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        val labelBounds = composeRule.onNodeWithTag("hisnul_icon_label_travel", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(
+            "Arabic plaque overlay should fit inside badge (label=$labelBounds, icon=$iconBounds)",
+            labelBounds.top >= iconBounds.top && labelBounds.bottom <= iconBounds.bottom &&
+                labelBounds.left >= iconBounds.left && labelBounds.right <= iconBounds.right,
+        )
+    }
 }

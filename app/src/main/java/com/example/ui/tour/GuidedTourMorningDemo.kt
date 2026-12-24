@@ -459,9 +459,9 @@ fun MorningAdhkarTourDemo(
 
         // Exact transparent dot strip over READER_DOTS_MAP (matching SidewaysScrollDotsMap metrics)
         val dotCount = morningItems.size
-        val baseDotSize = if (dotCount > 12) 10.dp else 8.dp
-        val dotSpacing = if (dotCount > 12) 18.dp else 9.dp
-        val activeWidth = if (dotCount > 12) 26.dp else 20.dp
+        val baseDotSize = if (dotCount > 12) 5.dp else 6.dp
+        val dotSpacing = if (dotCount > 12) 10.dp else 6.dp
+        val activeWidth = if (dotCount > 12) 16.dp else 14.dp
         BoxWithConstraints(
             modifier = Modifier
                 .absoluteOffset { IntOffset(dotsRect.left.roundToInt(), dotsRect.top.roundToInt()) }

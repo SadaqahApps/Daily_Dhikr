@@ -32,6 +32,7 @@ data class MainUiState(
     val totalCompletedDhikrs: Int = 0,
     val totalCompletedSalahDhikrs: Int = 0,
     val sessionCompletedBanner: DhikrCategory? = null,
+    val salahCompletedBanner: SalahPrayer? = null,
     val statusMessage: String? = null,
 ) {
     val isDayBackground: Boolean

@@ -97,6 +97,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     private val _currentPeriod = MutableStateFlow(TimeSchedule.currentPeriod())
     private val _todayKey = MutableStateFlow(TimeSchedule.todayDateKey())
     private val _banner = MutableStateFlow<DhikrCategory?>(null)
+    private val _salahBanner = MutableStateFlow<SalahPrayer?>(null)
     private val _statusMessage = MutableStateFlow<String?>(null)
 
     private val _backStack = MutableStateFlow<List<AppRoute>>(listOf(AppRoute.Home))
@@ -132,6 +133,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         _banner,
         _statusMessage,
         repository.completedAfterSalahProgress,
+        _salahBanner,
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val period = arr[0] as DhikrPeriod
@@ -152,6 +154,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val statusMsg = arr[10] as String?
         @Suppress("UNCHECKED_CAST")
         val completedSalah = arr[11] as List<ProgressEntity>
+        val salahBanner = arr[12] as SalahPrayer?
 
         val enrichedCustoms = rawCustoms.map { it.copy(isBookmarked = bookmarks.contains(it.id)) }
         val validFolderIds = rawFolders.map { it.id }.toSet()
@@ -198,6 +201,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             totalCompletedDhikrs = totalCompleted,
             totalCompletedSalahDhikrs = totalSalahCompleted,
             sessionCompletedBanner = banner,
+            salahCompletedBanner = salahBanner,
             statusMessage = statusMsg,
         )
     }.stateIn(
@@ -279,6 +283,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissBanner() {
         _banner.value = null
+        _salahBanner.value = null
     }
 
     fun clearStatusMessage() {
@@ -287,6 +292,17 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
     fun showMessage(msg: String) {
         _statusMessage.value = msg
+    }
+
+    private suspend fun checkAndEmitCompletionBanner(item: DhikrItem, progressKey: String, justCompletedCategory: Boolean) {
+        if (justCompletedCategory) {
+            _banner.value = item.category
+        } else if (item.category == DhikrCategory.AFTER_SALAH) {
+            val prayer = SalahPrayer.entries.firstOrNull { progressKey.endsWith("__${it.id}") }
+            if (prayer != null && repository.isSalahPrayerCompleteSync(_todayKey.value, prayer)) {
+                _salahBanner.value = prayer
+            }
+        }
     }
 
     fun incrementDhikrCount(item: DhikrItem, progressKey: String = item.id) {
@@ -299,9 +315,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                 newCount = current + 1,
                 progressKey = progressKey,
             )
-            if (justCompletedCategory) {
-                _banner.value = item.category
-            }
+            checkAndEmitCompletionBanner(item, progressKey, justCompletedCategory)
             DhikrReminderWidgetProvider.updateAll(appContext)
         }
     }
@@ -316,9 +330,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                 newCount = item.targetCount,
                 progressKey = progressKey,
             )
-            if (justCompletedCategory) {
-                _banner.value = item.category
-            }
+            checkAndEmitCompletionBanner(item, progressKey, justCompletedCategory)
             DhikrReminderWidgetProvider.updateAll(appContext)
         }
     }
@@ -331,6 +343,15 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
                 newCount = 0,
                 progressKey = progressKey,
             )
+            if (_banner.value == item.category) {
+                _banner.value = null
+            }
+            if (item.category == DhikrCategory.AFTER_SALAH) {
+                val prayer = SalahPrayer.entries.firstOrNull { progressKey.endsWith("__${it.id}") }
+                if (prayer != null && _salahBanner.value == prayer) {
+                    _salahBanner.value = null
+                }
+            }
             DhikrReminderWidgetProvider.updateAll(appContext)
         }
     }
@@ -338,6 +359,9 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     fun resetCategoryProgress(category: DhikrCategory) {
         viewModelScope.launch {
             repository.resetCategoryProgress(_todayKey.value, category)
+            if (_banner.value == category) {
+                _banner.value = null
+            }
             DhikrReminderWidgetProvider.updateAll(appContext)
             val lang = preferences.current().selectedLanguage
             val catLabel = DhikrTranslations.ui("cat_${category.id}", lang, category.shortTitle)
@@ -353,6 +377,9 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     fun resetSalahPrayerProgress(prayer: SalahPrayer) {
         viewModelScope.launch {
             repository.resetSalahPrayerProgress(_todayKey.value, prayer)
+            if (_salahBanner.value == prayer) {
+                _salahBanner.value = null
+            }
             DhikrReminderWidgetProvider.updateAll(appContext)
             val lang = preferences.current().selectedLanguage
             val prayerLabel = DhikrTranslations.ui(prayer.titleKey, lang, prayer.defaultTitle)
@@ -830,6 +857,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             AppRoute.Home -> listOf(AppRoute.Home)
             AppRoute.Settings -> listOf(AppRoute.Home, AppRoute.Settings)
             is AppRoute.ManageDhikr -> listOf(AppRoute.Home, AppRoute.Settings, route)
+            AppRoute.MoreAdhkar -> listOf(AppRoute.Home, AppRoute.MoreAdhkar)
+            is AppRoute.AdhkarSearchResults -> listOf(AppRoute.Home, AppRoute.MoreAdhkar, route)
             else -> listOf(AppRoute.Home, route)
         }
     }
