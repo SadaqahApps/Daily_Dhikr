@@ -40,7 +40,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Daily-Dhikr-Version-1.0-Signed-Release-APK
+          name: Daily-Dhikr-Version-1.1.0(3)-Signed-Release-APK
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
