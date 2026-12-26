@@ -112,4 +112,46 @@ class OneTapCompleteButtonTest {
         composeRule.onNodeWithTag("reader_count_button").assertIsDisplayed()
         composeRule.onNodeWithTag("reader_complete_button").assertDoesNotExist()
     }
+
+    @Test
+    fun `tapping anywhere on card body completes dhikr when one-tap complete is enabled`() {
+        val sampleItem = BuiltInDhikrs.all.first { it.targetCount >= 10 }
+
+        composeRule.setContent {
+            var completed by remember { mutableStateOf(false) }
+            DailyDhikrTheme(period = DhikrPeriod.MORNING, isDay = true) {
+                DhikrCardContent(
+                    item = sampleItem,
+                    state = MainUiState(),
+                    lang = com.example.data.model.AppLanguage.ENGLISH,
+                    audioState = AudioPlaybackState(),
+                    cachedAudioKeys = emptySet(),
+                    activeAudioDownloads = emptySet(),
+                    currentCount = if (completed) sampleItem.targetCount else 0,
+                    isDone = completed,
+                    showCounter = true,
+                    useOneTapComplete = true,
+                    isCurrentPage = true,
+                    onIncrementTap = { completed = true },
+                    onResetTap = {},
+                    onOpenBenefits = {},
+                    onToggleBookmark = {},
+                    onOpenPictureStudio = {},
+                    onEditCustom = {},
+                    onToggleAudioPlayPause = {},
+                    onReplayAudio = {},
+                    onStopAudio = {},
+                    onSeekAudioTo = {},
+                    onDownloadOrDeleteAudio = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Tap to Complete").assertIsDisplayed()
+        // Tap the card title text outside the circle button
+        composeRule.onNodeWithText(sampleItem.title).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Completed").assertIsDisplayed()
+    }
 }

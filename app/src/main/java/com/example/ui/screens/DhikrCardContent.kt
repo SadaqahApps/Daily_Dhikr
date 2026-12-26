@@ -183,7 +183,7 @@ fun DhikrCardContent(
         borderColor = if (isDone) palette.accent.copy(alpha = 0.72f) else palette.cardBorder,
         contentPadding = PaddingValues(0.dp),
     ) {
-        val tapAnywhereEnabled = showCounter && !useOneTapComplete
+        val tapAnywhereEnabled = showCounter
         val cardTapInteraction = remember { MutableInteractionSource() }
         Box(modifier = Modifier.fillMaxSize()) {
             Column(

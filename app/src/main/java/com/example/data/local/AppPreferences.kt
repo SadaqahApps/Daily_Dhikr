@@ -378,6 +378,34 @@ class AppPreferences(context: Context) {
         prefs.edit().putLong(KEY_ACTIVE_UPDATE_DOWNLOAD_ID, downloadId).apply()
     }
 
+    // ── Backend-Only Approximate Location Cache (After-Salah Tab Timing) ─────
+
+    fun getApproxLocation(): Pair<Double, Double>? {
+        if (!prefs.contains(KEY_APPROX_LAT_BITS) || !prefs.contains(KEY_APPROX_LON_BITS)) return null
+        val lat = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_APPROX_LAT_BITS, 0L))
+        val lon = java.lang.Double.longBitsToDouble(prefs.getLong(KEY_APPROX_LON_BITS, 0L))
+        return if (lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0) {
+            lat to lon
+        } else {
+            null
+        }
+    }
+
+    fun setApproxLocation(latitude: Double, longitude: Double) {
+        if (!latitude.isFinite() || !longitude.isFinite()) return
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+        prefs.edit()
+            .putLong(KEY_APPROX_LAT_BITS, java.lang.Double.doubleToRawLongBits(latitude))
+            .putLong(KEY_APPROX_LON_BITS, java.lang.Double.doubleToRawLongBits(longitude))
+            .apply()
+    }
+
+    fun hasPromptedApproxLocation(): Boolean = prefs.getBoolean(KEY_APPROX_LOC_PROMPTED, false)
+
+    fun markApproxLocationPrompted() {
+        prefs.edit().putBoolean(KEY_APPROX_LOC_PROMPTED, true).apply()
+    }
+
     private fun serializeMap(map: Map<String, String>): String {
         return map.entries
             .filter { it.key.isNotBlank() && it.value.isNotBlank() }
@@ -532,5 +560,8 @@ class AppPreferences(context: Context) {
         private const val KEY_DOWNLOADED_APK_PATH = "downloaded_apk_path"
         private const val KEY_DOWNLOADED_APK_VERSION = "downloaded_apk_version"
         private const val KEY_ACTIVE_UPDATE_DOWNLOAD_ID = "active_update_download_id"
+        private const val KEY_APPROX_LAT_BITS = "approx_lat_bits"
+        private const val KEY_APPROX_LON_BITS = "approx_lon_bits"
+        private const val KEY_APPROX_LOC_PROMPTED = "approx_location_prompted"
     }
 }

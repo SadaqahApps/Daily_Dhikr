@@ -176,6 +176,14 @@ fun LegalScreen(
             ),
         ),
         PermissionEntry(
+            name = "ACCESS_COARSE_LOCATION",
+            purpose = DhikrTranslations.ui(
+                "legal_perm_coarse_location",
+                language,
+                "Optional. Used strictly in the background to align the active After-Salah tab with your approximate local area. Never stored externally or shared.",
+            ),
+        ),
+        PermissionEntry(
             name = "VIBRATE",
             purpose = DhikrTranslations.ui(
                 "legal_perm_vibrate",

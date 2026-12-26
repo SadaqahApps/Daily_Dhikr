@@ -166,6 +166,8 @@ class MainActivity : ComponentActivity() {
                                 cachedAudioKeys = cachedAudioKeys,
                                 activeAudioDownloads = activeAudioDownloads,
                                 activeTourTarget = activeTourTarget,
+                                shouldRequestApproxLocation = viewModel.shouldRequestApproxLocation(),
+                                onApproxLocationPermissionResult = { viewModel.onApproxLocationPermissionResult(it) },
                                 onBack = { viewModel.navigateBack() },
                                 onIncrement = { viewModel.incrementDhikrCount(it) },
                                 onMarkComplete = { viewModel.markDhikrComplete(it) },
@@ -606,6 +608,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.refreshApproxLocationIfPermitted()
         viewModel.refreshClock()
         viewModel.syncReminders()
         viewModel.onResumeCheckPendingInstall()

@@ -14,16 +14,18 @@ enum class SalahPrayer(
     ISHA("isha", "salah_isha", "Isha");
 
     companion object {
-        fun forCurrentTime(now: Calendar = Calendar.getInstance()): SalahPrayer {
-            val hour = now.get(Calendar.HOUR_OF_DAY)
-            return when (hour) {
-                in 4..11 -> FAJR
-                in 12..14 -> DHUHR
-                in 15..17 -> ASR
-                in 18..19 -> MAGHRIB
-                else -> ISHA
-            }
-        }
+        @Volatile
+        var cachedCoordinates: Pair<Double, Double>? = null
+
+        fun forCurrentTime(
+            now: Calendar = Calendar.getInstance(),
+            latitude: Double? = cachedCoordinates?.first,
+            longitude: Double? = cachedCoordinates?.second,
+        ): SalahPrayer = com.example.data.SalahTimeCalculator.activePrayerFor(
+            now = now,
+            latitude = latitude,
+            longitude = longitude,
+        )
     }
 }
 

@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -97,6 +100,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
+import com.example.data.ApproxLocationProvider
 import com.example.data.model.AppLanguage
 import com.example.data.model.BuiltInAfterSalah
 import com.example.data.model.DhikrCategory
@@ -134,6 +138,8 @@ fun DhikrReaderScreen(
     cachedAudioKeys: Set<String> = emptySet(),
     activeAudioDownloads: Set<String> = emptySet(),
     activeTourTarget: GuidedTourTargetId? = null,
+    shouldRequestApproxLocation: Boolean = false,
+    onApproxLocationPermissionResult: (Boolean) -> Unit = {},
     onBack: () -> Unit,
     onIncrement: (DhikrItem) -> Unit,
     onMarkComplete: (DhikrItem) -> Unit = {},
@@ -183,12 +189,27 @@ fun DhikrReaderScreen(
     val showCounter = !isMoreAdhkarNonSalah
     val isSalahTabbedView = route.category == DhikrCategory.AFTER_SALAH &&
         !route.bookmarksOnly && route.folderId == null && hisnulCategory == null
+    val context = LocalContext.current
+    val approxLocationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        onApproxLocationPermissionResult(granted)
+    }
+    LaunchedEffect(isSalahTabbedView, shouldRequestApproxLocation) {
+        if (isSalahTabbedView &&
+            shouldRequestApproxLocation &&
+            !ApproxLocationProvider.hasCoarseLocationPermission(context)
+        ) {
+            approxLocationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
     var selectedSalahPrayer by remember(route) {
         mutableStateOf(
             if (route.initialDhikrId != null) BuiltInAfterSalah.prayerForDhikrId(route.initialDhikrId)
-            else SalahPrayer.forCurrentTime()
+            else state.currentSalahPrayer
         )
     }
+    var lastAutoSalahPrayer by remember(route) { mutableStateOf(state.currentSalahPrayer) }
     val rawItems = state.itemsForReader(route)
     val items = remember(rawItems, isSalahTabbedView, selectedSalahPrayer, state.settings.dhikrOrderMap) {
         if (isSalahTabbedView) {
@@ -231,6 +252,22 @@ fun DhikrReaderScreen(
     var pendingTabScroll by remember(route) { mutableStateOf(false) }
     if (currentIndex >= items.size && items.isNotEmpty()) {
         currentIndex = items.lastIndex
+    }
+
+    // Automatically advance to the next prayer tab when its window begins (~1 hr before prayer),
+    // regardless of whether the previous prayer's cards were completed.
+    LaunchedEffect(state.currentSalahPrayer, isSalahTabbedView, route.initialDhikrId) {
+        if (isSalahTabbedView && route.initialDhikrId == null && state.currentSalahPrayer != lastAutoSalahPrayer) {
+            val nextPrayer = state.currentSalahPrayer
+            lastAutoSalahPrayer = nextPrayer
+            selectedSalahPrayer = nextPrayer
+            val nextItems = state.settings.orderedItems(
+                BuiltInAfterSalah.orderKey(nextPrayer),
+                BuiltInAfterSalah.itemsFor(nextPrayer, rawItems),
+            )
+            currentIndex = firstIncompleteIndex(nextItems, nextPrayer)
+            pendingTabScroll = true
+        }
     }
 
     var isAdvancing by remember(currentIndex, selectedSalahPrayer) { mutableStateOf(false) }

@@ -20,6 +20,7 @@ import com.example.ui.navigation.AppRoute
 data class MainUiState(
     val currentPeriod: DhikrPeriod = TimeSchedule.currentPeriod(),
     val todayDateKey: String = TimeSchedule.todayDateKey(),
+    val currentSalahPrayer: SalahPrayer = SalahPrayer.forCurrentTime(),
     val settings: AppSettings = AppSettings(),
     val progressByDhikrId: Map<String, ProgressEntity> = emptyMap(),
     val bookmarkIds: Set<String> = emptySet(),

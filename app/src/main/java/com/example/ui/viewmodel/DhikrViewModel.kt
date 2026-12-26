@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.OpenDuaAudioPlayer
+import com.example.data.ApproxLocationProvider
 import com.example.data.TimeSchedule
 import com.example.data.local.AppDatabase
 import com.example.data.local.AppPreferences
@@ -96,6 +97,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _currentPeriod = MutableStateFlow(TimeSchedule.currentPeriod())
     private val _todayKey = MutableStateFlow(TimeSchedule.todayDateKey())
+    private val _currentSalahPrayer = MutableStateFlow(
+        SalahPrayer.forCurrentTime(
+            latitude = preferences.getApproxLocation()?.first,
+            longitude = preferences.getApproxLocation()?.second,
+        ),
+    )
     private val _banner = MutableStateFlow<DhikrCategory?>(null)
     private val _salahBanner = MutableStateFlow<SalahPrayer?>(null)
     private val _statusMessage = MutableStateFlow<String?>(null)
@@ -134,6 +141,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         _statusMessage,
         repository.completedAfterSalahProgress,
         _salahBanner,
+        _currentSalahPrayer,
     ) { arr ->
         @Suppress("UNCHECKED_CAST")
         val period = arr[0] as DhikrPeriod
@@ -155,6 +163,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         val completedSalah = arr[11] as List<ProgressEntity>
         val salahBanner = arr[12] as SalahPrayer?
+        val currentSalah = arr[13] as SalahPrayer
 
         val enrichedCustoms = rawCustoms.map { it.copy(isBookmarked = bookmarks.contains(it.id)) }
         val validFolderIds = rawFolders.map { it.id }.toSet()
@@ -189,6 +198,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         MainUiState(
             currentPeriod = period,
             todayDateKey = today,
+            currentSalahPrayer = currentSalah,
             settings = settings,
             progressByDhikrId = progress,
             bookmarkIds = bookmarks,
@@ -210,16 +220,44 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = MainUiState(
             currentPeriod = _currentPeriod.value,
             todayDateKey = _todayKey.value,
+            currentSalahPrayer = _currentSalahPrayer.value,
             settings = preferences.current(),
         ),
     )
 
     init {
         DhikrTranslations.init(appContext)
+        SalahPrayer.cachedCoordinates = preferences.getApproxLocation()
+        _currentSalahPrayer.value = SalahPrayer.forCurrentTime()
+        refreshApproxLocationIfPermitted()
         ReminderScheduler.syncAll(appContext, preferences.current())
         startClockObserver()
         updateController.cleanupInstalledOrStaleApk()
         updateController.checkForUpdates(manual = false)
+    }
+
+    fun shouldRequestApproxLocation(): Boolean {
+        return !ApproxLocationProvider.hasCoarseLocationPermission(appContext) &&
+            !preferences.hasPromptedApproxLocation()
+    }
+
+    fun onApproxLocationPermissionResult(granted: Boolean) {
+        preferences.markApproxLocationPrompted()
+        if (granted) {
+            refreshApproxLocationIfPermitted()
+        }
+    }
+
+    fun refreshApproxLocationIfPermitted() {
+        if (!ApproxLocationProvider.hasCoarseLocationPermission(appContext)) return
+        ApproxLocationProvider.fetchSingleApproxLocation(appContext) { (lat, lon) ->
+            preferences.setApproxLocation(lat, lon)
+            SalahPrayer.cachedCoordinates = lat to lon
+            val updated = SalahPrayer.forCurrentTime(latitude = lat, longitude = lon)
+            if (updated != _currentSalahPrayer.value) {
+                _currentSalahPrayer.value = updated
+            }
+        }
     }
 
     fun syncReminders() {
@@ -240,12 +278,16 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val now = Calendar.getInstance()
         val period = TimeSchedule.currentPeriod(now)
         val today = TimeSchedule.todayDateKey(now)
+        val salah = SalahPrayer.forCurrentTime(now)
         if (period != _currentPeriod.value) {
             _currentPeriod.value = period
             DhikrReminderWidgetProvider.updateAll(appContext)
         }
         if (today != _todayKey.value) {
             _todayKey.value = today
+        }
+        if (salah != _currentSalahPrayer.value) {
+            _currentSalahPrayer.value = salah
         }
     }
 
