@@ -42,6 +42,26 @@ object TimeSchedule {
         return fmt.format(calendar.time)
     }
 
+    /**
+     * Bedtime adhkar belong to the daily cycle that ends at the next Fajr.
+     * Before today's Fajr, use the preceding local calendar date; at Fajr, use
+     * today's date. Other categories continue using [todayDateKey].
+     */
+    fun bedtimeDateKey(
+        calendar: Calendar = Calendar.getInstance(),
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ): String {
+        val fajrBoundary = SalahTimeCalculator.fajrBoundaryForDate(calendar, latitude, longitude)
+        if (calendar.timeInMillis >= fajrBoundary.timeInMillis) return bedtimeLocalDateKey(calendar)
+        val previousDate = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }
+        return bedtimeLocalDateKey(previousDate)
+    }
+
+    private fun bedtimeLocalDateKey(calendar: Calendar): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = calendar.timeZone }
+            .format(calendar.time)
+
     fun dateKeyFor(year: Int, monthZeroIndexed: Int, dayOfMonth: Int): String {
         val cal = Calendar.getInstance().apply {
             set(Calendar.YEAR, year)

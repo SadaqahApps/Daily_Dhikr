@@ -56,10 +56,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
+
+private data class LogicalProgressSnapshot(
+    val bedtimeDateKey: String,
+    val progressByDhikrId: Map<String, ProgressEntity>,
+)
 
 
 class DhikrViewModel(application: Application) : AndroidViewModel(application) {
@@ -97,6 +104,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _currentPeriod = MutableStateFlow(TimeSchedule.currentPeriod())
     private val _todayKey = MutableStateFlow(TimeSchedule.todayDateKey())
+    private val _bedtimeDateKey = MutableStateFlow(
+        TimeSchedule.bedtimeDateKey(
+            latitude = preferences.getApproxLocation()?.first,
+            longitude = preferences.getApproxLocation()?.second,
+        ),
+    )
     private val _currentSalahPrayer = MutableStateFlow(
         SalahPrayer.forCurrentTime(
             latitude = preferences.getApproxLocation()?.first,
@@ -126,12 +139,31 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     private val todayProgressFlow = _todayKey.flatMapLatest { dateKey ->
         repository.observeProgressForDate(dateKey)
     }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val logicalProgressFlow = combine(todayProgressFlow, _bedtimeDateKey) { todayProgress, bedtimeDateKey ->
+        todayProgress to bedtimeDateKey
+    }.flatMapLatest { (todayProgress, bedtimeDateKey) ->
+        repository.observeProgressForDate(bedtimeDateKey)
+            .onStart { emit(emptyMap()) }
+            .map { bedtimeProgress ->
+                val nonBedtimeProgress = todayProgress.filterValues {
+                    it.categoryId != DhikrCategory.BEDTIME.id
+                }
+                val logicalBedtimeProgress = bedtimeProgress.filterValues {
+                    it.categoryId == DhikrCategory.BEDTIME.id
+                }
+                LogicalProgressSnapshot(
+                    bedtimeDateKey = bedtimeDateKey,
+                    progressByDhikrId = nonBedtimeProgress + logicalBedtimeProgress,
+                )
+            }
+    }
 
     val uiState: StateFlow<MainUiState> = combine(
         _currentPeriod,
         _todayKey,
         repository.settings,
-        todayProgressFlow,
+        logicalProgressFlow,
         repository.bookmarkIds,
         repository.folders,
         repository.customDhikrs,
@@ -148,7 +180,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val today = arr[1] as String
         val settings = arr[2] as AppSettings
         @Suppress("UNCHECKED_CAST")
-        val progress = arr[3] as Map<String, ProgressEntity>
+        val progressSnapshot = arr[3] as LogicalProgressSnapshot
         @Suppress("UNCHECKED_CAST")
         val bookmarks = arr[4] as Set<String>
         @Suppress("UNCHECKED_CAST")
@@ -198,9 +230,10 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         MainUiState(
             currentPeriod = period,
             todayDateKey = today,
+            bedtimeDateKey = progressSnapshot.bedtimeDateKey,
             currentSalahPrayer = currentSalah,
             settings = settings,
-            progressByDhikrId = progress,
+            progressByDhikrId = progressSnapshot.progressByDhikrId,
             bookmarkIds = bookmarks,
             folders = enrichedFolders,
             customDhikrs = enrichedCustoms,
@@ -220,6 +253,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = MainUiState(
             currentPeriod = _currentPeriod.value,
             todayDateKey = _todayKey.value,
+            bedtimeDateKey = _bedtimeDateKey.value,
             currentSalahPrayer = _currentSalahPrayer.value,
             settings = preferences.current(),
         ),
@@ -228,6 +262,10 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     init {
         DhikrTranslations.init(appContext)
         SalahPrayer.cachedCoordinates = preferences.getApproxLocation()
+        _bedtimeDateKey.value = TimeSchedule.bedtimeDateKey(
+            latitude = SalahPrayer.cachedCoordinates?.first,
+            longitude = SalahPrayer.cachedCoordinates?.second,
+        )
         _currentSalahPrayer.value = SalahPrayer.forCurrentTime()
         refreshApproxLocationIfPermitted()
         ReminderScheduler.syncAll(appContext, preferences.current())
@@ -253,6 +291,10 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         ApproxLocationProvider.fetchSingleApproxLocation(appContext) { (lat, lon) ->
             preferences.setApproxLocation(lat, lon)
             SalahPrayer.cachedCoordinates = lat to lon
+            _bedtimeDateKey.value = TimeSchedule.bedtimeDateKey(
+                latitude = lat,
+                longitude = lon,
+            )
             val updated = SalahPrayer.forCurrentTime(latitude = lat, longitude = lon)
             if (updated != _currentSalahPrayer.value) {
                 _currentSalahPrayer.value = updated
@@ -278,6 +320,11 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         val now = Calendar.getInstance()
         val period = TimeSchedule.currentPeriod(now)
         val today = TimeSchedule.todayDateKey(now)
+        val bedtimeDate = TimeSchedule.bedtimeDateKey(
+            now,
+            latitude = SalahPrayer.cachedCoordinates?.first,
+            longitude = SalahPrayer.cachedCoordinates?.second,
+        )
         val salah = SalahPrayer.forCurrentTime(now)
         if (period != _currentPeriod.value) {
             _currentPeriod.value = period
@@ -285,6 +332,9 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (today != _todayKey.value) {
             _todayKey.value = today
+        }
+        if (bedtimeDate != _bedtimeDateKey.value) {
+            _bedtimeDateKey.value = bedtimeDate
         }
         if (salah != _currentSalahPrayer.value) {
             _currentSalahPrayer.value = salah
@@ -336,6 +386,13 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         _statusMessage.value = msg
     }
 
+    private fun progressDateKeyFor(item: DhikrItem): String {
+        val assignedCategory = preferences.current().customDhikrPeriodMap[item.id]
+            ?.let { categoryId -> DhikrCategory.entries.firstOrNull { it.id == categoryId } }
+        val category = assignedCategory ?: item.category
+        return if (category == DhikrCategory.BEDTIME) _bedtimeDateKey.value else _todayKey.value
+    }
+
     private suspend fun checkAndEmitCompletionBanner(item: DhikrItem, progressKey: String, justCompletedCategory: Boolean) {
         if (justCompletedCategory) {
             _banner.value = item.category
@@ -352,7 +409,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             val current = uiState.value.currentCountFor(item, progressKey)
             if (current >= item.targetCount) return@launch
             val justCompletedCategory = repository.updateDhikrProgress(
-                dateKey = _todayKey.value,
+                dateKey = progressDateKeyFor(item),
                 item = item,
                 newCount = current + 1,
                 progressKey = progressKey,
@@ -367,7 +424,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
             val current = uiState.value.currentCountFor(item, progressKey)
             if (current >= item.targetCount) return@launch
             val justCompletedCategory = repository.updateDhikrProgress(
-                dateKey = _todayKey.value,
+                dateKey = progressDateKeyFor(item),
                 item = item,
                 newCount = item.targetCount,
                 progressKey = progressKey,
@@ -380,7 +437,7 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     fun resetDhikrCount(item: DhikrItem, progressKey: String = item.id) {
         viewModelScope.launch {
             repository.updateDhikrProgress(
-                dateKey = _todayKey.value,
+                dateKey = progressDateKeyFor(item),
                 item = item,
                 newCount = 0,
                 progressKey = progressKey,
@@ -400,7 +457,8 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetCategoryProgress(category: DhikrCategory) {
         viewModelScope.launch {
-            repository.resetCategoryProgress(_todayKey.value, category)
+            val dateKey = if (category == DhikrCategory.BEDTIME) _bedtimeDateKey.value else _todayKey.value
+            repository.resetCategoryProgress(dateKey, category)
             if (_banner.value == category) {
                 _banner.value = null
             }

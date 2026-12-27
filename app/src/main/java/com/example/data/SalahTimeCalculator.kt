@@ -1,7 +1,10 @@
 package com.example.data
 
+import android.util.Log
 import com.example.data.model.SalahPrayer
 import java.util.Calendar
+import java.text.SimpleDateFormat
+import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
@@ -23,7 +26,10 @@ import kotlin.math.tan
  */
 object SalahTimeCalculator {
 
-    const val DEFAULT_ADVANCE_MINUTES = 60
+    const val DEFAULT_ADVANCE_MINUTES = 30
+    private const val LOG_TAG = "SalahTimeCalculator"
+    private const val MIN_LOCAL_DHUHR_HOUR = 8.0
+    private const val MAX_LOCAL_DHUHR_HOUR = 16.0
 
     private const val FAJR_ANGLE_DEG = 18.0
     private const val ISHA_ANGLE_DEG = 17.0
@@ -32,7 +38,9 @@ object SalahTimeCalculator {
     private const val RAD_TO_DEG = 180.0 / PI
 
     /**
-     * Minutes from local midnight (0..1439) for each prayer on the given date.
+     * Minutes relative to local midnight for each prayer on the given date.
+     * Values may be outside 0..1439 when the location and device time zone put
+     * a solar event on an adjacent civil date.
      */
     data class DailyPrayerMinutes(
         val fajr: Double,
@@ -59,18 +67,167 @@ object SalahTimeCalculator {
         longitude: Double? = null,
         advanceMinutes: Int = DEFAULT_ADVANCE_MINUTES,
     ): SalahPrayer {
-        val (lat, lon) = resolveCoordinates(latitude, longitude, now.timeZone)
-        val times = calculatePrayerMinutes(
-            year = now.get(Calendar.YEAR),
-            month = now.get(Calendar.MONTH) + 1,
-            day = now.get(Calendar.DAY_OF_MONTH),
-            latitude = lat,
-            longitude = lon,
-            tzOffsetHours = now.timeZone.getOffset(now.timeInMillis) / 3_600_000.0,
+        val providedCoordinatesAreValid = latitude != null && longitude != null &&
+            latitude.isFinite() && longitude.isFinite() &&
+            latitude in -90.0..90.0 && longitude in -180.0..180.0
+        val (lat, requestedLon) = resolveCoordinates(latitude, longitude, now.timeZone)
+        val currentMillis = now.timeInMillis
+        val today = (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        fun offsetAtLocalNoon(date: Calendar): Double {
+            val noon = (date.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 12) }
+            return noon.timeZone.getOffset(noon.timeInMillis) / 3_600_000.0
+        }
+
+        fun timesFor(date: Calendar, longitude: Double): DailyPrayerMinutes? = runCatching {
+            calculatePrayerMinutes(
+                year = date.get(Calendar.YEAR),
+                month = date.get(Calendar.MONTH) + 1,
+                day = date.get(Calendar.DAY_OF_MONTH),
+                latitude = lat,
+                longitude = longitude,
+                tzOffsetHours = offsetAtLocalNoon(date),
+            )
+        }.getOrNull()?.takeIf(::hasFinitePrayerTimes)
+
+        val todayOffsetHours = offsetAtLocalNoon(today)
+        val rawTodayTimes = timesFor(today, requestedLon)
+        val todayTimes = rawTodayTimes ?: timesFor(
+            today,
+            approxCoordinatesForTimeZone(today.timeZone).second,
         )
-        val thresholds = buildSwitchThresholds(times, advanceMinutes)
-        val minuteOfDay = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        return selectPrayerForMinute(minuteOfDay, thresholds)
+        val solarNoonOutsideLocalDay = todayTimes == null ||
+            todayTimes.dhuhr / 60.0 !in MIN_LOCAL_DHUHR_HOUR..MAX_LOCAL_DHUHR_HOUR
+        // A stale location or a device whose time zone does not match its
+        // coordinates can move calculated solar noon out of a plausible local
+        // daytime range. Keep the location latitude, but align longitude to the
+        // local time-zone meridian so today's prayer windows remain a local-day
+        // schedule and yesterday's Isha cannot overtake today's Fajr.
+        val effectiveLongitude = if (solarNoonOutsideLocalDay) {
+            todayOffsetHours * 15.0
+        } else {
+            requestedLon
+        }
+        val effectiveTodayTimes = if (solarNoonOutsideLocalDay) {
+            timesFor(today, effectiveLongitude) ?: todayTimes
+        } else {
+            todayTimes
+        }
+
+        // A valid longitude can place solar noon outside the device's civil-day
+        // window. Consider adjacent civil dates for overnight transitions.
+        val switches = (-2..2).flatMap { dayOffset ->
+            val date = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, dayOffset) }
+            val times = timesFor(date, effectiveLongitude)
+                ?: timesFor(date, approxCoordinatesForTimeZone(date.timeZone).second)
+                ?: return@flatMap emptyList()
+            listOf(
+                SalahPrayer.FAJR to times.fajr,
+                SalahPrayer.DHUHR to times.dhuhr,
+                SalahPrayer.ASR to times.asr,
+                SalahPrayer.MAGHRIB to times.maghrib,
+                SalahPrayer.ISHA to times.isha,
+            ).map { (prayer, minuteOffset) ->
+                // Prayer times are exposed to the rest of this calculator at
+                // whole-minute precision, so switch at that same minute minus
+                // the requested lead time.
+                val switchMinute = minuteOffset.toInt() - advanceMinutes
+                prayer to (date.timeInMillis + switchMinute * 60_000L)
+            }
+        }
+        val selected = switches.asSequence()
+            .filter { (_, switchAt) -> switchAt <= currentMillis }
+            .maxByOrNull { (_, switchAt) -> switchAt }
+        val currentDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).apply {
+            timeZone = now.timeZone
+        }
+        val currentThresholds = effectiveTodayTimes?.let {
+            "Fajr=${formatMinuteOffset(it.fajr - advanceMinutes)}," +
+                "Dhuhr=${formatMinuteOffset(it.dhuhr - advanceMinutes)}," +
+                "Asr=${formatMinuteOffset(it.asr - advanceMinutes)}," +
+                "Maghrib=${formatMinuteOffset(it.maghrib - advanceMinutes)}," +
+                "Isha=${formatMinuteOffset(it.isha - advanceMinutes)}"
+        } ?: "unavailable"
+        val selectedAt = selected?.let { currentDateFormat.format(it.second) } ?: "none"
+        Log.d(
+            LOG_TAG,
+            "now=${currentDateFormat.format(now.time)} zone=${now.timeZone.id} " +
+                "offsetHours=$todayOffsetHours locationSource=${if (providedCoordinatesAreValid) "approx" else "timezone-fallback"} " +
+                "longitudeAligned=$solarNoonOutsideLocalDay " +
+                "prayerMinutes=${effectiveTodayTimes?.let(::formatPrayerMinutes) ?: "unavailable"} " +
+                "switchThresholds=$currentThresholds selected=${selected?.first ?: SalahPrayer.ISHA} " +
+                "selectedThresholdAt=$selectedAt",
+        )
+        return selected?.first ?: SalahPrayer.ISHA
+    }
+
+    /** Returns the local instant when Fajr begins on [localDate]. */
+    fun fajrBoundaryForDate(
+        localDate: Calendar,
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ): Calendar {
+        val (lat, requestedLon) = resolveCoordinates(latitude, longitude, localDate.timeZone)
+        val dateStart = (localDate.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val noon = (dateStart.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 12) }
+        val offsetHours = noon.timeZone.getOffset(noon.timeInMillis) / 3_600_000.0
+
+        fun timesAt(longitudeForDate: Double): DailyPrayerMinutes? = runCatching {
+            calculatePrayerMinutes(
+                year = dateStart.get(Calendar.YEAR),
+                month = dateStart.get(Calendar.MONTH) + 1,
+                day = dateStart.get(Calendar.DAY_OF_MONTH),
+                latitude = lat,
+                longitude = longitudeForDate,
+                tzOffsetHours = offsetHours,
+            )
+        }.getOrNull()?.takeIf(::hasFinitePrayerTimes)
+
+        val rawTimes = timesAt(requestedLon)
+        val fallbackLongitude = approxCoordinatesForTimeZone(dateStart.timeZone).second
+        val referenceTimes = rawTimes ?: timesAt(fallbackLongitude)
+        val alignLongitude = referenceTimes == null ||
+            referenceTimes.dhuhr / 60.0 !in MIN_LOCAL_DHUHR_HOUR..MAX_LOCAL_DHUHR_HOUR
+        val effectiveLongitude = if (alignLongitude) offsetHours * 15.0 else requestedLon
+        val times = timesAt(effectiveLongitude)
+            ?: timesAt(fallbackLongitude)
+            ?: calculatePrayerMinutes(
+                year = dateStart.get(Calendar.YEAR),
+                month = dateStart.get(Calendar.MONTH) + 1,
+                day = dateStart.get(Calendar.DAY_OF_MONTH),
+                latitude = approxCoordinatesForTimeZone(dateStart.timeZone).first,
+                longitude = fallbackLongitude,
+                tzOffsetHours = offsetHours,
+            )
+
+        return (dateStart.clone() as Calendar).apply {
+            add(Calendar.MINUTE, times.fajr.toInt())
+        }
+    }
+
+    private fun formatPrayerMinutes(times: DailyPrayerMinutes): String =
+        "Fajr=${formatMinuteOffset(times.fajr)}," +
+            "Dhuhr=${formatMinuteOffset(times.dhuhr)}," +
+            "Asr=${formatMinuteOffset(times.asr)}," +
+            "Maghrib=${formatMinuteOffset(times.maghrib)}," +
+            "Isha=${formatMinuteOffset(times.isha)}"
+
+    private fun formatMinuteOffset(minutes: Double): String {
+        if (!minutes.isFinite()) return "invalid"
+        val totalMinutes = minutes.toInt()
+        val dayOffset = Math.floorDiv(totalMinutes, 24 * 60)
+        val minuteOfDay = Math.floorMod(totalMinutes, 24 * 60)
+        return String.format(Locale.US, "%+d %02d:%02d", dayOffset, minuteOfDay / 60, minuteOfDay % 60)
     }
 
     internal fun selectPrayerForMinute(
@@ -113,8 +270,9 @@ object SalahTimeCalculator {
         longitude: Double,
         tzOffsetHours: Double,
     ): DailyPrayerMinutes {
-        val safeLat = latitude.coerceIn(-65.0, 65.0)
-        val jd = julianDate(year, month, day) - longitude / (15.0 * 24.0)
+        val safeLat = latitude.takeIf { it.isFinite() }?.coerceIn(-65.0, 65.0) ?: 0.0
+        val safeLon = longitude.takeIf { it.isFinite() }?.coerceIn(-180.0, 180.0) ?: 0.0
+        val jd = julianDate(year, month, day) - safeLon / (15.0 * 24.0)
         val d = jd - 2451545.0
 
         val g = fixAngle(357.529 + 0.98560028 * d)
@@ -126,7 +284,10 @@ object SalahTimeCalculator {
         val decl = asinDeg(sinDeg(e) * sinDeg(l))
         val eqt = q / 15.0 - ra
 
-        val dhuhrHours = fixHour(12.0 + tzOffsetHours - longitude / 15.0 - eqt)
+        // Keep the solar events on a continuous timeline. Wrapping solar noon
+        // to 0..24 here loses whether the other events belong to the prior or
+        // following civil date when device time zone and longitude differ.
+        val dhuhrHours = 12.0 + tzOffsetHours - safeLon / 15.0 - eqt
 
         val sunriseHa = hourAngleHours(safeLat, decl, SUNRISE_SUNSET_ANGLE_DEG)
         val sunriseHours = sunriseHa?.let { dhuhrHours - it } ?: (dhuhrHours - 6.0)
@@ -145,16 +306,21 @@ object SalahTimeCalculator {
             ?: (sunsetHours + nightDurationHours * (ISHA_ANGLE_DEG / 60.0))
 
         // Asr (standard Shafi'i: shadow length = object length + noon shadow)
-        val asrAngle = -atanDeg(1.0 / (1.0 + tanDeg(abs(safeLat - decl))))
-        val asrHa = hourAngleHours(safeLat, decl, -asrAngle)
+        // Asr altitude is above the horizon. hourAngleHours takes an angle
+        // below the horizon, so pass the negated altitude.
+        val asrAltitude = atanDeg(1.0 / (1.0 + tanDeg(abs(safeLat - decl))))
+        val asrHa = hourAngleHours(safeLat, decl, -asrAltitude)
         val asrHours = asrHa?.let { dhuhrHours + it }
             ?: (dhuhrHours + (sunsetHours - dhuhrHours) * 0.55)
 
-        val fajrMin = (fajrHours * 60.0).coerceIn(30.0, (dhuhrHours * 60.0 - 60.0).coerceAtLeast(30.0))
-        val dhuhrMin = (dhuhrHours * 60.0).coerceIn(fajrMin + 30.0, 14.5 * 60.0)
-        val asrMin = (asrHours * 60.0).coerceIn(dhuhrMin + 30.0, 19.5 * 60.0)
-        val maghribMin = (sunsetHours * 60.0).coerceIn(asrMin + 20.0, 23.0 * 60.0)
-        val ishaMin = (ishaHours * 60.0).coerceIn(maghribMin + 30.0, 24.5 * 60.0)
+        // These are astronomical event times, not values to clamp into an
+        // arbitrary daytime range. Their real ordering and day offsets matter
+        // for locations whose local solar day crosses midnight.
+        val fajrMin = fajrHours * 60.0
+        val dhuhrMin = dhuhrHours * 60.0
+        val asrMin = asrHours * 60.0
+        val maghribMin = sunsetHours * 60.0
+        val ishaMin = ishaHours * 60.0
 
         return DailyPrayerMinutes(
             fajr = fajrMin,
@@ -164,6 +330,10 @@ object SalahTimeCalculator {
             isha = ishaMin,
         )
     }
+
+    private fun hasFinitePrayerTimes(times: DailyPrayerMinutes): Boolean =
+        times.fajr.isFinite() && times.dhuhr.isFinite() && times.asr.isFinite() &&
+            times.maghrib.isFinite() && times.isha.isFinite()
 
     fun resolveCoordinates(
         cachedLat: Double?,

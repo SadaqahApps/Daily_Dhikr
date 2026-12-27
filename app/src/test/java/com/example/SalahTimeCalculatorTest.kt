@@ -38,7 +38,7 @@ class SalahTimeCalculatorTest {
     }
 
     @Test
-    fun `winter London advances to Isha well before 8pm and switches 1 hour before each prayer`() {
+    fun `winter London advances to Isha well before 8pm and switches 30 minutes before each prayer`() {
         val tz = TimeZone.getTimeZone("Europe/London")
         val times = SalahTimeCalculator.calculatePrayerMinutes(
             year = 2026,
@@ -48,7 +48,7 @@ class SalahTimeCalculatorTest {
             longitude = -0.1,
             tzOffsetHours = tz.getOffset(cal("Europe/London", 2026, 12, 26, 12, 0).timeInMillis) / 3_600_000.0,
         )
-        val thresholds = SalahTimeCalculator.buildSwitchThresholds(times, advanceMinutes = 60)
+        val thresholds = SalahTimeCalculator.buildSwitchThresholds(times)
 
         // Maghrib in London late Dec is ~15:56, Isha ~17:55
         assertTrue("Expected Fajr < Dhuhr", thresholds.fajr < thresholds.dhuhr)
@@ -65,7 +65,7 @@ class SalahTimeCalculatorTest {
         )
         assertEquals(SalahPrayer.ISHA, at1830)
 
-        // One minute before Isha switch -> still MAGHRIB
+        // One minute before the 30 minute Isha switch -> still MAGHRIB
         val beforeIshaMin = thresholds.isha - 1
         val beforeIsha = SalahTimeCalculator.activePrayerFor(
             now = cal("Europe/London", 2026, 12, 26, beforeIshaMin / 60, beforeIshaMin % 60),
@@ -95,6 +95,71 @@ class SalahTimeCalculatorTest {
             seen += prayer
         }
         assertEquals(SalahPrayer.entries.toSet(), seen)
+    }
+
+    @Test
+    fun `ten in the morning selects Fajr when Dhuhr is still upcoming`() {
+        val now = cal("UTC", 2026, 12, 26, 10, 0)
+        val localTimes = SalahTimeCalculator.calculatePrayerMinutes(
+            year = 2026,
+            month = 12,
+            day = 26,
+            latitude = 37.0,
+            longitude = 0.0,
+            tzOffsetHours = 0.0,
+        )
+        assertTrue(localTimes.dhuhr - SalahTimeCalculator.DEFAULT_ADVANCE_MINUTES > 10 * 60)
+
+        // The supplied longitude is deliberately far from UTC. It must not
+        // move yesterday's Isha into the current 10 AM Fajr window.
+        assertEquals(
+            SalahPrayer.FAJR,
+            SalahTimeCalculator.activePrayerFor(now, latitude = 37.0, longitude = -140.0),
+        )
+    }
+
+    @Test
+    fun `every local prayer threshold switches exactly thirty minutes early`() {
+        val zone = TimeZone.getTimeZone("Europe/London")
+        val dayStart = cal("Europe/London", 2026, 12, 26, 0, 0)
+        val times = SalahTimeCalculator.calculatePrayerMinutes(
+            year = 2026,
+            month = 12,
+            day = 26,
+            latitude = 51.5,
+            longitude = -0.1,
+            tzOffsetHours = zone.getOffset(cal("Europe/London", 2026, 12, 26, 12, 0).timeInMillis) / 3_600_000.0,
+        )
+        val transitions = listOf(
+            times.fajr to SalahPrayer.FAJR,
+            times.dhuhr to SalahPrayer.DHUHR,
+            times.asr to SalahPrayer.ASR,
+            times.maghrib to SalahPrayer.MAGHRIB,
+            times.isha to SalahPrayer.ISHA,
+        )
+        val previousPrayer = mapOf(
+            SalahPrayer.FAJR to SalahPrayer.ISHA,
+            SalahPrayer.DHUHR to SalahPrayer.FAJR,
+            SalahPrayer.ASR to SalahPrayer.DHUHR,
+            SalahPrayer.MAGHRIB to SalahPrayer.ASR,
+            SalahPrayer.ISHA to SalahPrayer.MAGHRIB,
+        )
+
+        for ((prayerMinutes, prayer) in transitions) {
+            val switchMinute = prayerMinutes.toInt() - SalahTimeCalculator.DEFAULT_ADVANCE_MINUTES
+            val before = (dayStart.clone() as Calendar).apply { add(Calendar.MINUTE, switchMinute - 1) }
+            val at = (dayStart.clone() as Calendar).apply { add(Calendar.MINUTE, switchMinute) }
+            assertEquals(
+                "$prayer should not be selected one minute before its switch",
+                previousPrayer.getValue(prayer),
+                SalahTimeCalculator.activePrayerFor(before, latitude = 51.5, longitude = -0.1),
+            )
+            assertEquals(
+                "$prayer should be selected at its switch threshold",
+                prayer,
+                SalahTimeCalculator.activePrayerFor(at, latitude = 51.5, longitude = -0.1),
+            )
+        }
     }
 
     @Test
@@ -136,6 +201,86 @@ class SalahTimeCalculatorTest {
             assertTrue(thresholds.asr < thresholds.maghrib)
             assertTrue(thresholds.maghrib < thresholds.isha)
         }
+    }
+
+    @Test
+    fun `solar events outside civil day do not create an empty clamp range`() {
+        // This valid coordinate/time-zone combination puts solar noon after
+        // 21:00 local. The old 14:30 Dhuhr ceiling was earlier than Fajr + 30.
+        val times = SalahTimeCalculator.calculatePrayerMinutes(
+            year = 2026,
+            month = 12,
+            day = 26,
+            latitude = 37.0,
+            longitude = -140.0,
+            tzOffsetHours = 0.0,
+        )
+
+        assertTrue(times.fajr.isFinite())
+        assertTrue(times.dhuhr.isFinite())
+        assertTrue(times.asr.isFinite())
+        assertTrue(times.maghrib.isFinite())
+        assertTrue(times.isha.isFinite())
+        assertTrue("Dhuhr should be after 14:30 in this case", times.dhuhr > 14.5 * 60)
+        assertTrue(times.fajr < times.dhuhr)
+        assertTrue(times.dhuhr < times.asr)
+        assertTrue(times.asr < times.maghrib)
+        assertTrue(times.maghrib < times.isha)
+
+        for (hour in 0..23) {
+            assertTrue(
+                SalahTimeCalculator.activePrayerFor(
+                    now = cal("UTC", 2026, 12, 26, hour, 30),
+                    latitude = 37.0,
+                    longitude = -140.0,
+                ) in SalahPrayer.entries,
+            )
+        }
+    }
+
+    @Test
+    fun `next date Fajr threshold switches at its calculated time across midnight`() {
+        val tz = TimeZone.getTimeZone("Europe/London")
+        val times = SalahTimeCalculator.calculatePrayerMinutes(
+            year = 2026,
+            month = 12,
+            day = 27,
+            latitude = 51.5,
+            longitude = -0.1,
+            tzOffsetHours = tz.getOffset(cal("Europe/London", 2026, 12, 27, 12, 0).timeInMillis) / 3_600_000.0,
+        )
+        val fajrSwitch = cal("Europe/London", 2026, 12, 27, 0, 0).apply {
+            add(Calendar.MINUTE, (times.fajr - SalahTimeCalculator.DEFAULT_ADVANCE_MINUTES).toInt())
+        }
+
+        val before = (fajrSwitch.clone() as Calendar).apply { add(Calendar.MINUTE, -1) }
+        assertEquals(
+            SalahPrayer.ISHA,
+            SalahTimeCalculator.activePrayerFor(
+                cal("Europe/London", 2026, 12, 27, 0, 0),
+                latitude = 51.5,
+                longitude = -0.1,
+            ),
+        )
+        assertEquals(
+            SalahPrayer.ISHA,
+            SalahTimeCalculator.activePrayerFor(before, latitude = 51.5, longitude = -0.1),
+        )
+        assertEquals(
+            SalahPrayer.FAJR,
+            SalahTimeCalculator.activePrayerFor(fajrSwitch, latitude = 51.5, longitude = -0.1),
+        )
+    }
+
+    @Test
+    fun `invalid location falls back to timezone coordinates without crashing`() {
+        val selected = SalahTimeCalculator.activePrayerFor(
+            now = cal("Europe/London", 2026, 12, 26, 18, 30),
+            latitude = Double.NaN,
+            longitude = 999.0,
+        )
+
+        assertEquals(SalahPrayer.ISHA, selected)
     }
 
     @Test

@@ -254,7 +254,7 @@ fun DhikrReaderScreen(
         currentIndex = items.lastIndex
     }
 
-    // Automatically advance to the next prayer tab when its window begins (~1 hr before prayer),
+    // Automatically advance to the next prayer tab when its window begins (30 min before prayer),
     // regardless of whether the previous prayer's cards were completed.
     LaunchedEffect(state.currentSalahPrayer, isSalahTabbedView, route.initialDhikrId) {
         if (isSalahTabbedView && route.initialDhikrId == null && state.currentSalahPrayer != lastAutoSalahPrayer) {
