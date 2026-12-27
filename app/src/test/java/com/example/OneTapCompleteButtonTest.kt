@@ -154,4 +154,109 @@ class OneTapCompleteButtonTest {
 
         composeRule.onNodeWithText("Completed").assertIsDisplayed()
     }
+
+    @Test
+    fun `tapping unrelated card actions does not trigger one-tap completion`() {
+        val sampleItem = com.example.data.model.BuiltInDhikrs.all.first {
+            it.targetCount >= 10 &&
+                it.benefits.isNotBlank() &&
+                com.example.data.opendua.OpenDuaMapping.refFor(it.id) != null
+        }
+        var completedCount = 0
+        var bookmarkTaps = 0
+        var folderTaps = 0
+        var pictureTaps = 0
+        var benefitsTaps = 0
+        var audioTaps = 0
+
+        composeRule.setContent {
+            DailyDhikrTheme(period = DhikrPeriod.MORNING, isDay = true) {
+                DhikrCardContent(
+                    item = sampleItem,
+                    state = MainUiState(),
+                    lang = com.example.data.model.AppLanguage.ENGLISH,
+                    audioState = AudioPlaybackState(),
+                    cachedAudioKeys = emptySet(),
+                    activeAudioDownloads = emptySet(),
+                    currentCount = 0,
+                    isDone = false,
+                    showCounter = true,
+                    useOneTapComplete = true,
+                    isCurrentPage = true,
+                    onIncrementTap = { completedCount++ },
+                    onResetTap = {},
+                    onOpenBenefits = { benefitsTaps++ },
+                    onToggleBookmark = { bookmarkTaps++ },
+                    onManageFolders = { folderTaps++ },
+                    onOpenPictureStudio = { pictureTaps++ },
+                    onEditCustom = {},
+                    onToggleAudioPlayPause = { audioTaps++ },
+                    onReplayAudio = {},
+                    onStopAudio = {},
+                    onSeekAudioTo = {},
+                    onDownloadOrDeleteAudio = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("reader_bookmark_button").performClick()
+        composeRule.onNodeWithTag("reader_folders_button").performClick()
+        composeRule.onNodeWithTag("reader_picture_button").performClick()
+        composeRule.onNodeWithTag("benefits_popup_button").performClick()
+        composeRule.onNodeWithTag("dhikr_audio_bar", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("audio_play_pause_button").performClick()
+        composeRule.waitForIdle()
+
+        org.junit.Assert.assertEquals(1, bookmarkTaps)
+        org.junit.Assert.assertEquals(1, folderTaps)
+        org.junit.Assert.assertEquals(1, pictureTaps)
+        org.junit.Assert.assertEquals(1, benefitsTaps)
+        org.junit.Assert.assertEquals(1, audioTaps)
+        org.junit.Assert.assertEquals(0, completedCount)
+
+        // Now tapping the card surface completes the dhikr
+        composeRule.onNodeWithText(sampleItem.title, useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        org.junit.Assert.assertEquals(1, completedCount)
+    }
+
+    @Test
+    fun `reader screen routes card surface tap to onMarkCompleteForKey when one-tap complete is enabled`() {
+        val targetItem = com.example.data.model.BuiltInDhikrs.byCategory(
+            com.example.data.model.DhikrCategory.MORNING
+        ).first { it.targetCount >= 10 }
+        var markCompleteCalls = 0
+        var incrementCalls = 0
+
+        composeRule.setContent {
+            DailyDhikrTheme(period = DhikrPeriod.MORNING, isDay = true) {
+                com.example.ui.screens.DhikrReaderScreen(
+                    route = com.example.ui.navigation.AppRoute.Reader(
+                        category = com.example.data.model.DhikrCategory.MORNING,
+                        initialDhikrId = targetItem.id,
+                    ),
+                    state = MainUiState(
+                        settings = com.example.data.model.AppSettings(
+                            oneTapCompleteDhikrIds = setOf(targetItem.id),
+                        ),
+                    ),
+                    onBack = {},
+                    onIncrement = { incrementCalls++ },
+                    onIncrementForKey = { _, _ -> incrementCalls++ },
+                    onMarkComplete = { markCompleteCalls++ },
+                    onMarkCompleteForKey = { _, _ -> markCompleteCalls++ },
+                    onResetSingle = {},
+                    onResetSession = {},
+                    onToggleBookmark = {},
+                    onDismissBanner = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(targetItem.title, useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+
+        org.junit.Assert.assertEquals(1, markCompleteCalls)
+        org.junit.Assert.assertEquals(0, incrementCalls)
+    }
 }
