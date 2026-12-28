@@ -71,6 +71,7 @@ import com.example.data.model.HisnulCategory
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.FolderIconHelper
+import com.example.ui.components.FolderArtworkIcon
 import com.example.ui.theme.LocalDhikrPalette
 
 fun categoryLabelForDhikr(item: DhikrItem, lang: AppLanguage): String {
@@ -398,12 +399,7 @@ fun AssignFoldersDialog(
                                             .background(color.copy(alpha = 0.22f)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(
-                                            imageVector = FolderIconHelper.iconFor(folder.iconKey),
-                                            contentDescription = null,
-                                            tint = color,
-                                            modifier = Modifier.size(18.dp),
-                                        )
+                                        FolderArtworkIcon(key = folder.iconKey, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {

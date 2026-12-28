@@ -66,6 +66,7 @@ import com.example.data.model.DhikrItem
 import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.FolderIconHelper
+import com.example.ui.components.FolderArtworkIcon
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.GlassCard
 import com.example.ui.navigation.AppRoute
@@ -431,12 +432,7 @@ fun CollectionFolderCard(
                     .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(boxRadius)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = FolderIconHelper.iconFor(folder.iconKey),
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(iconSize),
-                )
+                FolderArtworkIcon(key = folder.iconKey, contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

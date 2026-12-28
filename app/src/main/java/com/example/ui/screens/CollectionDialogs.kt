@@ -66,6 +66,7 @@ import com.example.data.model.FolderHierarchy
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.FolderIconHelper
+import com.example.ui.components.FolderArtworkIcon
 import com.example.ui.theme.FolderPaletteColors
 import com.example.ui.theme.LocalDhikrPalette
 
@@ -358,8 +359,14 @@ private fun FolderEditorBody(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val accent = FolderIconHelper.colorFor(colorIndex)
-            FolderIconHelper.choices.forEach { choice ->
-                val selected = iconKey == choice.key
+            val pickerChoices = FolderIconHelper.choices + listOfNotNull(FolderIconHelper.legacyPickerChoice(iconKey))
+            val selectedChoiceKey = FolderIconHelper.pickerChoiceKey(iconKey)
+            pickerChoices.forEach { choice ->
+                val selected = if (choice.key.startsWith("art_")) {
+                    selectedChoiceKey == choice.key
+                } else {
+                    iconKey == choice.key
+                }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -373,12 +380,7 @@ private fun FolderEditorBody(
                         .clickable { onIconKeyChange(choice.key) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = choice.icon,
-                        contentDescription = choice.label,
-                        tint = if (selected) accent else palette.secondaryText,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    FolderArtworkIcon(key = choice.key, contentDescription = choice.label, modifier = Modifier.size(30.dp), tint = if (selected) accent else palette.secondaryText)
                 }
             }
         }
@@ -815,12 +817,7 @@ private fun CustomDhikrEditorBody(
                                         modifier = Modifier.size(14.dp),
                                     )
                                 } else {
-                                    Icon(
-                                        imageVector = FolderIconHelper.iconFor(folder.iconKey),
-                                        contentDescription = null,
-                                        tint = folderColor,
-                                        modifier = Modifier.size(14.dp),
-                                    )
+                                    FolderArtworkIcon(key = folder.iconKey, contentDescription = null, tint = folderColor, modifier = Modifier.size(14.dp))
                                 }
                                 AutoSizeText(
                                     text = if (entry.depth > 0) entry.pathLabel else folder.name,

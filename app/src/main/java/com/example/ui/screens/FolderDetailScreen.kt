@@ -63,6 +63,7 @@ import com.example.data.repository.DhikrRepository
 import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.FolderIconHelper
+import com.example.ui.components.FolderArtworkIcon
 import com.example.ui.components.GlassCard
 import com.example.ui.navigation.AppRoute
 import com.example.ui.theme.LocalDhikrPalette
@@ -429,11 +430,7 @@ fun FolderDetailHeaderRow(
                 .border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = FolderIconHelper.iconFor(folder?.iconKey ?: "folder"),
-                contentDescription = null,
-                tint = color,
-            )
+            FolderArtworkIcon(key = folder?.iconKey ?: "folder", contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
