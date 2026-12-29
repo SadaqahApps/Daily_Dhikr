@@ -215,6 +215,88 @@ object SalahTimeCalculator {
         }
     }
 
+    const val DHIKR_MORNING_ADVANCE_MINUTES = 30
+    const val DHIKR_BEDTIME_AFTER_MAGHRIB_MINUTES = 60
+
+    /**
+     * Determines the active Daily Dhikr card period using calculated local prayer times
+     * across adjacent civil dates so midnight rollover, DST transitions, and timezone
+     * offsets produce continuous non-overlapping windows:
+     * - Morning: [Fajr - 30 min, Asr)
+     * - Evening: [Asr, Maghrib + 60 min)
+     * - Bedtime: [Maghrib + 60 min, Next Fajr - 30 min)
+     */
+    fun activeDhikrPeriodFor(
+        now: Calendar = Calendar.getInstance(),
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ): com.example.data.model.DhikrPeriod {
+        val (lat, requestedLon) = resolveCoordinates(latitude, longitude, now.timeZone)
+        val currentMillis = now.timeInMillis
+        val today = (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+        fun offsetAtLocalNoon(date: Calendar): Double {
+            val noon = (date.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 12) }
+            return noon.timeZone.getOffset(noon.timeInMillis) / 3_600_000.0
+        }
+
+        fun timesFor(date: Calendar, lon: Double): DailyPrayerMinutes? = runCatching {
+            calculatePrayerMinutes(
+                year = date.get(Calendar.YEAR),
+                month = date.get(Calendar.MONTH) + 1,
+                day = date.get(Calendar.DAY_OF_MONTH),
+                latitude = lat,
+                longitude = lon,
+                tzOffsetHours = offsetAtLocalNoon(date),
+            )
+        }.getOrNull()?.takeIf(::hasFinitePrayerTimes)
+
+        val todayOffsetHours = offsetAtLocalNoon(today)
+        val fallbackLon = approxCoordinatesForTimeZone(today.timeZone).second
+        val referenceTimes = timesFor(today, requestedLon) ?: timesFor(today, fallbackLon)
+        val solarNoonOutsideLocalDay = referenceTimes == null ||
+            referenceTimes.dhuhr / 60.0 !in MIN_LOCAL_DHUHR_HOUR..MAX_LOCAL_DHUHR_HOUR
+        val effectiveLongitude = if (solarNoonOutsideLocalDay) {
+            todayOffsetHours * 15.0
+        } else {
+            requestedLon
+        }
+
+        val switches = (-2..2).flatMap { dayOffset ->
+            val date = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, dayOffset) }
+            val times = timesFor(date, effectiveLongitude)
+                ?: timesFor(date, approxCoordinatesForTimeZone(date.timeZone).second)
+                ?: return@flatMap emptyList()
+            // Anchor to local noon so DST spring-forward/fall-back days match offsetAtLocalNoon.
+            val noonMillis = (date.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+            val morningStartMinute = times.fajr.toInt() - DHIKR_MORNING_ADVANCE_MINUTES
+            val eveningStartMinute = times.asr.toInt()
+            val bedtimeStartMinute = times.maghrib.toInt() + DHIKR_BEDTIME_AFTER_MAGHRIB_MINUTES
+            listOf(
+                com.example.data.model.DhikrPeriod.MORNING to (noonMillis + (morningStartMinute - 720) * 60_000L),
+                com.example.data.model.DhikrPeriod.EVENING to (noonMillis + (eveningStartMinute - 720) * 60_000L),
+                com.example.data.model.DhikrPeriod.BEDTIME to (noonMillis + (bedtimeStartMinute - 720) * 60_000L),
+            )
+        }
+
+        return switches.asSequence()
+            .filter { (_, switchAt) -> switchAt <= currentMillis }
+            .maxByOrNull { (_, switchAt) -> switchAt }
+            ?.first
+            ?: com.example.data.model.DhikrPeriod.BEDTIME
+    }
+
     private fun formatPrayerMinutes(times: DailyPrayerMinutes): String =
         "Fajr=${formatMinuteOffset(times.fajr)}," +
             "Dhuhr=${formatMinuteOffset(times.dhuhr)}," +

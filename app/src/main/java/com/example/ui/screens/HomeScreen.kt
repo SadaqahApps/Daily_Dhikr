@@ -12,13 +12,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -70,6 +73,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.data.IslamicLunarCalendar
 import com.example.data.TimeSchedule
 import com.example.data.model.AppLanguage
@@ -80,7 +84,6 @@ import com.example.data.translations.DhikrTranslations
 import com.example.ui.components.AutoSizeText
 import com.example.ui.components.CircularProgressRing
 import com.example.ui.components.GlassCard
-import com.example.ui.components.GlassGradientCard
 import com.example.ui.components.RealisticMoonGraphic
 import com.example.ui.components.RealisticSunGraphic
 import com.example.ui.navigation.AppRoute
@@ -138,74 +141,107 @@ fun HomeScreen(
         }
     }
 
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp)
-                .align(Alignment.TopCenter)
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
+                .graphicsLayer(clip = false),
+            contentPadding = PaddingValues(top = statusBarTop + 8.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Top App Bar matching Picture 1 structure
             item {
-                HomeTopBar(
-                    lang = lang,
-                    onOpenSettings = { onNavigate(AppRoute.Settings) },
-                )
+                HomeListItem {
+                    HomeTopBar(
+                        lang = lang,
+                        onOpenSettings = { onNavigate(AppRoute.Settings) },
+                    )
+                }
             }
 
-            // Hero "Now" Card
+            // Hero "Now" Card — elevated zIndex so unclipped Sun rays flow freely across card edges
             item {
-                HeroNowCard(
-                    period = state.currentPeriod,
-                    lang = lang,
-                    hijriCorrectionDays = state.settings.hijriDateCorrectionDays,
-                    completed = state.completedCountFor(nowCategory),
-                    total = state.totalCountFor(nowCategory),
-                    onStart = { onNavigate(AppRoute.Reader(nowCategory)) },
-                )
+                HomeListItem(modifier = Modifier.zIndex(1f)) {
+                    HeroNowCard(
+                        period = state.currentPeriod,
+                        lang = lang,
+                        hijriCorrectionDays = state.settings.hijriDateCorrectionDays,
+                        completed = state.completedCountFor(nowCategory),
+                        total = state.totalCountFor(nowCategory),
+                        onStart = { onNavigate(AppRoute.Reader(nowCategory)) },
+                    )
+                }
             }
 
             // Companion daily streak dhikr cards
             items(companionCategories.size) { idx ->
                 val cat = companionCategories[idx]
-                CompanionDhikrCard(
-                    category = cat,
-                    lang = lang,
-                    completed = state.completedCountFor(cat),
-                    total = state.totalCountFor(cat),
-                    onClick = { onNavigate(AppRoute.Reader(cat)) },
-                )
+                HomeListItem {
+                    CompanionDhikrCard(
+                        category = cat,
+                        lang = lang,
+                        completed = state.completedCountFor(cat),
+                        total = state.totalCountFor(cat),
+                        onClick = { onNavigate(AppRoute.Reader(cat)) },
+                    )
+                }
             }
 
             // "Your week" 3-dot streak card (Morning, Evening, Bedtime — After Salah excluded)
             item {
-                YourWeekStreakSection(
-                    state = state,
-                    lang = lang,
-                    onOpenHistory = { onNavigate(AppRoute.StreakHistory) },
-                    onOpenAchievements = { onNavigate(AppRoute.Achievements) },
-                )
+                HomeListItem {
+                    YourWeekStreakSection(
+                        state = state,
+                        lang = lang,
+                        onOpenHistory = { onNavigate(AppRoute.StreakHistory) },
+                        onOpenAchievements = { onNavigate(AppRoute.Achievements) },
+                    )
+                }
             }
 
             // "More dhikr" section
             item {
-                MoreDhikrSection(
-                    lang = lang,
-                    bookmarkCount = state.bookmarkIds.size,
-                    folderCount = state.folders.size,
-                    customCount = state.customDhikrs.size,
-                    onAfterSalah = { onNavigate(AppRoute.Reader(DhikrCategory.AFTER_SALAH)) },
-                    onMoreAdhkar = { onNavigate(AppRoute.MoreAdhkar) },
-                    onBookmarks = { onNavigate(AppRoute.Bookmarks) },
-                    onCollections = { onNavigate(AppRoute.Collections) },
-                )
+                HomeListItem {
+                    MoreDhikrSection(
+                        lang = lang,
+                        bookmarkCount = state.bookmarkIds.size,
+                        folderCount = state.folders.size,
+                        customCount = state.customDhikrs.size,
+                        onAfterSalah = { onNavigate(AppRoute.Reader(DhikrCategory.AFTER_SALAH)) },
+                        onMoreAdhkar = { onNavigate(AppRoute.MoreAdhkar) },
+                        onBookmarks = { onNavigate(AppRoute.Bookmarks) },
+                        onCollections = { onNavigate(AppRoute.Collections) },
+                    )
+                }
             }
 
             item { Spacer(Modifier.navigationBarsPadding()) }
+        }
+    }
+}
+
+@Composable
+private fun HomeListItem(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer(clip = false),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .padding(horizontal = 18.dp)
+                .graphicsLayer(clip = false),
+        ) {
+            content()
         }
     }
 }
@@ -327,25 +363,40 @@ private fun HeroNowCard(
         end = Offset(900f, 800f),
     )
 
-    GlassGradientCard(
-        brush = heroBrush,
-        shape = RoundedCornerShape(28.dp),
-        borderColor = palette.cardBorder,
+    val heroShape = RoundedCornerShape(28.dp)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer(clip = false)
             .testTag("hero_now_card"),
-        onClick = onStart,
     ) {
-        // Realistic atmospheric sun (morning) or Islamic-calendar lunar phase moon (evening/bedtime)
-        if (period == DhikrPeriod.MORNING) {
-            RealisticSunGraphic(modifier = Modifier.matchParentSize())
-        } else {
-            RealisticMoonGraphic(
+        // Layer 1: Clipped gradient card surface & border
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(heroShape)
+                .background(brush = heroBrush, shape = heroShape)
+                .border(1.dp, palette.cardBorder, heroShape)
+                .clickable(onClick = onStart),
+        )
+
+        // Layer 2: Unclipped celestial artwork — Morning Sun, Evening Sun, or Islamic lunar phase Moon
+        when (period) {
+            DhikrPeriod.MORNING -> RealisticSunGraphic(
+                isEvening = false,
+                modifier = Modifier.matchParentSize(),
+            )
+            DhikrPeriod.EVENING -> RealisticSunGraphic(
+                isEvening = true,
+                modifier = Modifier.matchParentSize(),
+            )
+            DhikrPeriod.BEDTIME -> RealisticMoonGraphic(
                 phaseFraction = moonInfo.phaseFraction,
                 modifier = Modifier.matchParentSize(),
             )
         }
 
+        // Layer 3: Foreground content cleanly above the rays/glow
         Column(
             modifier = Modifier
                 .fillMaxWidth()

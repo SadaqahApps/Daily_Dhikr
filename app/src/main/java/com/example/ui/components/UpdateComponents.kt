@@ -541,7 +541,7 @@ fun AppUpdatesSettingsSection(
                             minFontSize = 11.sp,
                         )
                         AutoSizeText(
-                            text = "Daily Dhikr v${updateState.currentVersion} (${updateState.currentVersionCode})",
+                            text = "Daily Dhikr v${updateState.currentVersion}(${updateState.currentVersionCode})",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.secondaryText,
                             maxLines = 1,

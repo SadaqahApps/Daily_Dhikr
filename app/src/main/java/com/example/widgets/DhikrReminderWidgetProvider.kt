@@ -98,7 +98,11 @@ open class DhikrReminderWidgetProvider : AppWidgetProvider() {
                     val prefs = AppPreferences(context)
                     val settings = prefs.current()
                     val lang = settings.selectedLanguage
-                    val period = TimeSchedule.currentPeriod()
+                    val approxLocation = prefs.getApproxLocation()
+                    val period = TimeSchedule.currentPeriod(
+                        latitude = approxLocation?.first,
+                        longitude = approxLocation?.second,
+                    )
                     val category = TimeSchedule.periodToCategory(period)
                     val today = TimeSchedule.todayDateKey()
                     val dao = AppDatabase.getInstance(context).dhikrDao()

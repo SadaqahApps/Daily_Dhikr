@@ -8,134 +8,81 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.example.R
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
 /**
- * Renders a realistic atmospheric sun with layered corona bloom, delicate rays,
- * and bright photosphere gradient for the Morning hero card.
+ * Renders the genuine transparent Morning or Evening Sun artwork with long, unclipped
+ * radiating rays that extend naturally well beyond the hero card boundaries.
+ *
+ * Asset geometry (640x640 RGBA PNG):
+ * - Disc is centered at (320, 320) with radius 102px.
+ * - Outer starburst rays extend to ~3.0x the disc radius and fade smoothly to
+ *   exact alpha=0 before all 4 canvas edges.
  */
 @Composable
 fun RealisticSunGraphic(
+    isEvening: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        val cx = size.width * 0.84f
-        val cy = size.height * 0.28f
-        val coreRadius = size.minDimension * 0.145f
+    val sunBitmap = ImageBitmap.imageResource(
+        id = if (isEvening) R.drawable.celestial_sun_evening else R.drawable.celestial_sun_morning
+    )
+    Canvas(
+        modifier = modifier.graphicsLayer(clip = false),
+    ) {
+        val cx = size.width * 0.86f
+        val cy = size.height * 0.20f
+        val coreRadius = size.minDimension * 0.148f
+        // Map asset disc (102px / 640px) to coreRadius so long starburst rays radiate
+        // far past the hero card's top and right borders into the open app background.
+        val drawSize = coreRadius * (640f / 102f)
+        val halfDraw = drawSize / 2f
 
-        // Wide atmospheric golden scatter
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0x52FFE082),
-                    Color(0x28FFB74D),
-                    Color(0x0AFF8F00),
-                    Color.Transparent,
-                ),
-                center = Offset(cx, cy),
-                radius = coreRadius * 3.8f,
+        drawImage(
+            image = sunBitmap,
+            dstOffset = IntOffset(
+                x = (cx - halfDraw).roundToInt(),
+                y = (cy - halfDraw).roundToInt(),
             ),
-            radius = coreRadius * 3.8f,
-            center = Offset(cx, cy),
-        )
-
-        // Subtle volumetric sunbeams radiating outward
-        val rayCount = 16
-        for (i in 0 until rayCount) {
-            val angle = (i * (360.0 / rayCount)) * PI / 180.0
-            val innerR = coreRadius * 1.05f
-            val outerR = if (i % 2 == 0) coreRadius * 2.95f else coreRadius * 2.25f
-            val start = Offset(
-                cx + (cos(angle) * innerR).toFloat(),
-                cy + (sin(angle) * innerR).toFloat(),
-            )
-            val end = Offset(
-                cx + (cos(angle) * outerR).toFloat(),
-                cy + (sin(angle) * outerR).toFloat(),
-            )
-            drawLine(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(if (i % 2 == 0) 0x55FFF59D else 0x35FFE082),
-                        Color.Transparent,
-                    ),
-                    start = start,
-                    end = end,
-                ),
-                start = start,
-                end = end,
-                strokeWidth = if (i % 2 == 0) coreRadius * 0.22f else coreRadius * 0.12f,
-                cap = StrokeCap.Round,
-            )
-        }
-
-        // Warm inner corona
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xCCFFF8E1),
-                    Color(0x88FFD54F),
-                    Color(0x26FFA726),
-                    Color.Transparent,
-                ),
-                center = Offset(cx, cy),
-                radius = coreRadius * 1.75f,
+            dstSize = IntSize(
+                width = drawSize.roundToInt(),
+                height = drawSize.roundToInt(),
             ),
-            radius = coreRadius * 1.75f,
-            center = Offset(cx, cy),
-        )
-
-        // Photosphere solar disc with bright core & golden amber limb darkening
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFFFFFF),
-                    Color(0xFFFFF8D6),
-                    Color(0xFFFFD54F),
-                    Color(0xFFFFA726),
-                ),
-                center = Offset(cx - coreRadius * 0.15f, cy - coreRadius * 0.15f),
-                radius = coreRadius * 1.08f,
-            ),
-            radius = coreRadius,
-            center = Offset(cx, cy),
-        )
-
-        // Subtle lens sheen offset toward bottom-left
-        val flareCenter = Offset(cx - coreRadius * 1.45f, cy + coreRadius * 1.05f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x28FFF9C4), Color.Transparent),
-                center = flareCenter,
-                radius = coreRadius * 0.55f,
-            ),
-            radius = coreRadius * 0.55f,
-            center = flareCenter,
+            filterQuality = FilterQuality.High,
         )
     }
 }
 
 /**
- * Renders a realistic textured moon showing the exact current Islamic calendar phase
- * (Hilal crescent through Badr full moon to waning crescent) with earthshine, subtle
- * lunar maria/craters, atmospheric halo, and soft twinkling night stars.
+ * Renders the genuine transparent photorealistic Moon artwork masked accurately
+ * to the current Islamic calendar lunar phase (Hilal crescent through Badr full
+ * moon to waning crescent), with translucent earthshine, soft moonlight glow, and
+ * subtle twinkling night stars.
+ *
+ * Asset geometry (512x512 RGBA PNG):
+ * - Lunar disc is centered at (256, 256) with radius 248px and transparent exterior.
  */
 @Composable
 fun RealisticMoonGraphic(
     phaseFraction: Float,
     modifier: Modifier = Modifier,
 ) {
+    val moonBitmap = ImageBitmap.imageResource(id = R.drawable.celestial_moon)
     Canvas(
-        modifier = modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        modifier = modifier.graphicsLayer(clip = false),
     ) {
         val cx = size.width * 0.84f
         val cy = size.height * 0.28f
@@ -166,14 +113,14 @@ fun RealisticMoonGraphic(
             )
         }
 
-        // Outer moonlight atmospheric glow scaled gently with illumination
+        // Outer moonlight atmospheric glow scaled gently with illumination (unclipped)
         val illumFactor = ((1.0 - cos(phaseFraction * 2.0 * PI)) * 0.5).toFloat()
-        val glowAlpha = (0.18f + 0.34f * illumFactor).coerceIn(0.18f, 0.52f)
+        val glowAlpha = (0.16f + 0.30f * illumFactor).coerceIn(0.16f, 0.46f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
                     Color.White.copy(alpha = glowAlpha),
-                    Color(0xFFB3C8FF).copy(alpha = glowAlpha * 0.5f),
+                    Color(0xFFB3C8FF).copy(alpha = glowAlpha * 0.48f),
                     Color.Transparent,
                 ),
                 center = center,
@@ -187,13 +134,18 @@ fun RealisticMoonGraphic(
             addOval(Rect(cx - r, cy - r, cx + r, cy + r))
         }
 
+        // Map asset lunar disc (radius 248px / 512px) onto exact phase disc radius r
+        val moonDrawSize = r * (512f / 248f)
+        val halfMoonDraw = moonDrawSize / 2f
+
         clipPath(discPath) {
-            // Subtle earthshine on the unlit face so the full sphere remains faintly visible
+            // Subtle translucent earthshine on the unlit hemisphere so phases stay transparent
+            // and blend cleanly into both dark and light backgrounds
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF283452).copy(alpha = 0.72f),
-                        Color(0xFF131A2E).copy(alpha = 0.85f),
+                        Color(0xFF283452).copy(alpha = 0.40f),
+                        Color(0xFF131A2E).copy(alpha = 0.52f),
                     ),
                     center = Offset(cx - r * 0.2f, cy - r * 0.2f),
                     radius = r * 1.25f,
@@ -202,27 +154,21 @@ fun RealisticMoonGraphic(
                 center = center,
             )
 
-            // Draw mathematically accurate sunlit lunar hemisphere using elliptical terminator
+            // Draw real photorealistic moon texture clipped to the exact astronomical lunar phase
             val phasePath = buildLunarPhasePath(cx, cy, r, phaseFraction)
             clipPath(phasePath) {
-                // Base lit lunar surface with soft shading
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFFFFEF8),
-                            Color(0xFFEAEFF7),
-                            Color(0xFFC9D4E6),
-                            Color(0xFF9BAAC4),
-                        ),
-                        center = Offset(cx + r * 0.18f, cy - r * 0.18f),
-                        radius = r * 1.22f,
+                drawImage(
+                    image = moonBitmap,
+                    dstOffset = IntOffset(
+                        x = (cx - halfMoonDraw).roundToInt(),
+                        y = (cy - halfMoonDraw).roundToInt(),
                     ),
-                    radius = r,
-                    center = center,
+                    dstSize = IntSize(
+                        width = moonDrawSize.roundToInt(),
+                        height = moonDrawSize.roundToInt(),
+                    ),
+                    filterQuality = FilterQuality.High,
                 )
-
-                // Subtle realistic lunar maria & craters
-                drawLunarSurfaceDetails(cx, cy, r)
             }
 
             // Very soft feathered shadow along the outer spherical edge for 3D depth
@@ -231,7 +177,7 @@ fun RealisticMoonGraphic(
                     colors = listOf(
                         Color.Transparent,
                         Color.Transparent,
-                        Color(0x38000818),
+                        Color(0x30000818),
                     ),
                     center = center,
                     radius = r,
@@ -242,55 +188,12 @@ fun RealisticMoonGraphic(
             )
         }
 
-        // Crisp subtle silver limb highlight on the lit side
+        // Subtle silver limb highlight on the lit edge
         drawCircle(
-            color = Color(0x30FFFFFF),
+            color = Color(0x28FFFFFF),
             radius = r,
             center = center,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.9f),
-        )
-    }
-}
-
-private fun DrawScope.drawLunarSurfaceDetails(cx: Float, cy: Float, r: Float) {
-    val mariaColor = Color(0x2B7E8CA6)
-    val craterDark = Color(0x225E6B85)
-    val craterRim = Color(0x20FFFFFF)
-
-    // Large soft lunar seas (maria)
-    drawOval(
-        color = mariaColor,
-        topLeft = Offset(cx - r * 0.58f, cy - r * 0.48f),
-        size = androidx.compose.ui.geometry.Size(r * 0.65f, r * 0.55f),
-    )
-    drawOval(
-        color = mariaColor,
-        topLeft = Offset(cx + r * 0.08f, cy - r * 0.35f),
-        size = androidx.compose.ui.geometry.Size(r * 0.50f, r * 0.42f),
-    )
-    drawOval(
-        color = mariaColor.copy(alpha = 0.14f),
-        topLeft = Offset(cx - r * 0.32f, cy + r * 0.08f),
-        size = androidx.compose.ui.geometry.Size(r * 0.68f, r * 0.42f),
-    )
-
-    // Scattered delicate craters
-    val craters = listOf(
-        Triple(-0.25f, -0.18f, 0.11f),
-        Triple(0.32f, -0.05f, 0.09f),
-        Triple(0.14f, 0.28f, 0.13f),
-        Triple(-0.42f, 0.22f, 0.08f),
-        Triple(0.05f, -0.52f, 0.07f),
-        Triple(-0.12f, 0.48f, 0.06f),
-    )
-    craters.forEach { (ox, oy, sr) ->
-        val c = Offset(cx + r * ox, cy + r * oy)
-        val cr = r * sr
-        drawCircle(color = craterDark, radius = cr, center = c)
-        drawCircle(
-            color = craterRim,
-            radius = cr * 0.85f,
-            center = Offset(c.x + cr * 0.12f, c.y - cr * 0.12f),
+            style = Stroke(width = 0.8f),
         )
     }
 }
@@ -301,7 +204,7 @@ private fun DrawScope.drawLunarSurfaceDetails(cx: Float, cy: Float, r: Float) {
  * - Waning (0.5..1.0): left side is lit.
  * Terminator ellipse half-width = r * cos(phase * 2π).
  */
-private fun buildLunarPhasePath(
+internal fun buildLunarPhasePath(
     cx: Float,
     cy: Float,
     r: Float,

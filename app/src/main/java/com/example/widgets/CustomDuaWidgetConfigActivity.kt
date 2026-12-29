@@ -84,7 +84,11 @@ class CustomDuaWidgetConfigActivity : ComponentActivity() {
             dao = AppDatabase.getInstance(applicationContext).dhikrDao(),
             preferences = prefs,
         )
-        val period = TimeSchedule.currentPeriod()
+        val approxLocation = prefs.getApproxLocation()
+        val period = TimeSchedule.currentPeriod(
+            latitude = approxLocation?.first,
+            longitude = approxLocation?.second,
+        )
         val settings = prefs.current()
         val lang = settings.selectedLanguage
         val isDay = TimeSchedule.isDayBackground(settings.appearanceMode, period)

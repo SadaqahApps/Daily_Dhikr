@@ -11,19 +11,20 @@ import java.util.Locale
 object TimeSchedule {
 
     /**
-     * Exact schedule:
-     * - Morning (Day theme): 02:00 AM – 01:59 PM (hour 2..13)
-     * - Evening (Night theme): 02:00 PM – 08:59 PM (hour 14..20)
-     * - Bedtime (Night theme): 09:00 PM – 01:59 AM (hour 21..23, 0, 1)
+     * Prayer-time based schedule (via [SalahTimeCalculator]):
+     * - Morning (Day theme): 30 min before Fajr until Asr
+     * - Evening (Night theme): Asr until 60 min after Maghrib
+     * - Bedtime (Night theme): 60 min after Maghrib until 30 min before next Fajr
      */
-    fun currentPeriod(calendar: Calendar = Calendar.getInstance()): DhikrPeriod {
-        val hour = calendar.get(Calendar.HOUR_OF_DAY)
-        return when (hour) {
-            in 2..13 -> DhikrPeriod.MORNING
-            in 14..20 -> DhikrPeriod.EVENING
-            else -> DhikrPeriod.BEDTIME // 21, 22, 23, 0, 1
-        }
-    }
+    fun currentPeriod(
+        calendar: Calendar = Calendar.getInstance(),
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ): DhikrPeriod = SalahTimeCalculator.activeDhikrPeriodFor(
+        now = calendar,
+        latitude = latitude,
+        longitude = longitude,
+    )
 
     fun periodToCategory(period: DhikrPeriod): DhikrCategory = when (period) {
         DhikrPeriod.MORNING -> DhikrCategory.MORNING

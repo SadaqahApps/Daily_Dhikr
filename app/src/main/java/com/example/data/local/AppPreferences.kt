@@ -294,7 +294,7 @@ class AppPreferences(context: Context) {
         }.apply()
     }
 
-    // ── Guided Tour Completion (Version-Based One-Time Launch Tracking) ────
+    // ── Guided Tour Completion (One-Time Launch Tracking Across App Updates) ─
 
     fun currentAppVersionKey(): String {
         return runCatching {
@@ -315,8 +315,9 @@ class AppPreferences(context: Context) {
     fun getGuidedTourCompletedVersion(): String? =
         prefs.getString(KEY_GUIDED_TOUR_COMPLETED_VERSION, null)?.takeIf { it.isNotBlank() }
 
+    @Suppress("UNUSED_PARAMETER")
     fun shouldAutoShowGuidedTour(installedVersion: String = currentAppVersionKey()): Boolean =
-        getGuidedTourCompletedVersion() != installedVersion
+        getGuidedTourCompletedVersion() == null
 
     fun markGuidedTourCompleted(version: String = currentAppVersionKey()) {
         update { cur ->

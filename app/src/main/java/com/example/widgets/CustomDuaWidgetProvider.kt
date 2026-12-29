@@ -271,7 +271,11 @@ open class CustomDuaWidgetProvider : AppWidgetProvider() {
                     val prefs = AppPreferences(appCtx)
                     val settings = prefs.current()
                     val lang = settings.selectedLanguage
-                    val period = TimeSchedule.currentPeriod()
+                    val approxLocation = prefs.getApproxLocation()
+                    val period = TimeSchedule.currentPeriod(
+                        latitude = approxLocation?.first,
+                        longitude = approxLocation?.second,
+                    )
                     val isDay = TimeSchedule.isDayBackground(settings.appearanceMode, period)
                     val repo = DhikrRepository(
                         dao = AppDatabase.getInstance(appCtx).dhikrDao(),

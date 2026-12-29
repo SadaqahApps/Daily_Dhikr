@@ -102,7 +102,12 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     )
     val updateUiState: StateFlow<UpdateUiState> = updateController.state
 
-    private val _currentPeriod = MutableStateFlow(TimeSchedule.currentPeriod())
+    private val _currentPeriod = MutableStateFlow(
+        TimeSchedule.currentPeriod(
+            latitude = preferences.getApproxLocation()?.first,
+            longitude = preferences.getApproxLocation()?.second,
+        ),
+    )
     private val _todayKey = MutableStateFlow(TimeSchedule.todayDateKey())
     private val _bedtimeDateKey = MutableStateFlow(
         TimeSchedule.bedtimeDateKey(
@@ -262,6 +267,10 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     init {
         DhikrTranslations.init(appContext)
         SalahPrayer.cachedCoordinates = preferences.getApproxLocation()
+        _currentPeriod.value = TimeSchedule.currentPeriod(
+            latitude = SalahPrayer.cachedCoordinates?.first,
+            longitude = SalahPrayer.cachedCoordinates?.second,
+        )
         _bedtimeDateKey.value = TimeSchedule.bedtimeDateKey(
             latitude = SalahPrayer.cachedCoordinates?.first,
             longitude = SalahPrayer.cachedCoordinates?.second,
@@ -291,6 +300,14 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
         ApproxLocationProvider.fetchSingleApproxLocation(appContext) { (lat, lon) ->
             preferences.setApproxLocation(lat, lon)
             SalahPrayer.cachedCoordinates = lat to lon
+            val updatedPeriod = TimeSchedule.currentPeriod(
+                latitude = lat,
+                longitude = lon,
+            )
+            if (updatedPeriod != _currentPeriod.value) {
+                _currentPeriod.value = updatedPeriod
+                DhikrReminderWidgetProvider.updateAll(appContext)
+            }
             _bedtimeDateKey.value = TimeSchedule.bedtimeDateKey(
                 latitude = lat,
                 longitude = lon,
@@ -318,7 +335,11 @@ class DhikrViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshClock() {
         refreshSystemLanguage()
         val now = Calendar.getInstance()
-        val period = TimeSchedule.currentPeriod(now)
+        val period = TimeSchedule.currentPeriod(
+            now,
+            latitude = SalahPrayer.cachedCoordinates?.first,
+            longitude = SalahPrayer.cachedCoordinates?.second,
+        )
         val today = TimeSchedule.todayDateKey(now)
         val bedtimeDate = TimeSchedule.bedtimeDateKey(
             now,

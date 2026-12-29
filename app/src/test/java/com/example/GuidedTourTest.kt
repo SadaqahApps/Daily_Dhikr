@@ -42,13 +42,16 @@ import java.util.Locale
 class GuidedTourTest {
 
     @Test
-    fun `fresh install and version upgrade launch tour once while early exit remains eligible`() {
+    fun `fresh install launches tour once, early exit stays eligible, and completed users do not relaunch on app update`() {
+        assertEquals("1.2.0", BuildConfig.VERSION_NAME)
+        assertEquals(4, BuildConfig.VERSION_CODE)
+
         val app = ApplicationProvider.getApplicationContext<Application>()
         val rawPrefs = app.getSharedPreferences("daily_dhikr_prefs", Context.MODE_PRIVATE)
 
         // Fresh install: no completed tour version recorded -> auto-launches
         rawPrefs.edit().clear().commit()
-        val v1 = "1.0+1"
+        val v1 = "1.1.0+3"
         val freshPrefs = AppPreferences(app)
         assertNull(freshPrefs.getGuidedTourCompletedVersion())
         assertTrue(freshPrefs.shouldAutoShowGuidedTour(v1))
@@ -80,14 +83,44 @@ class GuidedTourTest {
         vm3.maybeAutoStartGuidedTour(v1)
         assertFalse("Completed tour must not relaunch on same app version", vm3.guidedTourState.value.isActive)
 
-        // Installing a genuinely newer app version launches once again without disturbing prefs
-        val v2 = "2.0+2"
-        assertTrue(AppPreferences(app).shouldAutoShowGuidedTour(v2))
-        val vm4 = DhikrViewModel(app)
-        vm4.maybeAutoStartGuidedTour(v2)
-        assertTrue("Newer app version must trigger tour once", vm4.guidedTourState.value.isActive)
-        vm4.finishGuidedTour(v2)
-        assertFalse(AppPreferences(app).shouldAutoShowGuidedTour(v2))
+        // Updating to 1.2.0(4) and subsequent versions must NOT re-launch or mutate stored completion/settings
+        rawPrefs.edit().putBoolean("haptic_feedback", false).commit()
+        listOf("1.0+1", "1.1.0", "1.1.0+3").forEach { priorCompleted ->
+            rawPrefs.edit().putString("guided_tour_completed_version", priorCompleted).commit()
+            val upgradedPrefs = AppPreferences(app)
+            assertFalse(
+                "Completed tour ($priorCompleted) must stay completed on 1.2.0+4",
+                upgradedPrefs.shouldAutoShowGuidedTour("1.2.0+4"),
+            )
+            assertFalse(
+                "Completed tour ($priorCompleted) must stay completed on future versions",
+                upgradedPrefs.shouldAutoShowGuidedTour("2.0.0+10"),
+            )
+
+            val upgradedVm = DhikrViewModel(app)
+            upgradedVm.maybeAutoStartGuidedTour("1.2.0+4")
+            assertFalse(
+                "Upgraded app must NOT auto-launch guided tour for user completed on $priorCompleted",
+                upgradedVm.guidedTourState.value.isActive,
+            )
+            assertEquals(
+                "Stored guided_tour_completed_version must remain untouched",
+                priorCompleted,
+                rawPrefs.getString("guided_tour_completed_version", null),
+            )
+            assertFalse(
+                "Existing user preferences must remain intact across update",
+                AppPreferences(app).current().hapticFeedback,
+            )
+
+            // Manual replay from Settings still works and leaves completion key untouched
+            upgradedVm.replayGuidedTour()
+            assertTrue(upgradedVm.guidedTourState.value.isActive)
+            assertTrue(upgradedVm.guidedTourState.value.isManualReplay)
+            upgradedVm.finishGuidedTour("1.2.0+4")
+            assertFalse(upgradedVm.guidedTourState.value.isActive)
+            assertEquals(priorCompleted, rawPrefs.getString("guided_tour_completed_version", null))
+        }
     }
 
     @Test
